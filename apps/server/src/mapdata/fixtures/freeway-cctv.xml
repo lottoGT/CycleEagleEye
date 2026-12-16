@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='utf-8'?>
+<CCTVList xmlns="http://traffic.transportdata.tw/standard/traffic/schema/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://traffic.transportdata.tw/standard/traffic/schema/">
+	<UpdateTime>2026-11-16T20:05:34+08:00</UpdateTime>
+	<UpdateInterval>86400</UpdateInterval>
+	<AuthorityCode>NFB</AuthorityCode>
+	<LinkVersion>25.12.1</LinkVersion>
+	<CCTVs>
+		<CCTV>
+			<CCTVID>CCTV-N1-S-0.070-M</CCTVID>
+			<SubAuthorityCode>NFB-NR</SubAuthorityCode>
+			<LinkID>0000100000000C</LinkID>
+			<VideoStreamURL>https://cctvn.freeway.gov.tw/abs2mjpg/bmjpg?camera=10002</VideoStreamURL>
+			<LocationType>1</LocationType>
+			<PositionLon>121.735127048479</PositionLon>
+			<PositionLat>25.1220774328133</PositionLat>
+			<RoadID>000010</RoadID>
+			<RoadName>國道1號</RoadName>
+			<RoadClass>0</RoadClass>
+			<RoadDirection>S</RoadDirection>
+			<RoadSection>
+				<Start>基隆端</Start>
+				<End>基隆交流道</End>
+			</RoadSection>
+			<LocationMile>0K+070</LocationMile>
+		</CCTV>
+		<CCTV>
+			<CCTVID>CCTV-N1-S-251.415-M</CCTVID>
+			<SubAuthorityCode>NFB-SR</SubAuthorityCode>
+			<LinkID>0000100025110Q</LinkID>
+			<VideoStreamURL>https://cctvs.freeway.gov.tw/live-view/mjpg/video.cgi?camera=373</VideoStreamURL>
+			<LocationType>1</LocationType>
+			<PositionLon>120.435256959</PositionLon>
+			<PositionLat>23.602054596</PositionLat>
+			<RoadID>000010</RoadID>
+			<RoadName>國道1號</RoadName>
+			<RoadClass>0</RoadClass>
+			<RoadDirection>S</RoadDirection>
+			<RoadSection>
+				<Start>大林交流道</Start>
+				<End>民雄交流道</End>
+			</RoadSection>
+			<LocationMile>251K+415</LocationMile>
+		</CCTV>
+	</CCTVs>
+</CCTVList>

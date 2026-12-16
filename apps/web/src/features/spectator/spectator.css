@@ -1,0 +1,2498 @@
+/* 觀戰室轉播版面（橫式／直式）。3D 檢視器樣式在 god-eye/godEye.css。 */
+.sp-root {
+  --sp-card-bg: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.56) * var(--panel-solidity)));
+  --sp-card-bg-strong: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.9) * var(--panel-solidity)));
+  --sp-card-border: rgb(var(--rgb-tint) / 0.16);
+  --sp-accent: var(--c-leader);
+  --sp-accent-bright: var(--c-leader-bright);
+  --sp-ink: var(--c-sp-ink);
+  --sp-ink-dim: var(--c-sp-ink-dim);
+  --sp-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
+  --sp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sp-right-rail-w: clamp(236px, 30vw, 396px);
+  --sp-composer-h: 48px;
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-map-stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+.sp-viewer-host {
+  position: absolute;
+  inset: 0;
+}
+
+.sp-map-overlays {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.sp-map-overlays > * {
+  pointer-events: auto;
+}
+
+/* 橫式：次要舞台在右側懸浮，不阻擋空白區點擊地圖 */
+.sp-root[data-layout='landscape'] .sp-secondary-pane {
+  position: absolute;
+  top: 44px;
+  right: 10px;
+  bottom: 58px;
+  width: var(--sp-right-rail-w);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.sp-root[data-layout='landscape'] .sp-secondary-pane > * {
+  pointer-events: auto;
+}
+.sp-root[data-layout='landscape'][data-cctv-state='fullscreen'] .sp-secondary-pane {
+  inset: 0;
+  width: 100%;
+  z-index: 12;
+}
+
+/* 直式：上下分割（地圖舞台 + 把手 + 下半部 CCTV／浮動聊天） */
+.sp-root[data-layout='portrait'] .sp-secondary-pane {
+  position: relative;
+  width: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--c-sunken);
+  display: flex;
+  flex-direction: column;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='half'] .sp-map-stage {
+  flex: 0 0 52%;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='half'] .sp-secondary-pane {
+  flex: 1 1 48%;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='map-full'] .sp-map-stage {
+  flex: 1 1 auto;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='map-full'] .sp-secondary-pane {
+  flex: 0 0 38px;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-map-stage {
+  flex: 0 0 76px;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-secondary-pane {
+  flex: 1 1 auto;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-map-overlays {
+  opacity: 0;
+  pointer-events: none;
+}
+.sp-root[data-layout='portrait'][data-dragging='true'] .sp-map-stage {
+  flex: 0 0 var(--sp-drag-map-pct, 52%);
+}
+.sp-root[data-layout='portrait'][data-dragging='true'] .sp-secondary-pane {
+  flex: 1 1 auto;
+}
+
+/* 聊天室與對話欄插槽（橫式右側欄、直式浮在 CCTV 上、手機橫放鍵盤模式） */
+.sp-root[data-layout='landscape'][data-has-composer='true'] .sp-secondary-pane {
+  bottom: calc(58px + var(--sp-composer-h));
+}
+.sp-root[data-layout='landscape'][data-cctv-state='fullscreen'] .sp-secondary-pane {
+  inset: 0;
+  width: 100%;
+  z-index: 12;
+}
+.sp-root[data-layout='landscape'][data-cctv-state='fullscreen'] .sp-chat-slot {
+  display: none;
+}
+.sp-root[data-layout='landscape'] .sp-chat-slot {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 112px;
+  max-height: 45dvh;
+  overflow: hidden;
+}
+.sp-root[data-layout='landscape'][data-cctv-state='collapsed'] .sp-chat-slot {
+  max-height: calc(100% - 42px);
+}
+/* 直式（各半／CCTV 全畫面）：聊天排在 CCTV 下方成為獨立捲動區，絕不疊在攝影機清單上 */
+.sp-root[data-layout='portrait'] .sp-chat-slot {
+  position: static;
+  flex: 0 0 auto;
+  width: 100%;
+  height: clamp(92px, 14dvh, 132px);
+  max-height: 40%;
+  padding: 4px 8px 6px;
+  border-top: 1px solid var(--sp-card-border);
+  background: var(--c-sunken);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-chat-slot {
+  height: clamp(128px, 23dvh, 200px);
+  max-height: 36%;
+}
+/*
+ * 直式「全地圖」：CCTV 收成一條時，聊天改浮在地圖下方（剖面條上方、避開右側工具列），不藏起來。
+ * 下半部只剩 38px，聊天放在裡面會被裁掉，所以用 fixed 對齊畫面底部（祖先沒有 transform）。
+ */
+.sp-root[data-layout='portrait'][data-portrait-split='map-full'] .sp-chat-slot {
+  position: fixed;
+  left: 8px;
+  right: 56px;
+  width: auto;
+  top: auto;
+  bottom: calc(var(--sp-composer-h) + env(safe-area-inset-bottom) + 38px + 52px);
+  height: 24dvh;
+  max-height: 24dvh;
+  padding: 0;
+  border-top: 0;
+  background: transparent;
+  z-index: 5;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='map-full']:not([data-has-composer='true']) .sp-chat-slot {
+  bottom: calc(env(safe-area-inset-bottom) + 38px + 52px);
+}
+.sp-composer-slot {
+  flex: none;
+  width: 100%;
+  z-index: 7;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--sp-card-bg-strong);
+  border-top: 1px solid var(--sp-card-border);
+}
+
+/* 彈幕與機械故障警示在不同版面下避開名次圖卡與右側 CCTV／聊天欄 */
+.sp-root[data-layout='landscape'][data-has-chat='true'] .ch-danmaku-layer {
+  right: calc(var(--sp-right-rail-w) + 18px);
+}
+.sp-root[data-compact='true'] .ch-danmaku-layer {
+  top: 68px;
+  left: 218px;
+  right: calc(var(--sp-right-rail-w) + 14px);
+  height: 102px;
+}
+.sp-root[data-layout='portrait'] .ch-danmaku-layer {
+  top: auto;
+  bottom: 82px;
+  left: 8px;
+  right: 8px;
+  height: 102px;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .ch-danmaku-layer {
+  display: none;
+}
+.sp-root[data-compact='true'] .ch-mech-alert,
+.sp-root[data-layout='portrait'] .ch-mech-alert {
+  top: 38px;
+}
+
+/* 手機橫放鍵盤模式：收起名次與 CCTV，只留聊天與輸入框；送出或取消後恢復 */
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-rank-card,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-cctv-window,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-cctv-collapsed-wrap,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-map-top-tools,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-map-right-tools,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-bottom-bar,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-cam,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-a2hs-hint,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .ge-mode-badge,
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-traffic-hud {
+  display: none;
+}
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-secondary-pane {
+  top: 38px;
+  left: 8px;
+  right: 8px;
+  bottom: calc(var(--sp-composer-h) + 6px);
+  width: auto;
+}
+.sp-root[data-compact='true'][data-keyboard-open='true'] .sp-chat-slot {
+  max-height: none;
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
+.sp-pad {
+  padding: 16px;
+}
+.sp-muted {
+  color: var(--muted);
+}
+.sp-mono {
+  font-family: var(--sp-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 上方置中：轉播標題條（Chyron） ── */
+.sp-title-bar {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 20px);
+  min-height: 34px;
+  padding: 4px 14px 4px 8px;
+  background: var(--sp-card-bg);
+  border: 1px solid var(--sp-card-border);
+  border-left: 3px solid var(--sp-accent);
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 100%, 8px 100%);
+  padding-left: 14px;
+  padding-right: 16px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+  color: var(--sp-ink);
+  font-size: 13px;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgb(var(--rgb-shade) / calc(0.75 * var(--text-shade-strength)));
+}
+.sp-title-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  background: rgb(var(--rgb-tint) / 0.08);
+  transform: skewX(-10deg);
+  font-family: var(--sp-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--sp-ink-dim);
+  flex: none;
+}
+.sp-title-live > * {
+  transform: skewX(10deg);
+}
+.sp-title-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-neutral-mid);
+}
+.sp-title-bar[data-status='live'] .sp-title-live {
+  background: rgb(var(--rgb-danger-strong) / 0.25);
+  border: 1px solid rgb(var(--rgb-danger-light) / 0.45);
+  color: var(--c-danger-text);
+}
+.sp-title-bar[data-status='live'] .sp-title-dot {
+  background: var(--c-danger-fill);
+  box-shadow: 0 0 0 2px rgb(var(--rgb-danger) / 0.3);
+  animation: sp-blink 1.8s ease-in-out infinite;
+}
+.sp-title-bar[data-status='replay'] .sp-title-live {
+  background: rgb(var(--rgb-warn) / 0.22);
+  color: var(--sp-accent-bright);
+}
+.sp-title-bar[data-status='replay'] .sp-title-dot {
+  background: var(--sp-accent-bright);
+}
+.sp-title-bar[data-status='warn'] .sp-title-dot {
+  background: var(--c-warn-bright);
+}
+.sp-title-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sp-ink);
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-title-sep {
+  color: var(--sp-accent);
+  font-size: 11px;
+  flex: none;
+}
+.sp-title-time {
+  font-family: var(--sp-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--sp-ink);
+  flex: none;
+}
+.sp-title-dist {
+  color: var(--sp-ink-dim);
+  font-size: 12.5px;
+  flex: none;
+}
+.sp-title-dist strong {
+  color: var(--sp-accent-bright);
+  font-weight: 700;
+}
+.sp-title-conn {
+  font-size: 11.5px;
+  color: var(--sp-ink-dim);
+  flex: none;
+}
+.sp-title-conn-warn {
+  color: var(--c-warn-text);
+  font-weight: 600;
+}
+
+/* 直式與緊湊橫式：標題條縮成精簡單行 */
+.sp-root[data-layout='portrait'] .sp-title-bar,
+.sp-root[data-compact='true'] .sp-title-bar {
+  top: 6px;
+  min-height: 28px;
+  padding: 2px 12px;
+  gap: 6px;
+  font-size: 12px;
+}
+.sp-root[data-layout='portrait'] .sp-title-name {
+  max-width: 118px;
+  font-size: 12.5px;
+}
+.sp-root[data-compact='true'] .sp-title-name {
+  max-width: 180px;
+  font-size: 13px;
+}
+.sp-root[data-layout='portrait'] .sp-title-badge-txt {
+  display: none;
+}
+.sp-root[data-layout='portrait'] .sp-title-live {
+  padding: 3px 4px;
+}
+
+/* ── 左側懸浮：轉播名次圖卡（Broadcast Ranking Card） ── */
+.sp-rank-card {
+  position: absolute;
+  top: 48px;
+  left: 10px;
+  width: 240px;
+  max-height: calc(100% - 108px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background: var(--sp-card-bg);
+  border: 1px solid var(--sp-card-border);
+  border-radius: 6px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 24px rgb(var(--rgb-shade) / calc(0.48 * var(--shade-strength)));
+  overflow: hidden;
+  text-shadow: 0 1px 3px rgb(var(--rgb-shade) / calc(0.75 * var(--text-shade-strength)));
+}
+.sp-rank-card .sp-bc-rank,
+.sp-rank-card .sp-tag {
+  text-shadow: none;
+}
+.sp-rank-card[data-expanded='true'] {
+  width: min(312px, calc(100% - 20px));
+  z-index: 7;
+}
+.sp-rank-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  background: rgb(var(--rgb-tint) / 0.04);
+  border-bottom: 1px solid var(--sp-card-border);
+  flex: none;
+}
+.sp-rank-head-bar {
+  width: 4px;
+  height: 13px;
+  background: var(--sp-accent);
+  transform: skewX(-12deg);
+  flex: none;
+}
+.sp-rank-head-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--sp-ink);
+}
+.sp-rank-head-count {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--sp-ink-dim);
+}
+.sp-rank-head-btn {
+  padding: 1px 6px;
+  border: 1px solid var(--sp-card-border);
+  border-radius: 4px;
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.sp-bc-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0;
+}
+.sp-bc-item-pinned {
+  border-top: 1px dashed rgb(var(--rgb-tint) / 0.18);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+.sp-bc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 29px;
+  padding: 4px 8px 4px 6px;
+  border: 0;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--sp-ease), border-color 150ms var(--sp-ease), transform 90ms var(--sp-ease);
+}
+.sp-bc-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sp-bc-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.sp-bc-metrics {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 1px 6px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--sp-ink-dim);
+}
+.sp-bc-metric {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  white-space: nowrap;
+}
+.sp-bc-metric small {
+  font-size: 9px;
+  color: rgb(var(--rgb-body-soft) / 0.78);
+}
+.sp-bc-metrics .sp-est {
+  margin-left: 2px;
+  padding: 0 2px;
+  font-size: 9px;
+  line-height: 12px;
+  vertical-align: 0;
+}
+.sp-bc-row:hover:not(:disabled) {
+  background: rgb(var(--rgb-tint) / 0.08);
+}
+.sp-bc-row:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.sp-bc-row[aria-pressed='true'] {
+  border-left-color: var(--sp-accent-bright);
+  background: rgb(var(--rgb-warn) / 0.18);
+}
+.sp-bc-row:focus-visible,
+.sp-rank-expand:focus-visible,
+.sp-rank-head-btn:focus-visible {
+  outline: 2px solid var(--sp-accent-bright);
+  outline-offset: -2px;
+}
+.sp-bc-row:disabled {
+  cursor: default;
+}
+.sp-bc-row[data-online='false'] .sp-bc-name,
+.sp-bc-row[data-online='false'] .sp-bc-color,
+.sp-bc-row[data-paused='true'] {
+  opacity: 0.55;
+}
+.sp-bc-rank {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 21px;
+  height: 20px;
+  background: rgb(var(--rgb-tint) / 0.1);
+  color: var(--sp-ink);
+  transform: skewX(-10deg);
+  font-family: var(--sp-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.sp-bc-rank > span {
+  transform: skewX(10deg);
+}
+.sp-bc-rank[data-rank='1'] {
+  background: var(--sp-accent);
+  color: var(--c-on-leader);
+}
+.sp-bc-color {
+  flex: none;
+  width: 5px;
+  height: 18px;
+  border-radius: 1px;
+  transform: skewX(-10deg);
+}
+.sp-bc-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-bc-fav {
+  flex: none;
+  color: var(--c-warn-text);
+  font-size: 11px;
+  line-height: 1;
+}
+.sp-bc-gap {
+  flex: none;
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sp-ink-dim);
+}
+.sp-bc-row[data-leader='true'] .sp-bc-gap {
+  color: var(--sp-accent-bright);
+}
+.sp-bc-muted,
+.sp-bc-off {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 11px;
+}
+.sp-fin-tag {
+  color: var(--sp-accent-bright);
+  font-weight: 600;
+}
+.sp-rank-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px 6px;
+}
+.sp-rank-expand {
+  flex: none;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 8px;
+  border: 0;
+  border-top: 1px solid var(--sp-card-border);
+  background: rgb(var(--rgb-tint) / 0.03);
+  color: var(--sp-ink-dim);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--sp-ease), color 150ms var(--sp-ease);
+}
+.sp-rank-expand:hover {
+  background: rgb(var(--rgb-tint) / 0.09);
+  color: var(--sp-ink);
+}
+
+/* 直式與緊湊橫式下的名次圖卡尺寸微調 */
+.sp-root[data-layout='portrait'] .sp-rank-card:not([data-expanded='true']) {
+  top: 42px;
+  left: 8px;
+  width: min(244px, calc(100% - 130px));
+}
+@media (max-width: 480px) {
+  /* 手機（寬 <= 480px）：名次板展開時最多佔畫面高度約 40%，內部捲動，保留地圖可視空間且不壓到右側工具鈕 */
+  .sp-rank-card[data-expanded='true'] {
+    top: 42px;
+    left: 8px;
+    width: min(254px, calc(100% - 134px));
+    max-height: min(40dvh, calc(100% - 88px));
+    background: var(--sp-card-bg-strong);
+  }
+  .sp-root[data-layout='portrait'][data-portrait-split='half'] .sp-rank-card[data-expanded='true'] {
+    max-height: min(36dvh, 68%);
+  }
+}
+.sp-root[data-compact='true'] .sp-rank-card {
+  top: 40px;
+  left: 8px;
+  width: 224px;
+  max-height: calc(100% - 88px);
+}
+.sp-root[data-compact='true'] .sp-rank-card[data-expanded='true'] {
+  width: 280px;
+}
+.sp-root[data-compact='true'] .sp-rank-head {
+  padding: 3px 7px;
+}
+.sp-root[data-compact='true'] .sp-bc-row {
+  min-height: 24px;
+  padding: 1px 7px 1px 5px;
+  font-size: 12px;
+}
+.sp-root[data-compact='true'] .sp-bc-rank {
+  width: 19px;
+  height: 17px;
+  font-size: 11px;
+}
+.sp-root[data-compact='true'] .sp-bc-color {
+  height: 15px;
+}
+.sp-root[data-compact='true'] .sp-rank-expand {
+  min-height: 23px;
+  padding: 2px 6px;
+  font-size: 11px;
+}
+
+/* ── 鏡頭導播膠囊與主畫面提示 ── */
+.ge-root.sp-root {
+  --ge-credit-offset: 60px;
+}
+.ge-root.sp-root[data-layout='portrait'],
+.ge-root.sp-root[data-compact='true'] {
+  --ge-credit-offset: 48px;
+}
+/* 避開右下角縮放與工具按鈕及聊天欄，避免壓住 Cesium 版權標示 */
+.sp-root .ge-viewer-canvas .cesium-viewer-bottom {
+  right: 66px !important;
+}
+.sp-root[data-layout='landscape'][data-has-chat='true'] .ge-viewer-canvas .cesium-viewer-bottom {
+  right: calc(var(--sp-right-rail-w) + 80px) !important;
+}
+.sp-root[data-compact='true'] .ge-viewer-canvas .cesium-viewer-bottom {
+  right: auto !important;
+  left: 94px !important;
+  max-width: 240px;
+}
+.sp-root[data-layout='portrait'] .ge-viewer-canvas .cesium-viewer-bottom {
+  bottom: calc(var(--ge-credit-offset, 48px) + 30px) !important;
+  right: 50px !important;
+  max-width: calc(100% - 140px);
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .ge-viewer-canvas .cesium-viewer-bottom {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sp-cam {
+  position: absolute;
+  top: 48px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  max-width: calc(100% - 500px);
+  pointer-events: none;
+}
+.sp-cam > * {
+  pointer-events: auto;
+}
+.sp-cam-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 28px;
+  padding: 3px 6px 3px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sp-card-border);
+  background: var(--sp-card-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgb(var(--rgb-shade) / calc(0.4 * var(--shade-strength)));
+  color: var(--sp-ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-cam-pill[data-kind='auto'] {
+  padding-right: 12px;
+}
+.sp-cam-pill[data-kind='auto']::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-danger-fill);
+  animation: sp-blink 1.6s ease-in-out infinite;
+}
+@keyframes sp-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+.sp-cam-auto {
+  border: 1px solid var(--sp-card-border);
+  border-radius: 999px;
+  background: rgb(var(--rgb-tint) / 0.08);
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 9px;
+  cursor: pointer;
+  transition: border-color 150ms var(--sp-ease), background-color 150ms var(--sp-ease);
+}
+.sp-cam-auto:hover {
+  border-color: var(--sp-accent);
+  color: var(--sp-accent-bright);
+}
+.sp-resume {
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+}
+
+.sp-root[data-compact='true'] .sp-cam {
+  top: 38px;
+  max-width: calc(100% - 440px);
+}
+.sp-root[data-compact='true'] .sp-cam-pill {
+  min-height: 24px;
+  font-size: 11.5px;
+  padding: 2px 5px 2px 10px;
+}
+.sp-root[data-compact='true'] .sp-cam-pill[data-kind='auto'] {
+  padding-right: 10px;
+}
+.sp-root[data-compact='true'] .sp-resume {
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+
+/* 直式：鏡頭導播膠囊移至左下（剖面條上方），避開左上名次圖卡 */
+.sp-root[data-layout='portrait'] .sp-cam {
+  top: auto;
+  bottom: 48px;
+  left: 8px;
+  transform: none;
+  justify-content: flex-start;
+  max-width: calc(100% - 66px);
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-cam,
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-ended,
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-route-error {
+  display: none;
+}
+
+/* iPhone 橫放加入主畫面提示 */
+.sp-a2hs-hint {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px 3px 11px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.45);
+  background: var(--sp-card-bg-strong);
+  box-shadow: 0 4px 14px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+  color: var(--sp-ink);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.sp-a2hs-close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--rgb-tint) / 0.1);
+  color: var(--sp-ink-dim);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+.sp-a2hs-close:hover {
+  background: rgb(var(--rgb-tint) / 0.2);
+  color: var(--sp-ink);
+}
+
+/* ── 狀態橫幅（未開始、已結束、路線錯誤） ── */
+.sp-ended {
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 14px;
+  background: var(--sp-card-bg-strong);
+  border-color: var(--sp-card-border);
+  text-align: center;
+  font-size: 12.5px;
+}
+.sp-ended strong {
+  font-size: 14px;
+}
+.sp-root[data-compact='true'] .sp-ended {
+  top: 96px;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.sp-root[data-layout='portrait'] .sp-ended {
+  top: auto;
+  bottom: 84px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+.sp-route-error {
+  bottom: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 12px;
+  color: var(--danger);
+  font-size: 12.5px;
+  z-index: 5;
+}
+
+/* 檢視器的模式標示：放在左下（剖面條上方），不與名次圖卡或標題條重疊 */
+.sp-root .ge-mode-badge {
+  top: auto;
+  right: auto;
+  left: 10px;
+  bottom: 60px;
+  max-width: min(220px, calc(100% - 120px));
+  font-size: 11px;
+  padding: 3px 8px;
+  background: var(--sp-card-bg);
+  border-color: var(--sp-card-border);
+  pointer-events: none;
+}
+.sp-root[data-compact='true'] .ge-mode-badge {
+  left: 8px;
+  bottom: 48px;
+  padding: 2px 7px;
+}
+.sp-root[data-layout='portrait'] .ge-mode-badge {
+  left: 8px;
+  bottom: 82px;
+  padding: 2px 7px;
+}
+.sp-root[data-compact='true'] .ge-mode-badge small,
+.sp-root[data-layout='portrait'] .ge-mode-badge small {
+  display: none;
+}
+
+/* 觀戰室車流圖例與標示：放在左下（模式標示上方），小螢幕可收合 */
+.sp-root .sp-traffic-hud {
+  left: 10px;
+  bottom: 108px;
+  z-index: 4;
+  background: var(--sp-card-bg);
+  border-color: var(--sp-card-border);
+  color: var(--sp-ink);
+}
+.sp-root .sp-traffic-hud .md-traffic-btn {
+  color: var(--sp-ink);
+}
+.sp-root[data-compact='true'] .sp-traffic-hud {
+  left: 8px;
+  bottom: 78px;
+  max-width: min(260px, calc(100% - 190px));
+}
+.sp-root[data-layout='portrait'] .sp-traffic-hud {
+  left: 8px;
+  bottom: 138px;
+  max-width: min(276px, calc(100% - 62px));
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .sp-traffic-hud {
+  display: none;
+}
+
+.sp-mode-tag {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.55);
+  border-radius: 3px;
+  background: rgb(var(--rgb-warn) / 0.16);
+  color: var(--sp-accent-bright);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+}
+
+/* ── 地圖工具列（天氣／沿線資訊、路線預覽、看全部、底圖與縮放） ── */
+.sp-map-top-tools {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sp-root .sp-map-top-tools:has(.md-sp-dock[data-open='true']) {
+  z-index: 9;
+}
+/* SpectatorMapDock 在觀戰室改為內嵌於 .sp-map-top-tools，隱藏第一顆重複的 CCTV 分頁鈕 */
+.sp-root .md-sp-dock {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  width: auto;
+  max-height: min(360px, calc(100dvh - 116px));
+  background: var(--sp-card-bg);
+  border-color: var(--sp-card-border);
+  border-radius: 6px;
+}
+.sp-root .md-sp-dock[data-open='true'] {
+  width: 276px;
+  z-index: 9;
+}
+.sp-root .md-sp-dock-bar {
+  padding: 3px;
+  gap: 3px;
+}
+.sp-root .md-sp-dock-bar > .md-sp-dock-tab:first-child {
+  display: none;
+}
+.sp-root .md-sp-dock-tab {
+  flex: none;
+  min-height: 26px;
+  padding: 2px 9px;
+  font-size: 11.5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.sp-tool-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 3px 10px;
+  border: 1px solid var(--sp-card-border);
+  border-radius: 6px;
+  background: var(--sp-card-bg);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgb(var(--rgb-shade) / calc(0.4 * var(--shade-strength)));
+  color: var(--sp-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 150ms var(--sp-ease), color 150ms var(--sp-ease);
+}
+.sp-tool-pill:hover {
+  border-color: var(--sp-accent);
+  color: var(--sp-accent-bright);
+}
+
+/* 直式：天氣／沿線資訊與路線預覽放在右上（名次圖卡右側） */
+.sp-root[data-layout='portrait'] .sp-map-top-tools {
+  top: 40px;
+  left: auto;
+  right: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.sp-root[data-layout='portrait'] .sp-tool-pill {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+.sp-root[data-layout='portrait'] .md-sp-dock[data-open='true'] {
+  width: min(300px, calc(100vw - 16px));
+  max-height: min(296px, calc(44dvh - 84px));
+}
+
+/* 緊湊橫式（如 844x390）：移到右下水平排列，展開時向上彈出避免超出 390px 底邊 */
+.sp-root[data-compact='true'] .sp-map-top-tools {
+  top: auto;
+  left: auto;
+  right: 174px;
+  bottom: 48px;
+  align-items: flex-end;
+}
+.sp-root[data-compact='true'] .sp-tool-pill {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+.sp-root[data-compact='true'] .md-sp-dock {
+  flex-direction: column-reverse;
+  max-height: calc(100dvh - 96px);
+}
+
+.sp-map-right-tools {
+  position: absolute;
+  right: 10px;
+  bottom: 62px;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.sp-root[data-layout='landscape'][data-has-chat='true'] .sp-map-right-tools {
+  right: calc(var(--sp-right-rail-w) + 20px);
+}
+.sp-root .sp-map-right-tools .sp-map-ctrls {
+  position: static;
+  right: auto;
+  bottom: auto;
+}
+.sp-show-all-btn {
+  position: static;
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--sp-card-bg);
+  border-color: var(--sp-card-border);
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 150ms var(--sp-ease), color 150ms var(--sp-ease), transform 90ms var(--sp-ease);
+}
+.sp-show-all-btn:hover:not(:disabled),
+.sp-show-all-btn[aria-pressed='true'] {
+  border-color: var(--sp-accent-bright);
+  color: var(--sp-accent-bright);
+}
+.sp-show-all-btn[aria-pressed='true'] {
+  background: rgb(var(--rgb-warn) / 0.2);
+}
+.sp-show-all-btn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+.sp-show-all-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* 緊湊橫式（844x390）：右下工具排成單一水平列（高 32px），絕不壓到右上 CCTV 小視窗 */
+.sp-root[data-compact='true'] .sp-map-right-tools {
+  right: 8px;
+  bottom: 48px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.sp-root[data-compact='true'] .sp-map-right-tools .sp-map-ctrls {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+.sp-root[data-compact='true'] .sp-map-right-tools .sp-map-btn {
+  width: 32px;
+  height: 32px;
+}
+.sp-root[data-compact='true'] .sp-map-right-tools .sp-map-btn.sp-map-btn-labeled {
+  width: auto;
+  min-width: 32px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 11.5px;
+}
+.sp-root[data-compact='true'] .sp-map-right-tools .sp-zoom-group {
+  flex-direction: row;
+  width: auto;
+}
+.sp-root[data-compact='true'] .sp-map-right-tools .sp-zoom-btn {
+  width: 32px;
+  height: 32px;
+  font-size: 17px;
+}
+.sp-root[data-compact='true'] .sp-map-right-tools .sp-zoom-btn + .sp-zoom-btn {
+  border-top: 0;
+  border-left: 1px solid var(--border);
+}
+.sp-root[data-compact='true'] .sp-show-all-btn {
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+/* 直式：右下工具縮小尺寸以適應半螢幕地圖 */
+.sp-root[data-layout='portrait'] .sp-map-right-tools {
+  right: 8px;
+  bottom: 48px;
+  gap: 6px;
+}
+.sp-root[data-layout='portrait'] .sp-map-right-tools .sp-map-btn,
+.sp-root[data-layout='portrait'] .sp-map-right-tools .sp-zoom-btn {
+  width: 34px;
+  height: 34px;
+}
+.sp-root[data-layout='portrait'] .sp-map-right-tools .sp-map-btn.sp-map-btn-labeled {
+  width: auto;
+  min-width: 34px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 12px;
+}
+.sp-root[data-layout='portrait'] .sp-map-right-tools .sp-zoom-group {
+  width: 34px;
+}
+.sp-root[data-layout='portrait'] .sp-show-all-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+/* ── 排名列表 ── */
+.sp-empty {
+  margin: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sp-section + .sp-section {
+  margin-top: 8px;
+}
+.sp-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 2px;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: rgb(var(--rgb-tint) / 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-group:hover:not(.sp-group-static) {
+  border-color: var(--border);
+}
+.sp-group[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.sp-group-static {
+  cursor: default;
+  color: var(--muted);
+}
+.sp-group-name {
+  font-weight: 700;
+}
+.sp-group-meta {
+  color: var(--muted);
+}
+.sp-group-gap {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-warn-text);
+  font-weight: 600;
+}
+.sp-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-row:hover:not(:disabled) {
+  background: rgb(var(--rgb-tint) / 0.05);
+}
+.sp-row[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.sp-row:disabled {
+  cursor: default;
+}
+.sp-row[data-online='false'] .sp-avatar,
+.sp-row[data-online='false'] .sp-name,
+.sp-row[data-paused='true'] {
+  opacity: 0.55;
+}
+.sp-paused-txt {
+  color: var(--c-warn-text);
+}
+.sp-rank {
+  flex: none;
+  width: 22px;
+  text-align: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.sp-avatar {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid;
+  background: var(--c-canvas);
+  box-sizing: border-box;
+}
+.sp-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+.sp-row-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.sp-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-gap {
+  margin-left: auto;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+}
+.sp-row-metrics {
+  flex-wrap: wrap;
+  gap: 0 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--c-body-soft);
+}
+.sp-row-metrics small {
+  color: var(--muted);
+  font-size: 10px;
+}
+.sp-off {
+  color: var(--muted);
+}
+.sp-est {
+  display: inline-block;
+  margin-left: 3px;
+  padding: 0 3px;
+  border: 1px solid var(--c-warn-deep);
+  border-radius: 3px;
+  color: var(--c-warn-text);
+  font-size: 10px;
+  line-height: 14px;
+  text-decoration: none;
+  vertical-align: 1px;
+}
+.sp-note {
+  margin: 10px 8px 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+@media (max-width: 899px) {
+  /* 手機上只留模式名稱，說明文字會擋住光點 */
+  .sp-root .ge-mode-badge small {
+    display: none;
+  }
+}
+
+/* ── 關注、補給標記 ── */
+.sp-row-wrap {
+  display: flex;
+  align-items: center;
+}
+.sp-row-wrap .sp-row {
+  flex: 1;
+  min-width: 0;
+}
+.sp-star {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 40px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--muted);
+}
+.sp-star svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.sp-star[aria-pressed='true'] {
+  color: var(--c-warn-text);
+}
+.sp-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.sp-favorites {
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px dashed var(--border);
+}
+.sp-tag {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 17px;
+}
+.sp-tag[data-tag='solo'] {
+  background: rgb(var(--rgb-warn-yellow) / 0.18);
+  color: var(--c-warn-text-2);
+}
+.sp-tag[data-tag='last'] {
+  background: rgb(var(--rgb-danger) / 0.2);
+  color: var(--c-danger-text);
+}
+.sp-tag[data-tag='finished'] {
+  background: rgb(var(--rgb-ok) / 0.22);
+  color: var(--c-ok-text);
+}
+.sp-tag[data-tag='paused'] {
+  background: rgb(var(--rgb-muted) / 0.22);
+  color: var(--c-body-soft);
+}
+
+/* ── 下方資訊條（坡度剖面條／集團差距條） ── */
+.sp-bottom-bar {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 4;
+  min-height: 46px;
+  background: var(--sp-card-bg);
+  border: 1px solid var(--sp-card-border);
+  border-radius: 6px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 20px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 10px;
+  text-shadow: 0 1px 3px rgb(var(--rgb-shade) / calc(0.75 * var(--text-shade-strength)));
+}
+.sp-bottom-bar .sp-gg-label {
+  text-shadow: none;
+}
+.sp-profile-track {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sp-bottom-profile .ge-profile {
+  height: 40px;
+}
+.sp-profile-readout {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  padding-left: 10px;
+  border-left: 1px solid var(--sp-card-border);
+  white-space: nowrap;
+}
+.sp-profile-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--sp-ink-dim);
+  max-width: 110px;
+}
+.sp-profile-swatch {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.sp-profile-who-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-profile-km {
+  font-size: 13.5px;
+  color: var(--sp-ink);
+}
+.sp-profile-km strong {
+  color: var(--sp-accent-bright);
+  font-weight: 800;
+}
+.sp-profile-km small {
+  font-size: 11.5px;
+  color: var(--sp-ink-dim);
+}
+
+/* 自由騎集團差距條 */
+.sp-bottom-groups {
+  min-height: 42px;
+  padding: 5px 12px;
+  overflow: hidden;
+}
+.sp-gg-label {
+  flex: none;
+  padding: 2px 7px;
+  background: var(--sp-accent);
+  color: var(--c-on-leader);
+  transform: skewX(-10deg);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+}
+.sp-gg-empty {
+  font-size: 12.5px;
+  color: var(--sp-ink-dim);
+}
+.sp-gg-track {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.sp-gg-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px;
+  border: 1px solid var(--sp-card-border);
+  border-radius: 4px;
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 150ms var(--sp-ease), background-color 150ms var(--sp-ease), transform 90ms var(--sp-ease);
+}
+.sp-gg-chip:hover {
+  border-color: var(--sp-accent);
+  background: rgb(var(--rgb-tint) / 0.1);
+}
+.sp-gg-chip:active {
+  transform: scale(0.985);
+}
+.sp-gg-chip[aria-pressed='true'] {
+  border-color: var(--sp-accent-bright);
+  background: rgb(var(--rgb-warn) / 0.2);
+}
+.sp-gg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.sp-gg-meta {
+  font-size: 11.5px;
+  color: var(--sp-accent-bright);
+  font-weight: 700;
+}
+.sp-gg-names {
+  font-size: 11.5px;
+  color: var(--sp-ink-dim);
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-gg-connector {
+  flex: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--sp-accent-bright);
+  white-space: nowrap;
+  padding: 0 2px;
+}
+
+.sp-root[data-layout='portrait'] .sp-bottom-bar,
+.sp-root[data-compact='true'] .sp-bottom-bar {
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  min-height: 36px;
+  padding: 3px 8px;
+  gap: 8px;
+}
+.sp-root[data-layout='portrait'] .sp-bottom-profile .ge-profile,
+.sp-root[data-compact='true'] .sp-bottom-profile .ge-profile {
+  height: 30px;
+}
+.sp-root[data-compact='true'] .sp-profile-who,
+.sp-root[data-layout='portrait'] .sp-profile-who {
+  display: none;
+}
+.sp-root[data-compact='true'] .sp-profile-km,
+.sp-root[data-layout='portrait'] .sp-profile-km {
+  font-size: 12px;
+}
+.sp-root[data-layout='portrait'] .sp-gg-label {
+  display: none;
+}
+
+/* ── CCTV 轉播視窗（橫式三態／直式下半部）與直式拖拉把手 ── */
+.sp-split-handle {
+  display: none;
+}
+.sp-root[data-layout='portrait'] .sp-split-handle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-top: 1px solid var(--sp-card-border);
+  border-bottom: 1px solid var(--sp-card-border);
+  background: var(--c-raised);
+  color: var(--sp-ink-dim);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  z-index: 6;
+  transition: background-color 150ms var(--sp-ease), color 150ms var(--sp-ease);
+}
+.sp-root[data-layout='portrait'] .sp-split-handle:hover,
+.sp-root[data-layout='portrait'][data-dragging='true'] .sp-split-handle {
+  background: var(--c-raised-3);
+  color: var(--sp-accent-bright);
+}
+.sp-split-handle:focus-visible {
+  outline: 2px solid var(--sp-accent-bright);
+  outline-offset: -2px;
+}
+.sp-split-grip {
+  width: 30px;
+  height: 6px;
+  border-top: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.85;
+  flex: none;
+}
+.sp-split-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cctv-collapsed-wrap {
+  display: flex;
+  justify-content: flex-end;
+}
+.sp-cctv-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px 3px 12px;
+  border: 1px solid var(--sp-card-border);
+  border-left: 3px solid var(--sp-accent);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 6px 100%);
+  background: var(--sp-card-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 150ms var(--sp-ease), background-color 150ms var(--sp-ease), transform 90ms var(--sp-ease);
+}
+.sp-cctv-tag:hover {
+  border-color: var(--sp-accent);
+  background: var(--sp-card-bg-strong);
+}
+.sp-cctv-tag:active {
+  transform: scale(0.985);
+}
+.sp-cctv-tag-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sp-accent);
+  flex: none;
+}
+.sp-cctv-tag-count {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: rgb(var(--rgb-tint) / 0.1);
+  color: var(--sp-accent-bright);
+  font-size: 11px;
+}
+.sp-cctv-tag-caret {
+  color: var(--sp-ink-dim);
+  font-size: 11px;
+}
+
+.sp-cctv-window {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--sp-card-bg);
+  border: 1px solid var(--sp-card-border);
+  border-radius: 6px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 8px 26px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+  overflow: hidden;
+}
+.sp-root[data-layout='landscape'] .sp-cctv-window[data-state='mini'] {
+  max-height: min(440px, calc(100dvh - 118px));
+}
+.sp-root[data-compact='true'] .sp-cctv-window[data-state='mini'] {
+  max-height: calc(100dvh - 134px);
+}
+.sp-root[data-layout='landscape'] .sp-cctv-window[data-state='fullscreen'] {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+  border: 0;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.96) * var(--panel-solidity)));
+}
+.sp-root[data-layout='portrait'] .sp-cctv-window {
+  flex: 1 1 0;
+  min-height: 0;
+  border-radius: 0;
+  border: 0;
+  box-shadow: none;
+  background: var(--sp-card-bg);
+}
+
+.sp-cctv-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px 5px 10px;
+  background: rgb(var(--rgb-tint) / 0.04);
+  border-bottom: 1px solid var(--sp-card-border);
+}
+.sp-cctv-head-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--sp-ink);
+}
+.sp-cctv-head-title strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-cctv-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.sp-cctv-hdr-btn {
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--sp-card-border);
+  border-radius: 4px;
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--sp-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 150ms var(--sp-ease), background-color 150ms var(--sp-ease), color 150ms var(--sp-ease);
+}
+.sp-cctv-hdr-btn:hover {
+  border-color: var(--sp-accent);
+  color: var(--sp-accent-bright);
+  background: rgb(var(--rgb-tint) / 0.1);
+}
+.sp-cctv-hdr-btn:focus-visible,
+.sp-cctv-tag:focus-visible {
+  outline: 2px solid var(--sp-accent-bright);
+  outline-offset: 1px;
+}
+
+.sp-cctv-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 10px;
+}
+/* 內嵌既有 RouteCctvPanel / NearbyCctvPanel 時隱藏重複的大標題，畫面更精練 */
+.sp-cctv-body > .md-cctv > h3 {
+  display: none;
+}
+.sp-cctv-empty {
+  margin: 4px 0;
+  line-height: 1.5;
+}
+
+/* 全畫面橫式：16:9 攝影機框置中放大 */
+.sp-cctv-window[data-state='fullscreen'] .sp-cctv-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 20px 20px;
+}
+.sp-cctv-window[data-state='fullscreen'] .md-cctv {
+  width: min(960px, 100%);
+}
+.sp-cctv-window[data-state='fullscreen'] .md-cctv-frame {
+  max-height: calc(100dvh - 180px);
+}
+
+/* 緊湊橫式（如 844x390）：縮小內距與影像高度，避免碰到底部工具與剖面條 */
+.sp-root[data-compact='true'] {
+  --sp-right-rail-w: clamp(228px, 30vw, 276px);
+  --sp-composer-h: 46px;
+}
+.sp-root[data-compact='true'] .sp-secondary-pane {
+  top: 40px;
+  right: 8px;
+  bottom: 48px;
+  width: var(--sp-right-rail-w);
+}
+.sp-root[data-compact='true'][data-has-composer='true'] .sp-secondary-pane {
+  bottom: calc(48px + var(--sp-composer-h));
+}
+.sp-root[data-compact='true'] .sp-chat-slot {
+  min-height: 80px;
+  max-height: 58%;
+}
+.sp-root[data-compact='true'][data-has-chat='true'] .sp-cctv-window[data-state='mini'] {
+  flex: 0 1 auto;
+  max-height: 46%;
+}
+.sp-root[data-compact='true'][data-has-chat='true'] .sp-cctv-window[data-state='mini'] .md-cctv-frame {
+  max-height: 78px;
+}
+.sp-root[data-compact='true'][data-has-chat='true'] .sp-map-right-tools {
+  right: calc(var(--sp-right-rail-w) + 16px);
+}
+.sp-root[data-compact='true'][data-has-chat='true'] .sp-map-top-tools {
+  right: calc(var(--sp-right-rail-w) + 182px);
+}
+.sp-root[data-compact='true'] .sp-cctv-head {
+  padding: 3px 7px;
+}
+.sp-root[data-compact='true'] .sp-cctv-body {
+  padding: 5px 8px 7px;
+}
+.sp-root[data-compact='true'] .sp-cctv-window[data-state='mini'] .md-cctv-frame {
+  max-height: 112px;
+}
+
+/* 直式底部縮成一條時的資訊列 */
+.sp-cctv-strip {
+  justify-content: center;
+  padding: 0 10px;
+}
+.sp-cctv-strip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sp-cctv-strip-title {
+  font-size: 12px;
+  color: var(--sp-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sp-cctv-strip-meta {
+  font-size: 11px;
+  color: var(--sp-ink-dim);
+  flex: none;
+}
+.sp-cctv-strip-btn {
+  margin-left: auto;
+}
+
+/* 直式下半部 CCTV 影像高度自適應，確保各半與全畫面都不被裁切，清單在 .sp-cctv-body 內順暢捲動 */
+.sp-root[data-layout='portrait'] .sp-cctv-body {
+  padding: 6px 10px 8px;
+}
+.sp-root[data-layout='portrait'] .sp-cctv-body .md-cctv-list {
+  max-height: none;
+  overflow-y: visible;
+}
+.sp-root[data-layout='portrait'][data-has-chat='true'] .md-cctv-overlay-actions {
+  position: static;
+  order: -1;
+  margin-bottom: 4px;
+  justify-content: flex-start;
+}
+.sp-root[data-layout='portrait'][data-portrait-split='half'] .md-cctv-frame {
+  max-height: min(195px, 26dvh);
+}
+.sp-root[data-layout='portrait'][data-portrait-split='half'][data-has-chat='true'] .md-cctv-frame {
+  max-height: min(132px, 17dvh);
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'] .md-cctv-frame {
+  max-height: min(320px, 44dvh);
+}
+.sp-root[data-layout='portrait'][data-portrait-split='cctv-full'][data-has-chat='true'] .md-cctv-frame {
+  max-height: min(230px, 30dvh);
+}
+
+/* ── 終點慶祝 ── */
+.sp-celebration {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  pointer-events: none;
+}
+
+/* ── 重播 ── */
+.sp-ended-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.sp-replay {
+  left: 10px;
+  right: 10px;
+  bottom: 60px;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--sp-card-bg-strong);
+  border-color: var(--sp-card-border);
+}
+.sp-root[data-compact='true'] .sp-replay,
+.sp-root[data-layout='portrait'] .sp-replay {
+  left: 8px;
+  right: 8px;
+  bottom: 48px;
+  padding: 6px 10px;
+}
+.sp-replay-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sp-replay-row .ui-btn {
+  padding: 0 9px;
+}
+.sp-replay-exit {
+  margin-left: auto;
+}
+.sp-replay-time {
+  font-family: var(--sp-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  color: var(--sp-ink-dim);
+  white-space: nowrap;
+}
+.sp-replay input[type='range'] {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--sp-accent);
+}
+@media (min-width: 900px) {
+  .sp-replay {
+    left: 256px;
+    right: 80px;
+  }
+  .sp-root[data-has-chat='true'] .sp-replay {
+    right: calc(var(--sp-right-rail-w) + 84px);
+  }
+}
+
+/* ── 地圖浮動控制（圖層選單＋縮放按鈕） ── */
+.sp-map-ctrls {
+  position: absolute;
+  right: 12px;
+  bottom: calc(var(--sp-viewer-bottom, 0px) + var(--ge-credit-offset, 0px) + 34px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.sp-layer-wrap {
+  position: relative;
+}
+.sp-map-btn {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.sp-map-btn.sp-map-btn-labeled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  min-width: 42px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
+.sp-map-btn.sp-map-btn-labeled svg {
+  flex: none;
+}
+.sp-map-btn-label {
+  line-height: 1;
+}
+.sp-map-btn:hover,
+.sp-map-btn[data-active] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.sp-map-btn:focus-visible,
+.sp-layer-item:focus-visible,
+.sp-zoom-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sp-layer-menu {
+  position: absolute;
+  right: calc(100% + 8px);
+  bottom: 0;
+  width: 210px;
+  max-width: calc(100vw - 74px);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 6;
+}
+.sp-layer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-layer-group + .sp-layer-group {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.sp-layer-heading {
+  padding: 2px 8px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.sp-layer-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-layer-item:hover {
+  background: rgb(var(--rgb-tint) / 0.06);
+}
+.sp-layer-item[aria-checked='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  font-weight: 600;
+}
+.sp-layer-check {
+  color: var(--accent);
+  font-weight: 700;
+}
+.sp-zoom-group {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  width: 42px;
+}
+.sp-zoom-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+}
+.sp-zoom-btn + .sp-zoom-btn {
+  border-top: 1px solid var(--border);
+}
+.sp-zoom-btn:hover {
+  background: rgb(var(--rgb-tint) / 0.08);
+  color: var(--accent);
+}
+.sp-zoom-btn:active {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* 尊重 prefers-reduced-motion：停用呼吸閃爍與縮放位移，保留顏色與對比狀態切換 */
+@media (prefers-reduced-motion: reduce) {
+  .sp-title-bar[data-status='live'] .sp-title-dot,
+  .sp-cam-pill[data-kind='auto']::before {
+    animation: none !important;
+  }
+  .sp-bc-row,
+  .sp-rank-expand,
+  .sp-gg-chip,
+  .sp-cctv-tag,
+  .sp-cctv-hdr-btn,
+  .sp-split-handle,
+  .sp-tool-pill,
+  .sp-show-all-btn,
+  .sp-cam-auto,
+  .sp-map-btn {
+    transition-duration: 0.01ms !important;
+  }
+  .sp-bc-row:active:not(:disabled),
+  .sp-gg-chip:active,
+  .sp-cctv-tag:active,
+  .sp-show-all-btn:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+/* ── 戰情儀表板版面覆寫（SpectatorPage 新版分割舞台） ── */
+.sp-dashboard-root {
+  --ge-credit-offset: 60px;
+}
+.sp-dashboard-root[data-layout='landscape'] .sp-map-right-tools {
+  right: 10px;
+  bottom: 62px;
+}
+.sp-dashboard-root[data-layout='landscape'] .ge-viewer-canvas .cesium-viewer-bottom {
+  right: 66px !important;
+}
+.sp-dashboard-root[data-layout='landscape'] .ch-danmaku-layer {
+  right: 16px;
+}
+.sp-dashboard-root[data-sidebar-collapsed='true'] .sp-title-bar {
+  max-width: calc(100% - 340px);
+}
+.sp-dashboard-root .sp-traffic-hud {
+  left: 10px;
+  bottom: 112px;
+}
+@media (min-width: 900px) {
+  .sp-dashboard-root .sp-replay {
+    left: 10px;
+    right: 76px;
+  }
+}
+
+/* 桌面剖面列含里程刻度、比例鈕及車手讀數，高約 70px，距底 8px，再留 8px 間隔。 */
+.sp-dashboard-root[data-intel-mode='desktop']:has(.sp-bottom-profile) {
+  --ge-credit-offset: 86px;
+}
+.sp-dashboard-root[data-intel-mode='desktop']:has(.sp-bottom-profile) :is(.ge-mode-badge, .sp-map-right-tools) {
+  bottom: var(--ge-credit-offset);
+}
+.sp-dashboard-root[data-intel-mode='desktop']:has(.sp-bottom-profile) .sp-traffic-hud {
+  bottom: calc(var(--ge-credit-offset) + 64px);
+}
+
+/* 窄螢幕／手機版（< 1100 px）上下分割舞台調整 */
+.sp-dashboard-root[data-intel-mode='stacked'] {
+  --ge-credit-offset: 48px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-title-bar {
+  top: 6px;
+  min-height: 28px;
+  padding: 2px 12px;
+  gap: 6px;
+  font-size: 12px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-title-name {
+  max-width: 140px;
+  font-size: 12.5px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-top-tools {
+  top: 40px;
+  left: auto;
+  right: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-tool-pill {
+  min-height: 32px;
+  padding: 2px 9px;
+  font-size: 12px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-cam {
+  top: 40px;
+  bottom: auto;
+  left: 8px;
+  right: auto;
+  transform: none;
+  justify-content: flex-start;
+  max-width: calc(100% - 110px);
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .ge-mode-badge {
+  left: 8px;
+  bottom: 80px;
+  padding: 2px 7px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .ge-mode-badge small {
+  display: none;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-traffic-hud {
+  left: 8px;
+  bottom: 112px;
+  max-width: min(276px, calc(100% - 62px));
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools {
+  right: 8px;
+  bottom: 48px;
+  gap: 6px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools .sp-map-btn,
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools .sp-zoom-btn {
+  width: 34px;
+  height: 34px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools .sp-map-btn.sp-map-btn-labeled {
+  width: auto;
+  min-width: 34px;
+  padding: 0 8px;
+  gap: 4px;
+  font-size: 12px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools .sp-map-btn.sp-map-btn-labeled svg {
+  width: 16px;
+  height: 16px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools .sp-zoom-group {
+  width: 34px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-show-all-btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-bottom-bar {
+  left: 8px;
+  right: 8px;
+  bottom: 6px;
+  min-height: 36px;
+  padding: 3px 8px;
+  gap: 8px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-bottom-profile .ge-profile {
+  height: 30px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-who {
+  display: none;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-km {
+  font-size: 12px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .ge-viewer-canvas .cesium-viewer-bottom {
+  bottom: 62px !important;
+  right: 54px !important;
+  max-width: calc(100% - 108px);
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .ch-danmaku-layer {
+  top: 40px;
+  left: 8px;
+  right: 8px;
+  height: 92px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .sp-map-overlays,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .sp-cam,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .sp-ended,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .sp-route-error,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ge-mode-badge,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .sp-traffic-hud,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ch-danmaku-layer,
+.sp-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ge-viewer-canvas .cesium-viewer-bottom {
+  display: none;
+}
+
+/* Measure against the visible map, including while dragging the split. */
+.sp-dashboard-root[data-intel-mode='stacked'] .id-map-stage {
+  container-type: size;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .id-map-layers-popover {
+  left: auto;
+  right: 0;
+  max-height: min(360px, calc(100cqh - 84px));
+  overscroll-behavior: contain;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-top-tools:has(.id-map-layers-popover) {
+  z-index: 12;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-traffic-hud[data-open='true'] {
+  max-height: calc(100cqh - 122px);
+  overflow-y: auto;
+  z-index: 12;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-layer-menu {
+  max-height: calc(100cqh - 136px);
+  overflow-y: auto;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .sp-camera-ranking {
+    position: absolute;
+    inset: 40px auto auto 8px;
+    max-width: calc(100% - 110px);
+    max-height: calc(100cqh - 116px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .sp-dashboard-root[data-intel-mode='stacked'] .sp-camera-ranking .sp-cam {
+    position: static;
+    max-width: 100%;
+    min-height: 0;
+  }
+  .sp-camera-ranking .sp-cam:empty { display: none; }
+}
+.sp-mobile-ranking {
+  max-width: min(194px, 100%);
+  overflow: auto;
+  pointer-events: auto;
+  background: rgb(22 29 35 / 76%);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  color: white;
+  border: 1px solid rgb(255 255 255 / 40%);
+  border-radius: 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sp-mobile-ranking button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.sp-mobile-ranking .sp-mini-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  font-weight: bold;
+}
+.sp-mini-toggle span:last-child { margin-left: auto; }
+.sp-mobile-ranking ol { margin: 0; padding: 0; list-style: none; }
+.sp-mobile-ranking li button {
+  display: grid;
+  grid-template-columns: 1.2em minmax(0, 1fr) auto;
+  width: 100%;
+  gap: 6px;
+  text-align: left;
+  padding: 4px 8px;
+  border-top: 1px solid rgb(255 255 255 / 18%);
+}
+.sp-mobile-ranking li button[aria-pressed='true'] { background: rgb(255 255 255 / 20%); }
+.sp-mini-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sp-mobile-ranking small { display: block; padding: 3px 8px; }
+
+.sp-layer-hint {
+  background: var(--surface);
+  position: absolute;
+  right: calc(100% + 9px);
+  bottom: 0;
+  width: max-content;
+  max-width: calc(100vw - 92px);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.sp-layer-hint::after {
+  content: '';
+  position: absolute;
+  right: -6px;
+  bottom: 10px;
+  border-block: 5px solid transparent;
+  border-left: 6px solid var(--surface);
+}
+.sp-layer-hint button {
+  padding: 4px 6px;
+  font: inherit;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+}
+
+.sp-profile-ticks {
+  display: flex;
+  justify-content: space-between;
+  font: 10px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--sp-ink-dim);
+}
+.sp-profile-zoom {
+  border: 1px solid var(--sp-card-border);
+  border-radius: 5px;
+  padding: 2px 7px;
+  color: var(--sp-ink);
+  background: var(--sp-card-bg);
+  font: 600 12px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-map-right-tools {
+  bottom: 58px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-km {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .sp-dashboard-root[data-stacked-split='map-full']:not([data-dragging]) .id-stacked-pane {
+    display: none;
+  }
+  .sp-dashboard-root[data-stacked-split='quarter'] .id-chat-panel,
+  .sp-dashboard-root[data-stacked-split='quarter'] .ch-list-wrap {
+    min-height: 0;
+  }
+  .sp-dashboard-root .id-mobile-tab {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+  .sp-dashboard-root .id-mobile-tab:not([aria-selected='true']) .id-mobile-tab-badge {
+    display: none;
+  }
+  .sp-dashboard-root .md-3d-card {
+    max-height: calc(100cqh - var(--ge-credit-offset, 48px) - 24px);
+  }
+}
+
+.sp-dashboard-root[data-intel-mode='stacked'][data-compact='true'] .sp-map-right-tools .sp-zoom-group {
+  width: auto;
+}
+.sp-dashboard-root[data-intel-mode='stacked'][data-compact='true'] .sp-map-top-tools {
+  bottom: auto;
+  flex-direction: row;
+}
+
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-track {
+  padding-left: 38px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] :is(.ge-profile-min, .ge-profile-max) {
+  left: auto;
+  right: calc(100% + 6px);
+  white-space: nowrap;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-readout {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-items: end;
+  gap: 2px 4px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-who {
+  display: inline-flex;
+  grid-row: 1;
+  grid-column: 1;
+  max-width: 72px;
+  font-size: 10px;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-zoom {
+  grid-row: 1;
+  grid-column: 2;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .sp-profile-km {
+  grid-column: 1 / -1;
+}
+.sp-dashboard-root[data-intel-mode='stacked'] .ge-profile-rider-tag {
+  display: none;
+}
+
+.sp-position-note {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.sp-mobile-ranking .sp-position-note { grid-column: 1 / -1; }
+.sp-rider-label .sp-signal { color: #ffcf82; }

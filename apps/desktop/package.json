@@ -1,0 +1,18 @@
+{
+  "name": "@cgel/desktop",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/bootstrap.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "npm run build && node dist/launch.js",
+    "dev": "npm run build && CGEL_DESKTOP_DEV=1 node dist/launch.js"
+  },
+  "dependencies": {
+    "@cgel/shared": "*"
+  },
+  "devDependencies": {
+    "electron": "45.6.1"
+  }
+}

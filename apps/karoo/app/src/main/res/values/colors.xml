@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="alert_bg">#B91C1C</color>
+    <color name="alert_text">#FFFFFF</color>
+    <color name="info_bg">#1E3A8A</color>
+    <color name="quick_ok_bg">#15803D</color>
+    <!-- 活動路線在 Karoo 地圖上的顏色 -->
+    <color name="route_line">#E040FB</color>
+</resources>

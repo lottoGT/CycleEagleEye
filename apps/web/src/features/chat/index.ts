@@ -1,0 +1,72 @@
+export {
+  deleteChatMessage,
+  fetchChatHistory,
+  muteChatClient,
+  sendChatMessage,
+  unmuteChatClient,
+  type ChatCredential,
+} from './api.js';
+export { ChatComposer, type ChatComposerProps } from './ChatComposer.js';
+export {
+  ChatMessageList,
+  ChatSenderBadge,
+  useChatBgTone,
+  type ChatMessageListProps,
+  type UseChatBgToneResult,
+} from './ChatMessageList.js';
+export { DanmakuLayer, useDanmakuQueue, type DanmakuLayerProps, type DanmakuQueue } from './DanmakuLayer.js';
+export {
+  allocateDanmakuLane,
+  appendChatMessage,
+  CHAT_BG_DIM_DELAY_MS,
+  classifyChatSendError,
+  collectReplayDanmaku,
+  countUnreadIncoming,
+  DANMAKU_DURATION_MS,
+  DANMAKU_LANE_COUNT,
+  DANMAKU_MIN_HEADWAY_MS,
+  DANMAKU_REDUCED_DURATION_MS,
+  DANMAKU_REPLAY_MAX_RATE,
+  filterMessagesAtTime,
+  formatChatTime,
+  initialChatBgState,
+  initialDanmakuState,
+  isChatWindowOpen,
+  isNearBottom,
+  mergeChatMessages,
+  nextChatBgDimDelay,
+  nextDanmakuWakeMs,
+  onChatPointerEnter,
+  onChatPointerLeave,
+  onChatTouchOrScroll,
+  pruneDanmaku,
+  pushDanmakuMessage,
+  reconcileChatHistory,
+  removeChatMessage,
+  resolveChatBgTone,
+  tickDanmaku,
+  type ChatBgState,
+  type ChatBgTone,
+  type ChatDisableReason,
+  type ClassifiedChatError,
+  type DanmakuItem,
+  type DanmakuScheduleOptions,
+  type DanmakuState,
+  type ReplayDanmakuOptions,
+} from './logic.js';
+export {
+  MECHANICAL_ALERT_MS,
+  MechanicalAlertBanner,
+  type MechanicalAlertBannerProps,
+} from './MechanicalAlertBanner.js';
+export {
+  CHAT_CLIENT_ID_KEY,
+  CHAT_DANMAKU_KEY,
+  CHAT_NICKNAME_KEY,
+  getOrCreateClientId,
+  loadChatNickname,
+  loadDanmakuEnabled,
+  saveChatNickname,
+  saveDanmakuEnabled,
+} from './storage.js';
+export { useEventChat, type ChatWsEvent, type EventChatModel, type UseEventChatOptions } from './useEventChat.js';

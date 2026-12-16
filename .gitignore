@@ -1,0 +1,60 @@
+# Dependencies & Reference Clones
+node_modules/
+vendor/
+
+# Secrets & Environment Variables (CRITICAL: NEVER COMMIT REAL KEYS)
+.env
+.env.*
+!.env.example
+data/config.local.json
+*.pem
+*.key
+local.properties
+
+# Runtime Data, Recordings, Cache & Session Logs
+data/*
+!data/.gitkeep
+*.sqlite
+*.sqlite-journal
+*.mp4
+
+# OS & Editor files
+.DS_Store
+.idea/
+.vscode/
+
+# Build output
+dist/
+
+# CycleEagleEye runtime cache & conversation logs
+.gev-cache/
+.gev-logs/
+
+# Local agent/tool settings
+.claude/
+.paseo/
+
+# data/ 內含 SQLite 與自架 BRouter（jar、profiles、.rd5），由 scripts/brouter-setup.sh 下載
+
+# Android / Gradle build output
+apps/karoo/**/build/
+.gradle/
+*.keystore
+*.jks
+
+# TypeScript
+*.tsbuildinfo
+
+# Garmin Connect IQ build output, developer keys & generated local config
+*.der
+apps/garmin/bin/
+apps/garmin/resources-generated/
+
+# 教學影片本機素材（旁白音檔、背景音樂、參考截圖副本）與輸出
+apps/video/public/local-assets/tutorial/
+apps/video/out/
+
+__pycache__/
+
+# Mac 安裝包建置暫存（scripts/package-mac）
+/build/

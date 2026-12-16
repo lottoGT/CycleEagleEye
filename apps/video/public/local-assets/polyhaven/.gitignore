@@ -1,0 +1,4 @@
+# 忽略所有從 Poly Haven 下載的本機素材（只保留本檔與 README.md）
+*
+!.gitignore
+!README.md

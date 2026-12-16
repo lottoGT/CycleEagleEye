@@ -1,0 +1,9 @@
+# 建置產物與本機設定（local.properties 內含 SDK 路徑與 GitHub Packages 權杖，絕不進版控）
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+*.keystore
+*.jks
+captures/

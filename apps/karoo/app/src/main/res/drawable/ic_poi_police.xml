@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 沿線地點圖示（T-20261123-01）：底色照 web CATEGORY_STYLE；幾何形狀代替「警」字。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#1D4ED8" android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:pathData="M14,2.5a11.5,11.5 0,1 1,0 23a11.5,11.5 0,1 1,0 -23z" />
+    <!-- 星（警徽） -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M14,8.5L12.71,12.22L8.77,12.3L11.91,14.68L10.77,18.45L14,16.2L17.23,18.45L16.09,14.68L19.23,12.3L15.29,12.22z" />
+</vector>

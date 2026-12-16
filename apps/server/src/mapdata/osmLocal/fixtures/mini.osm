@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<osm version="0.6" generator="synthetic">
+<node id="1" lat="24.0" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="2" lat="24.0" lon="121.0002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="3" lat="24.0002" lon="121.0002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="4" lat="24.0002" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="5" lat="24.001" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="6" lat="24.001" lon="121.002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="7" lat="24.002" lon="121.002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="8" lat="24.002" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="9" lat="24.0013" lon="121.0013" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="10" lat="24.0013" lon="121.0017" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="11" lat="24.0017" lon="121.0017" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="12" lat="24.0017" lon="121.0013" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="13" lat="24.0005" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="14" lat="24.0005" lon="121.0005" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="15" lat="24.0005" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="16" lat="24.003" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="17" lat="24.003" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="18" lat="24.004" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="19" lat="24.004" lon="121.0002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="20" lat="24.0042" lon="121.0002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="21" lat="24.0042" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="22" lat="24.0003" lon="121.0005" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="shop" v="convenience"/><tag k="name" v="7-ELEVEN 測試門市"/><tag k="brand" v="7-ELEVEN"/><tag k="opening_hours" v="24/7"/></node>
+<node id="23" lat="24.005" lon="121.003" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="natural" v="peak"/><tag k="name" v="測試山"/><tag k="ele" v="1234"/></node>
+<node id="24" lat="24.0005" lon="121.0003" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="highway" v="traffic_signals"/></node>
+<node id="25" lat="24.00055" lon="121.0007" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="highway" v="street_lamp"/></node>
+<node id="26" lat="24.0015" lon="121.0005" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="highway" v="traffic_signals"/></node>
+<node id="27" lat="24.0007" lon="121.0004" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="amenity" v="place_of_worship"/><tag k="religion" v="taoist"/><tag k="name" v="測試宮"/></node>
+<node id="28" lat="24.0008" lon="121.0008" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="amenity" v="place_of_worship"/><tag k="religion" v="christian"/><tag k="name" v="測試教會"/></node>
+<node id="29" lat="24.0009" lon="121.0002" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><tag k="amenity" v="place_of_worship"/></node>
+<node id="30" lat="23.99" lon="120.99" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="31" lat="23.99" lon="121.01" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="32" lat="24.01" lon="121.01" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="33" lat="24.01" lon="120.99" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="34" lat="23.98" lon="120.98" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="35" lat="23.98" lon="121.02" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="36" lat="24.02" lon="121.02" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="37" lat="24.02" lon="120.98" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="40" lat="24.015" lon="120.99" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="41" lat="24.015" lon="121.01" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="50" lat="24.006" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="51" lat="24.006" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="52" lat="24.007" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="53" lat="24.007" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="54" lat="24.008" lon="121.0" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<node id="55" lat="24.008" lon="121.001" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"/>
+<way id="100" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="1"/><nd ref="2"/><nd ref="3"/><nd ref="4"/><nd ref="1"/><tag k="building" v="yes"/><tag k="height" v="12"/></way>
+<way id="101" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="5"/><nd ref="6"/><nd ref="7"/><nd ref="8"/><nd ref="5"/></way>
+<way id="102" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="9"/><nd ref="10"/><nd ref="11"/><nd ref="12"/><nd ref="9"/></way>
+<way id="103" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="13"/><nd ref="14"/><nd ref="15"/><tag k="highway" v="residential"/><tag k="name" v="測試路"/><tag k="ref" v="縣101"/></way>
+<way id="104" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="16"/><nd ref="17"/><tag k="highway" v="tertiary"/><tag k="tunnel" v="yes"/><tag k="name" v="測試隧道"/></way>
+<way id="105" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="18"/><nd ref="19"/><nd ref="20"/><nd ref="21"/><nd ref="18"/><tag k="highway" v="residential"/><tag k="junction" v="roundabout"/></way>
+<way id="106" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="30"/><nd ref="31"/><nd ref="32"/><nd ref="33"/><nd ref="30"/></way>
+<way id="107" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="34"/><nd ref="35"/><nd ref="36"/><nd ref="37"/><nd ref="34"/></way>
+<way id="108" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="40"/><nd ref="41"/><tag k="natural" v="coastline"/></way>
+<way id="109" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="50"/><nd ref="51"/><nd ref="52"/><nd ref="53"/><nd ref="50"/><tag k="landuse" v="forest"/><tag k="name" v="測試森林"/></way>
+<way id="110" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><nd ref="54"/><nd ref="55"/><tag k="highway" v="footway"/></way>
+<relation id="200" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><member type="way" ref="101" role="outer"/><member type="way" ref="102" role="inner"/><tag k="type" v="multipolygon"/><tag k="building" v="apartments"/><tag k="name" v="測試大樓"/></relation>
+<relation id="300" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><member type="way" ref="106" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="admin_level" v="8"/><tag k="name" v="測試區"/></relation>
+<relation id="301" timestamp="2026-11-29T23:00:00Z" version="1" changeset="1" uid="1" user="t"><member type="way" ref="107" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="admin_level" v="4"/><tag k="name" v="測試縣"/></relation>
+</osm>

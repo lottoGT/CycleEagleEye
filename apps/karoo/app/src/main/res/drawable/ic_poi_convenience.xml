@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 沿線地點圖示（T-20261123-01）：底色照 web CATEGORY_STYLE；車錶 vector 放不了中文，
+     用白色幾何形狀代替「超」字，見日誌 2026-11-23-T-20261123-01。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#475569" android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:pathData="M14,2.5a11.5,11.5 0,1 1,0 23a11.5,11.5 0,1 1,0 -23z" />
+    <!-- 店面：雨棚＋店身 -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M8.5,10h11l1,2.5h-13zM9.5,12.5h9v6.5h-9z" />
+</vector>

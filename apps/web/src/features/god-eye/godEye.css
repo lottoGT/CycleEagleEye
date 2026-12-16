@@ -1,0 +1,477 @@
+/* 3D 檢視器與路線預覽。顏色變數來自 styles.css 的 :root，按鈕用 ui/ 的共用元件。 */
+.ge-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.ge-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.ge-muted {
+  color: var(--muted);
+}
+
+.ge-panel {
+  position: absolute;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.56) * var(--panel-solidity)));
+  border: 1px solid rgb(var(--rgb-tint) / 0.16);
+  border-radius: var(--radius);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 24px rgb(var(--rgb-shade) / calc(0.35 * var(--shade-strength)));
+  text-shadow: 0 1px 3px rgb(var(--rgb-shade) / calc(0.72 * var(--text-shade-strength)));
+}
+.ge-panel .ui-btn {
+  text-shadow: none;
+}
+.ge-panel .ge-muted,
+.ge-panel .md-muted,
+.ge-panel .ge-stats dt,
+.ge-panel .ge-stats small,
+.ge-panel .md-wx-legend {
+  color: var(--c-body-soft);
+}
+
+.ge-error {
+  position: static;
+  max-width: 420px;
+  padding: 20px 24px;
+}
+.ge-error h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.ge-error p {
+  margin: 0 0 16px;
+}
+
+/* ── 檢視器 ── */
+.ge-viewer,
+.ge-viewer-canvas {
+  position: absolute;
+  inset: 0;
+}
+.ge-viewer-canvas .cesium-viewer-bottom {
+  /* 版權標示保留，只移到底部面板上方。Viewer 在 resize 時會寫 inline 的 left/bottom/right，所以要 !important */
+  bottom: var(--ge-credit-offset, 0px) !important;
+  left: auto !important;
+  right: 8px !important;
+  max-width: calc(100% - 16px);
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.36) * var(--panel-solidity)));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  line-height: 1.1;
+}
+.ge-viewer-canvas .cesium-widget-credits {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 9px;
+  line-height: 1.15;
+  opacity: 0.9;
+}
+.ge-viewer-canvas .cesium-widget-credits img {
+  max-height: 16px;
+  width: auto;
+  vertical-align: middle;
+}
+.ge-viewer-canvas .cesium-credit-logoContainer,
+.ge-viewer-canvas .cesium-credit-textContainer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ge-viewer-canvas .cesium-credit-expand-link {
+  padding-left: 2px;
+  font-size: 9px;
+}
+
+.ge-mode-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 240px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid rgb(var(--rgb-tint) / 0.16);
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.56) * var(--panel-solidity)));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  text-shadow: 0 1px 3px rgb(var(--rgb-shade) / calc(0.72 * var(--text-shade-strength)));
+  font-size: 12px;
+  font-weight: 600;
+}
+.ge-mode-badge small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.ge-mode-flat {
+  border-color: var(--c-warn-deep);
+  color: var(--c-warn-text);
+}
+
+.ge-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ge-resume {
+  position: absolute;
+  left: 50%;
+  bottom: var(--ge-resume-bottom, 220px);
+  transform: translateX(-50%);
+  z-index: 5;
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgb(var(--rgb-shade) / calc(0.4 * var(--shade-strength)));
+}
+
+/* 道路管制圖例與誠實提示（左下） */
+.ge-alerts-hud {
+  left: 12px;
+  bottom: 12px;
+  z-index: 5;
+}
+@media (max-width: 640px) {
+  .ge-alerts-hud {
+    left: 8px;
+    bottom: 8px;
+    max-width: min(290px, calc(100vw - 16px));
+  }
+}
+
+/* ── 預覽頁面板 ── */
+.ge-top-bar {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+.ge-top-bar > * {
+  pointer-events: auto;
+}
+.ge-top {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(440px, calc(100% - 140px));
+  padding: 6px 14px 6px 8px;
+}
+.ge-dashboard-root {
+  --ge-credit-offset: 8px;
+  --ge-resume-bottom: 18px;
+}
+.ge-dashboard-root[data-sidebar-collapsed='true'] .ge-mode-badge {
+  top: 56px;
+}
+.ge-dashboard-root[data-intel-mode='stacked'] .ge-mode-badge {
+  top: auto;
+  bottom: 8px;
+  right: 8px;
+  max-width: min(210px, calc(100% - 16px));
+}
+.ge-dashboard-root[data-intel-mode='stacked'] .ge-mode-badge small {
+  display: none;
+}
+.ge-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ge-top-bar,
+.ge-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ge-mode-badge,
+.ge-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ge-alerts-hud,
+.ge-dashboard-root[data-intel-mode='stacked'][data-stacked-split='cctv-full'] .ge-resume {
+  display: none;
+}
+.ge-top h1 {
+  margin: 0;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ge-top p {
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.ge-back {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 22px;
+  line-height: 1;
+}
+.ge-back:hover {
+  background: var(--border);
+}
+
+.ge-side {
+  top: 72px;
+  right: 12px;
+  width: 260px;
+  padding: 0;
+  overflow: hidden;
+}
+.ge-side-toggle {
+  display: none;
+}
+.ge-side-body {
+  padding: 6px 10px 10px;
+}
+.ge-side-tab-panel {
+  padding-top: 6px;
+}
+.ge-side .md-cctv > h3 {
+  display: none;
+}
+
+.ge-cctv h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.ge-cctv p {
+  margin: 0;
+}
+.ge-cctv-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+.ge-cctv-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.ge-bottom {
+  position: static;
+  padding: 8px 14px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ge-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ge-play {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+}
+.ge-rates {
+  display: flex;
+  gap: 4px;
+}
+.ge-rate {
+  font-variant-numeric: tabular-nums;
+}
+.ge-stats {
+  display: flex;
+  gap: 18px;
+  margin: 0 0 0 auto;
+}
+.ge-stats div {
+  display: flex;
+  flex-direction: column;
+}
+.ge-stats dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.ge-stats dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.ge-stats small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.ge-range {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.ge-profile {
+  position: relative;
+  height: 72px;
+}
+.ge-profile svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  touch-action: none;
+}
+.ge-profile-max,
+.ge-profile-min {
+  position: absolute;
+  left: 4px;
+  font-size: 10px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.ge-profile-max {
+  top: 0;
+}
+.ge-profile-min {
+  bottom: 0;
+}
+.ge-profile-empty {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* 觀戰室剖面多位車手圓點層（用絕對定位＋transform 保持正圓且不觸發重排） */
+.ge-profile-spectator svg {
+  cursor: default;
+}
+.ge-profile-flat {
+  display: flex;
+  align-items: center;
+}
+.ge-profile-flat-line {
+  width: 100%;
+  height: 2px;
+  background: rgb(var(--rgb-body) / 0.35);
+}
+.ge-profile-riders {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.ge-profile-rider {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--c-canvas);
+  background: var(--ge-rider-color, var(--c-accent));
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 4px rgb(var(--rgb-shade) / calc(0.55 * var(--shade-strength)));
+  pointer-events: auto;
+  cursor: pointer;
+  z-index: 1;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+span.ge-profile-rider {
+  cursor: default;
+}
+.ge-profile-rider[data-online='false'] {
+  opacity: 0.45;
+}
+.ge-profile-rider[data-focused='true'] {
+  z-index: 3;
+  width: 15px;
+  height: 15px;
+  border-color: var(--c-white);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px rgb(var(--rgb-tint) / 0.25), 0 2px 8px rgb(var(--rgb-shade) / calc(0.7 * var(--shade-strength)));
+}
+.ge-profile-rider:focus-visible {
+  outline: 2px solid var(--c-warn-bright);
+  outline-offset: 2px;
+}
+.ge-profile-rider-tag {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  transform: translateX(-15%);
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.94) * var(--panel-solidity)));
+  border: 1px solid rgb(var(--rgb-tint) / 0.28);
+  color: var(--c-ink);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ge-profile-rider {
+    transition: none;
+  }
+}
+
+/* 預設值；實際值由 RoutePreviewPage 依底部面板高度設定 */
+.ge-root {
+  --ge-credit-offset: 200px;
+  --ge-resume-bottom: 240px;
+}
+
+/* ── 手機直向 ──
+ * 上方：標題列；其下左邊是可收合的 CCTV，右邊是地圖模式標示（展開時往下蓋住上方地圖，不碰畫面中央）。
+ * 下方：控制面板；其上依序是版權標示與「回到追蹤」。 */
+@media (max-width: 767px) {
+  .ge-top-bar {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+  .ge-top {
+    max-width: calc(100% - 70px);
+    padding: 4px 10px 4px 6px;
+  }
+  .ge-top h1 {
+    font-size: 14px;
+  }
+  .ge-top p {
+    font-size: 11px;
+  }
+  .ge-bottom {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+  .ge-play {
+    width: 32px;
+    height: 32px;
+  }
+  .ge-stats {
+    gap: 10px;
+    margin-left: auto;
+  }
+  .ge-stats dd {
+    font-size: 13.5px;
+  }
+  .ge-profile {
+    height: 44px;
+  }
+}

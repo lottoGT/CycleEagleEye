@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 依 RiderColors.PALETTE 產生：車友地圖圖示，色盤第 13 色（離線） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp"
+    android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#372462" android:strokeColor="#9CA3AF" android:strokeWidth="3"
+        android:pathData="M14,3a11,11 0,1 1,0 22a11,11 0,1 1,0 -22z" />
+    <!-- 前進方向的小三角，Symbol.Icon.orientation 會旋轉整個圖示 -->
+    <path android:fillColor="#9CA3AF" android:pathData="M14,6l3.5,6h-7z" />
+</vector>

@@ -1,0 +1,286 @@
+/*
+ * 顏色變數層。預設是方向 B「暖白運動」；深色保留為隱藏選項（網址加 ?theme=dark），沒有切換按鈕。
+ * 命名：--c-<角色>＝單色（fill、border、text 都用同一套）；--rgb-<角色>＝rgb 三元組，
+ * 給半透明用（rgb(var(--rgb-panel) / 0.9)）。功能 css 不准再寫死色碼，要用色就用這裡的變數，
+ * 新角色加在這裡的兩個區塊（淺色 :root 與 [data-theme='dark']）。
+ */
+:root {
+  /* 名次獎牌 */
+  --c-rank-gold: #f59e0b;
+  --c-rank-silver: #94a3b8;
+  --c-rank-bronze: #c97a40;
+  --c-rose: #fb7185;
+
+  /* 表面與邊線（fill / border） */
+  --c-black: #000000;
+  --c-canvas: #faf6ef;
+  --c-line-light: #e0d6c5;
+  --c-line-soft: #a39580;
+  --c-line-strong: #d4c6ae;
+  --c-neutral-mid: #a39580;
+  --c-raised: #f6f0e4;
+  --c-raised-2: #f3ebdc;
+  --c-raised-3: #ece3d3;
+  --c-snow: #f8fafc;
+  --c-sunken: #f0e9dc;
+  --c-white: #ffffff;
+
+  /* 強調色 */
+  --c-accent: var(--accent);
+  --c-accent-hover: #9a3412;
+  --c-accent-ink: #7c2d12;
+  --c-accent-text: #9a3412;
+  --c-accent-text-2: #9a3412;
+  --c-accent-wash: #fdeadb;
+  --c-leader: var(--accent);
+  --c-leader-bright: #9a3412;
+  --c-on-leader: #ffffff;
+  --rgb-accent: 194 65 12;
+  --rgb-accent-deep: 194 65 12;
+
+  /* 資訊（藍） */
+  --c-info: #3b82f6;
+  --c-info-deep: #1d4ed8;
+  --c-info-light: #60a5fa;
+  --c-info-strong: #2563eb;
+  --c-info-wash: #dbeafe;
+
+  /* 成功（綠） */
+  --c-ok-bright: #34d399;
+  --c-ok-deep: #006a4e;
+  --c-ok-fill: #10b981;
+  --c-ok-line: #6ee7b7;
+  --c-ok-text: #046c4e;
+  --rgb-ok: 16 185 129;
+  --rgb-ok-bright: 52 211 153;
+  --rgb-ok-deep: 6 95 70;
+
+  /* 警示（黃橘） */
+  --c-warn: #f59e0b;
+  --c-warn-bright: #fbbf24;
+  --c-warn-deep: #b45309;
+  --c-warn-text: #7c4a03;
+  --c-warn-text-2: #6b3f02;
+  --rgb-warn: 246 190 70;
+  --rgb-warn-bright: 251 191 36;
+  --rgb-warn-tint: 253 224 138;
+  --rgb-warn-tint-2: 251 211 141;
+  --rgb-warn-yellow: 250 204 21;
+
+  /* 危險（紅） */
+  --c-danger-deep-text: #7f1d1d;
+  --c-danger-fill: #ef4444;
+  --c-danger-line: #fca5a5;
+  --c-danger-line-soft: #fecaca;
+  --c-danger-strong: #dc2626;
+  --c-danger-text: #991b1b;
+  --c-danger-wash: #fee2e2;
+  --c-danger-wash-soft: #fef2f2;
+  --rgb-danger: 239 68 68;
+  --rgb-danger-deep: 185 28 28;
+  --rgb-danger-light: 248 113 113;
+  --rgb-danger-strong: 220 38 38;
+  --rgb-danger-tint: 254 202 202;
+  --rgb-danger-tint-2: 252 165 165;
+
+  /* 文字 */
+  --c-body: #2f261b;
+  --c-body-soft: #54463a;
+  --c-body-strong: #2f261b;
+  --c-faint: #6b5c4a;
+  --c-ink: #211a12;
+  --c-ink-strong: #211a12;
+  --c-muted: #6b5c4a;
+  --c-on-accent: #ffffff;
+  --c-on-accent-2: #ffffff;
+  --c-on-danger: #ffffff;
+  --c-on-light: #0b1120;
+  --c-on-ok: #021c13;
+  --c-on-warn: #1c1002;
+  --c-sp-ink: var(--text);
+  --c-sp-ink-dim: var(--muted);
+
+  /* 地圖上的半透明面板（rgb 三元組，用 rgb(var(--…) / α)） */
+  --rgb-panel: 254 253 251;
+  --rgb-panel-deep: 254 253 251;
+  --rgb-panel-raised: 247 240 228;
+  --rgb-scrim: 60 40 20;
+
+  /* 疊層、陰影 */
+  --panel-solidity: 0.08;
+  --panel-solidity-idle: 0.1; /* 聊天室平時的半透明；淺色底上太透明會看到地圖文字穿透，所以補強更多 */
+  --rgb-body: 47 38 27;
+  --rgb-body-soft: 84 70 58;
+  --rgb-ink: 33 26 18;
+  --rgb-line: 74 52 28;
+  --rgb-muted: 107 92 74;
+  --rgb-shade: 74 52 28;
+  --rgb-tint: 74 52 28;
+  --shade-strength: 0.32;
+  --text-shade-strength: 0;
+
+  /* Traccar 說明頁的手機示意圖（固定淺色，不跟主題） */
+  --c-illus-card: #f4f5ee;
+  --c-illus-card-2: #f3f4ed;
+  --c-illus-card-3: #f1f3ea;
+  --c-illus-grey: #777777;
+  --c-illus-grey-2: #8d908a;
+  --c-illus-ink: #1c1d1a;
+  --c-illus-ink-2: #4a4d47;
+  --c-illus-ink-3: #555555;
+  --c-illus-line: #8a8d84;
+  --c-illus-line-soft: #b5b8ae;
+  --c-illus-ok: #3d6b35;
+  --c-illus-ok-ink: #2c4a26;
+  --c-illus-ok-wash: #d8e6d0;
+  --c-illus-paper: #fffef7;
+  --c-illus-screen: #f8faf2;
+  --c-illus-stroke: #444444;
+  --c-illus-track: #e0e2da;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111a2e;
+  --border: #24304a;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --danger: #f87171;
+  --ok: #4ade80;
+  --radius: 10px;
+
+  /* 名次獎牌 */
+  --c-rank-gold: #f59e0b;
+  --c-rank-silver: #94a3b8;
+  --c-rank-bronze: #c97a40;
+  --c-rose: #fb7185;
+
+  /* 表面與邊線（fill / border） */
+  --c-black: #000000;
+  --c-canvas: #0b1120;
+  --c-line-light: #cbd5e1;
+  --c-line-soft: #334155;
+  --c-line-strong: #3a4a6b;
+  --c-neutral-mid: #64748b;
+  --c-raised: #0f1729;
+  --c-raised-2: #16223a;
+  --c-raised-3: #1c2434;
+  --c-snow: #f8fafc;
+  --c-sunken: #090d14;
+  --c-white: #ffffff;
+
+  /* 強調色 */
+  --c-accent: #38bdf8;
+  --c-accent-hover: #7dd3fc;
+  --c-accent-ink: #e0f2fe;
+  --c-accent-text: #38bdf8;
+  --c-accent-text-2: #7dd3fc;
+  --c-accent-wash: #0e2a40;
+  --c-leader: #f59e0b;
+  --c-leader-bright: #fbbf24;
+  --c-on-leader: #0b1120;
+  --rgb-accent: 56 189 248;
+  --rgb-accent-deep: 14 165 233;
+
+  /* 資訊（藍） */
+  --c-info: #3b82f6;
+  --c-info-deep: #1d4ed8;
+  --c-info-light: #60a5fa;
+  --c-info-strong: #2563eb;
+  --c-info-wash: #dbeafe;
+
+  /* 成功（綠） */
+  --c-ok-bright: #34d399;
+  --c-ok-deep: #006a4e;
+  --c-ok-fill: #10b981;
+  --c-ok-line: #a7f3d0;
+  --c-ok-text: #6ee7b7;
+  --rgb-ok: 16 185 129;
+  --rgb-ok-bright: 52 211 153;
+  --rgb-ok-deep: 6 95 70;
+
+  /* 警示（黃橘） */
+  --c-warn: #f59e0b;
+  --c-warn-bright: #fbbf24;
+  --c-warn-deep: #b45309;
+  --c-warn-text: #fbbf24;
+  --c-warn-text-2: #fde047;
+  --rgb-warn: 245 158 11;
+  --rgb-warn-bright: 251 191 36;
+  --rgb-warn-tint: 180 83 9;
+  --rgb-warn-tint-2: 146 64 14;
+  --rgb-warn-yellow: 250 204 21;
+
+  /* 危險（紅） */
+  --c-danger-deep-text: #7f1d1d;
+  --c-danger-fill: #ef4444;
+  --c-danger-line: #fca5a5;
+  --c-danger-line-soft: #fecaca;
+  --c-danger-strong: #dc2626;
+  --c-danger-text: #fecaca;
+  --c-danger-wash: #fee2e2;
+  --c-danger-wash-soft: #fef2f2;
+  --rgb-danger: 239 68 68;
+  --rgb-danger-deep: 185 28 28;
+  --rgb-danger-light: 248 113 113;
+  --rgb-danger-strong: 220 38 38;
+  --rgb-danger-tint: 127 29 29;
+  --rgb-danger-tint-2: 153 27 27;
+
+  /* 文字 */
+  --c-body: #e2e8f0;
+  --c-body-soft: #cbd5e1;
+  --c-body-strong: #f1f5f9;
+  --c-faint: #64748b;
+  --c-ink: #f8fafc;
+  --c-ink-strong: #ffffff;
+  --c-muted: #94a3b8;
+  --c-on-accent: #04121d;
+  --c-on-accent-2: #06283d;
+  --c-on-danger: #1d0606;
+  --c-on-light: #0b1120;
+  --c-on-ok: #021c13;
+  --c-on-warn: #1c1002;
+  --c-sp-ink: #f8fafc;
+  --c-sp-ink-dim: #cbd5e1;
+
+  /* 地圖上的半透明面板（rgb 三元組，用 rgb(var(--…) / α)） */
+  --rgb-panel: 11 17 32;
+  --rgb-panel-deep: 5 9 18;
+  --rgb-panel-raised: 30 41 59;
+  --rgb-scrim: 2 6 16;
+
+  /* 疊層、陰影 */
+  --panel-solidity: 1;
+  --panel-solidity-idle: 1;
+  --rgb-body: 226 232 240;
+  --rgb-body-soft: 203 213 225;
+  --rgb-ink: 248 250 252;
+  --rgb-line: 51 65 85;
+  --rgb-muted: 148 163 184;
+  --rgb-shade: 0 0 0;
+  --rgb-tint: 255 255 255;
+  --shade-strength: 1;
+  --text-shade-strength: 1;
+
+  /* Traccar 說明頁的手機示意圖（固定淺色，不跟主題） */
+  --c-illus-card: #f4f5ee;
+  --c-illus-card-2: #f3f4ed;
+  --c-illus-card-3: #f1f3ea;
+  --c-illus-grey: #777777;
+  --c-illus-grey-2: #8d908a;
+  --c-illus-ink: #1c1d1a;
+  --c-illus-ink-2: #4a4d47;
+  --c-illus-ink-3: #555555;
+  --c-illus-line: #8a8d84;
+  --c-illus-line-soft: #b5b8ae;
+  --c-illus-ok: #3d6b35;
+  --c-illus-ok-ink: #2c4a26;
+  --c-illus-ok-wash: #d8e6d0;
+  --c-illus-paper: #fffef7;
+  --c-illus-screen: #f8faf2;
+  --c-illus-stroke: #444444;
+  --c-illus-track: #e0e2da;
+}

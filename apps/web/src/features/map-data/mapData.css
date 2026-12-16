@@ -1,0 +1,2203 @@
+/* 沿線資料（圖層開關、補給點、CCTV、天氣）。只使用 styles.css 的 CSS 變數。 */
+
+.md-muted {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.md-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.md-link:hover {
+  text-decoration: underline;
+}
+
+/* ───────────── 圖層開關 ───────────── */
+.md-layers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.md-layer-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.12s, color 0.12s, background 0.12s;
+}
+.md-layer-btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--bg));
+  color: var(--text);
+}
+.md-layer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.md-layer-count {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ───────────── 來源狀態 ───────────── */
+.md-sources {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.md-source-ok {
+  color: var(--muted);
+}
+.md-source-warn {
+  color: var(--c-warn-text);
+}
+.md-source-error {
+  color: var(--danger);
+}
+.md-source-off {
+  color: var(--muted);
+  opacity: 0.75;
+}
+
+/* ───────────── CCTV 面板 ───────────── */
+.md-cctv {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.md-cctv h3 {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.md-cctv p {
+  margin: 0;
+}
+.md-cctv-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.md-cctv-title strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.md-cctv-title span {
+  flex: none;
+  font-size: 11px;
+}
+.md-cctv-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.md-cctv-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  text-align: center;
+}
+.md-cctv-overlay-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 80px 16px 7px;
+  background: linear-gradient(to bottom, rgb(var(--rgb-panel) / calc(1 - (1 - 0.88) * var(--panel-solidity))), rgb(var(--rgb-panel) / calc(1 - (1 - 0.48) * var(--panel-solidity))) 65%, transparent);
+  text-align: left;
+  pointer-events: none;
+}
+.md-cctv-cam-name {
+  min-width: 45%;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--c-ink);
+  text-shadow: 0 1px 2px rgb(var(--rgb-shade) / calc(0.9 * var(--text-shade-strength)));
+}
+.md-cctv-cam-meta {
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
+  color: var(--c-body-soft);
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(var(--rgb-shade) / calc(0.9 * var(--text-shade-strength)));
+}
+.md-cctv-overlay-actions {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.md-cctv-chip-btn {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.24);
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.8) * var(--panel-solidity)));
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.md-cctv-chip-btn:hover,
+.md-cctv-chip-btn[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md-cctv-chip-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-cctv-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.md-cctv-clickable {
+  appearance: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.12s;
+}
+.md-cctv-clickable:hover {
+  border-color: var(--accent);
+}
+.md-cctv-clickable:focus-visible,
+.md-cctv-trigger:focus-visible,
+.md-popup-cctv-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-cctv-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+.md-cctv-zoom {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  z-index: 2;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.78) * var(--panel-solidity)));
+  border: 1px solid rgb(var(--rgb-tint) / 0.18);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  pointer-events: none;
+}
+.md-cctv-clickable:hover .md-cctv-zoom,
+.md-cctv-trigger:hover .md-cctv-zoom,
+.md-popup-cctv-btn:hover .md-cctv-zoom {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md-cctv-error {
+  color: var(--danger);
+  font-size: 12.5px;
+}
+.md-cctv-time {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  z-index: 2;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.78) * var(--panel-solidity)));
+  color: var(--text);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.md-cctv-list {
+  list-style: none;
+  margin: 0;
+  padding: 2px 0 0;
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.md-cctv-list button {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: rgb(var(--rgb-tint) / 0.03);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.md-cctv-list button:hover {
+  border-color: var(--border);
+}
+.md-cctv-list button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.md-cctv-km {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+.md-cctv-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ───────────── 車手附近 CCTV 面板 ───────────── */
+.md-nearby-card {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.md-nearby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.md-nearby-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.md-nearby-heading h3 {
+  display: block;
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text);
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-nearby-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.md-nearby-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.55) * var(--panel-solidity)));
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-nearby-btn:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.md-nearby-close {
+  width: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.md-nearby-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.md-nearby-err {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.md-nearby-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 2px;
+}
+.md-nearby-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  max-width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgb(var(--rgb-tint) / 0.04);
+  color: var(--text);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.12s, background 0.12s;
+}
+.md-nearby-chip:hover {
+  border-color: var(--accent);
+}
+.md-nearby-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: 600;
+}
+.md-nearby-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+}
+.md-nearby-chip-dist {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.md-nearby-chip[aria-pressed='true'] .md-nearby-chip-dist {
+  color: var(--accent);
+}
+
+/* ───────────── 天氣色帶與面板 ───────────── */
+.md-wx-strip-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.rp-chart + .md-wx-strip-wrap {
+  margin-top: 12px;
+}
+.md-wx-empty {
+  margin: 0;
+}
+.md-wx-strip-arrows {
+  position: relative;
+  height: 15px;
+  width: 100%;
+}
+.md-wx-strip-marker {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.md-wx-calm-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.md-wx-strip-track {
+  position: relative;
+}
+.md-wx-strip {
+  position: relative;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.md-wx-strip svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.md-wx-strip-rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.md-wx-strip-drop {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 1px 2px rgb(var(--rgb-shade) / calc(0.7 * var(--shade-strength))));
+}
+.md-wx-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.3;
+}
+.md-wx-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.md-wx-legend-scale {
+  font-size: 10px;
+  opacity: 0.78;
+}
+.md-wx-grad {
+  width: 24px;
+  height: 7px;
+  border-radius: 999px;
+  display: inline-block;
+  flex: none;
+}
+.md-wx-grad-sm {
+  width: 14px;
+}
+.md-wx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.md-wx-card {
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.44) * var(--panel-solidity)));
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12.5px;
+  transition: border-color 0.16s ease;
+}
+.md-wx-card:hover {
+  border-color: color-mix(in srgb, var(--border) 60%, var(--text) 24%);
+}
+.md-wx-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.md-wx-card-head strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-wx-card-src {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.md-wx-visuals {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  gap: 6px;
+  align-items: stretch;
+}
+.md-wx-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 7px;
+  background: rgb(var(--rgb-tint) / 0.03);
+  border: 1px solid rgb(var(--rgb-tint) / 0.06);
+  min-width: 0;
+  text-align: center;
+}
+.md-wx-cell.is-compact {
+  padding: 5px 4px;
+}
+.md-wx-compass {
+  display: block;
+  flex: none;
+}
+.md-wx-compass-face {
+  fill: var(--c-canvas);
+}
+.md-wx-compass-n {
+  fill: var(--muted);
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.md-wx-compass-route,
+.md-wx-compass-needle {
+  transform-box: view-box;
+  transform-origin: 28px 28px;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.md-wx-wind-readout,
+.md-wx-temp-readout,
+.md-wx-rain-readout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.md-wx-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.md-wx-val small {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.85;
+}
+.md-wx-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.md-wx-nodata {
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.md-wx-temp-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.md-wx-thermo {
+  display: block;
+  flex: none;
+}
+.md-wx-temp-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.72) * var(--panel-solidity)));
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.md-wx-ico {
+  display: block;
+  flex: none;
+}
+.md-wx-rain-svg {
+  display: block;
+  flex: none;
+}
+.md-wx-rain-possible {
+  color: var(--c-accent-text-2);
+}
+.md-wx-rain-active {
+  color: var(--c-accent-text);
+}
+.md-wx-summary {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-wx-rel-arrow {
+  display: block;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .md-wx-card,
+  .md-wx-compass-route,
+  .md-wx-compass-needle,
+  .md-wx-rel-arrow {
+    transition: none;
+  }
+}
+
+/* ───────────── 熱門補給點（2D 編輯器） ───────────── */
+.md-fav-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.md-fav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.md-fav-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.md-fav-go {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.md-fav-go strong {
+  font-size: 13px;
+}
+.md-fav-go small {
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.md-fav-actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.md-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+.md-textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ───────────── 地圖標記（Leaflet & 3D 卡片） ───────────── */
+.md-poi-pin {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+}
+.md-poi-marker {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.md-poi-badge {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 6px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+}
+.md-poi-branch {
+  display: none;
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.88) * var(--panel-solidity)));
+  color: var(--c-ink);
+  border: 1px solid rgb(var(--rgb-tint) / 0.22);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgb(var(--rgb-shade) / calc(0.9 * var(--text-shade-strength)));
+  box-shadow: 0 1px 4px rgb(var(--rgb-shade) / calc(0.55 * var(--shade-strength)));
+}
+.md-show-poi-branch .md-poi-branch {
+  display: block;
+}
+.md-cctv-pin {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid var(--c-accent);
+  background: var(--c-raised);
+  color: var(--c-accent-text);
+  box-shadow: 0 2px 6px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+}
+.md-wx-pin-host {
+  overflow: visible;
+}
+.md-wx-pin {
+  position: relative;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.92) * var(--panel-solidity)));
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+}
+.md-wx-pin-calm {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+}
+.md-wx-pin-temp {
+  font-variant-numeric: tabular-nums;
+}
+.md-wx-pin-corner {
+  position: absolute;
+  top: -7px;
+  left: -7px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--c-canvas);
+  border: 1.5px solid var(--border);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 1px 4px rgb(var(--rgb-shade) / calc(0.65 * var(--shade-strength)));
+}
+
+/* ───────────── 沿線路名與鄉鎮市區（Leaflet 2D） ───────────── */
+.md-road-label-host {
+  overflow: visible;
+  pointer-events: none !important;
+}
+.md-road-label {
+  display: none;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: center center;
+}
+.md-zoom-road-base .md-road-tier-base {
+  display: inline-flex;
+}
+.md-zoom-road-county .md-road-tier-county {
+  display: inline-flex;
+}
+.md-zoom-road-detail .md-road-tier-detail {
+  display: inline-flex;
+}
+.md-road-shield {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform-origin: center center;
+  box-shadow: 0 1px 4px rgb(var(--rgb-shade) / calc(0.55 * var(--shade-strength)));
+}
+.md-road-shield-national {
+  background: var(--c-ok-deep);
+  color: var(--c-ink-strong);
+  border: 1.5px solid var(--c-ok-line);
+  border-radius: 999px;
+}
+.md-road-shield-provincial {
+  background: var(--c-info-deep);
+  color: var(--c-ink-strong);
+  border: 1.5px solid var(--c-info-wash);
+  border-radius: 5px;
+}
+.md-road-shield-county {
+  background: var(--c-snow);
+  color: var(--c-on-light);
+  border: 1.5px solid var(--c-raised);
+  border-radius: 3px;
+}
+.md-road-street {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  color: var(--c-ink-strong);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3.6px var(--c-canvas);
+  text-shadow:
+    0 1px 3px rgb(var(--rgb-panel) / 0.92),
+    0 0 2px rgb(var(--rgb-panel) / 0.95);
+}
+.md-road-street.is-highway-name {
+  display: none;
+}
+.md-zoom-road-detail .md-road-street.is-highway-name {
+  display: inline-block;
+}
+.md-area-label {
+  display: none;
+  transform: translate(-50%, -130%);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  color: rgb(var(--rgb-ink) / 0.85);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px rgb(var(--rgb-panel) / 0.78);
+  text-shadow: 0 2px 6px rgb(var(--rgb-shade) / calc(0.45 * var(--text-shade-strength)));
+}
+.md-zoom-road-base .md-area-label {
+  display: block;
+}
+.md-zoom-road-closeup .md-area-label {
+  display: none;
+}
+.md-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 180px;
+  max-width: 250px;
+}
+.md-popup-wx {
+  min-width: 224px;
+  max-width: 260px;
+}
+.md-popup-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.md-popup-wx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.86) * var(--panel-solidity)));
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.md-popup-wx-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+}
+.md-wx-visuals-compact {
+  gap: 4px;
+}
+.md-popup-title {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+.md-popup-note {
+  font-size: 12px;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.md-popup-meta {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ui-btn.md-google-maps {
+  min-height: 44px;
+  margin-top: 3px;
+  color: var(--accent);
+}
+.md-popup-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+.md-popup-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  object-fit: cover;
+  background: var(--bg);
+}
+.md-popup-cctv {
+  max-width: 280px;
+}
+.md-popup-cctv-btn {
+  position: relative;
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  min-height: 96px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: center;
+}
+.md-popup-cctv-btn:hover {
+  border-color: var(--accent);
+}
+
+.md-3d-card {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--ge-credit-offset, 200px) + 12px);
+  transform: translateX(-50%);
+  z-index: 12;
+  width: min(336px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--ge-credit-offset, 200px) - 110px);
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 10px 30px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+/* CCTV 3D 彈出視窗再寬一點，讓畫面寬度在桌面至少 320 px，手機不超過螢幕寬度 - 32 px */
+.md-3d-card.md-3d-card-cctv {
+  width: min(366px, calc(100vw - 16px));
+}
+.md-3d-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.md-3d-card-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 0;
+  margin: -4px -4px 0 0;
+}
+.md-3d-card-close:hover {
+  background: rgb(var(--rgb-tint) / 0.1);
+  color: var(--text);
+}
+
+/* ───────────── 3D 預覽 / 觀戰室側邊分頁 ───────────── */
+.md-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.md-tab {
+  flex: 1;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-tab[aria-selected='true'] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* 觀戰室左側沿線資訊浮動面板 */
+.md-sp-dock {
+  position: absolute;
+  top: 76px;
+  left: 12px;
+  width: 280px;
+  max-height: calc(100dvh - 150px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.md-sp-dock-bar {
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+}
+.md-sp-dock-tab {
+  flex: 1;
+  min-height: 28px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.65) * var(--panel-solidity)));
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-sp-dock-tab[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg));
+  color: var(--text);
+}
+.md-sp-dock-collapse {
+  flex: none;
+  min-height: 28px;
+  padding: 2px 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.65) * var(--panel-solidity)));
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-sp-dock-collapse:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.md-sp-dock-nearby-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.md-sp-dock-caret {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.md-sp-dock-body {
+  padding: 4px 10px 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.md-sp-wx-strip {
+  margin-bottom: 8px;
+}
+
+.ge-side-body {
+  max-height: calc(100dvh - 320px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+@media (min-width: 641px) {
+  .ge-side {
+    top: 84px;
+    width: 276px;
+  }
+}
+
+.md-adding-fav .leaflet-container {
+  cursor: crosshair !important;
+}
+
+@media (max-width: 899px) {
+  .md-sp-dock {
+    top: 118px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: min(300px, calc(50dvh - 124px));
+  }
+  .md-sp-dock[data-open='false'] {
+    right: auto;
+    width: auto;
+  }
+  .md-sp-dock .md-cctv-frame {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+  .md-sp-dock .md-nearby-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: thin;
+  }
+  .md-sp-dock .md-nearby-chip {
+    flex: none;
+  }
+  .md-sp-dock .md-nearby-chip-name {
+    max-width: 140px;
+  }
+  .sp-root .sp-ended {
+    top: 166px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ge-side-body {
+    max-height: min(300px, calc(46dvh - 80px));
+    padding: 0 6px 6px;
+  }
+  .ge-side .md-cctv-frame {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+/* ───────────── CCTV 放大檢視（Lightbox） ───────────── */
+.md-lb-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.84) * var(--panel-solidity)));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.md-lb-dialog {
+  width: min(960px, calc((100dvh - 104px) * 16 / 9), calc(100vw - 32px));
+  max-width: 960px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 20px 60px rgb(var(--rgb-shade) / calc(0.65 * var(--shade-strength)));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.md-lb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.md-lb-title {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.md-lb-title strong {
+  font-size: 15px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-lb-road {
+  font-size: 13px;
+  color: var(--muted);
+}
+.md-lb-counter {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--c-raised);
+  color: var(--c-body-soft);
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.md-lb-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.md-lb-nav-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.md-lb-nav-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md-lb-nav-btn:focus-visible,
+.md-lb-stage-arrow:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-lb-stage-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 40px;
+  height: 56px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.25);
+  border-radius: 10px;
+  background: rgb(var(--rgb-panel) / 0.86);
+  color: var(--c-ink);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgb(var(--rgb-shade) / 0.35);
+}
+.md-lb-stage-arrow:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--surface);
+}
+.md-lb-stage-prev {
+  left: 10px;
+}
+.md-lb-stage-next {
+  right: 10px;
+}
+.md-lb-close {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.md-lb-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md-lb-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-lb-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: var(--c-black);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.md-lb-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--c-black);
+}
+.md-lb-status {
+  position: relative;
+  z-index: 1;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.8) * var(--panel-solidity)));
+  color: var(--muted);
+  font-size: 13px;
+}
+.md-lb-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+}
+.md-lb-badge-live {
+  background: rgb(var(--rgb-danger-strong) / 0.92);
+  color: var(--c-ink-strong);
+}
+.md-lb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c-white);
+  box-shadow: 0 0 0 2px rgb(var(--rgb-tint) / 0.35);
+}
+.md-lb-badge-snap {
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.86) * var(--panel-solidity)));
+  border: 1px solid rgb(var(--rgb-tint) / 0.22);
+  color: var(--text);
+}
+.md-lb-resume {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  padding: 8px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.9) * var(--panel-solidity)));
+  color: var(--c-ink-strong);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgb(var(--rgb-shade) / calc(0.55 * var(--shade-strength)));
+}
+.md-lb-resume:hover {
+  background: var(--accent);
+  color: var(--c-on-accent);
+}
+.md-lb-retry {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.25);
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.82) * var(--panel-solidity)));
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.md-lb-retry:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (max-width: 640px) {
+  .md-lb-backdrop {
+    padding: 0;
+  }
+  .md-lb-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+}
+
+/* ───────────── 路線管制與即時事件清單 ───────────── */
+.md-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.md-alerts-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.md-alerts-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.md-alerts-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+.md-alerts-count {
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.md-alerts-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.md-alerts-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+}
+.md-alerts-warn {
+  padding: 10px 12px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.7);
+  border-radius: 10px;
+  background: rgb(var(--rgb-warn-tint) / 0.2);
+  color: var(--c-warn-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.md-alerts-warn p {
+  margin: 0;
+}
+.md-alerts-warn p + p {
+  margin-top: 4px;
+}
+.md-alerts-notices {
+  margin: 0;
+  padding: 8px 12px 8px 26px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--c-sunken);
+  color: var(--c-body-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.md-alerts-notices li + li {
+  margin-top: 3px;
+}
+.md-alerts-empty {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--c-body-soft);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.md-alerts-empty p {
+  margin: 0;
+}
+.md-alerts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.md-alert-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--c-warn);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.md-alert-card[data-impact='prohibited'] {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-left-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 4%, var(--surface));
+}
+.md-alert-card[data-impact='restricted'] {
+  border-left-color: var(--c-warn-deep);
+}
+.md-alert-card[data-impact='unaffected'] {
+  border-left-color: var(--ok);
+}
+.md-alert-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.md-alert-type,
+.md-alert-possible,
+.md-alert-impact,
+.md-alert-km {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+.md-alert-type {
+  border: 1px solid var(--border);
+  background: var(--c-raised);
+  color: var(--text);
+}
+.md-alert-type[data-kind='fixed'] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--c-accent-text);
+}
+.md-alert-type[data-kind='news'],
+.md-alert-possible {
+  border: 1px solid color-mix(in srgb, var(--c-info) 45%, var(--border));
+  background: color-mix(in srgb, var(--c-info) 12%, var(--surface));
+  color: var(--c-info-deep);
+}
+.md-alert-impact[data-tone='danger'] {
+  border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent);
+  background: var(--c-danger-strong);
+  color: var(--c-on-danger);
+}
+.md-alert-impact[data-tone='warn'] {
+  border: 1px solid rgb(var(--rgb-warn) / 0.7);
+  background: rgb(var(--rgb-warn-tint) / 0.45);
+  color: var(--c-warn-text);
+}
+.md-alert-impact[data-tone='caution'] {
+  border: 1px solid rgb(var(--rgb-warn) / 0.55);
+  background: rgb(var(--rgb-warn-tint) / 0.25);
+  color: var(--c-warn-text-2);
+}
+.md-alert-impact[data-tone='ok'] {
+  border: 1px solid color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, var(--surface));
+  color: var(--c-ok-text);
+}
+.md-alert-km {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.md-alert-conflict {
+  padding: 5px 9px;
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  color: var(--c-danger-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.md-alert-road-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13.5px;
+  color: var(--text);
+}
+.md-alert-mileage {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.md-alert-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+.md-alert-desc {
+  margin: 0;
+  color: var(--c-body-soft);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.md-alert-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.md-alert-meta > div {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  gap: 6px;
+}
+.md-alert-meta dt {
+  color: var(--muted);
+}
+.md-alert-meta dd {
+  margin: 0;
+  color: var(--c-body-soft);
+}
+.md-alert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 2px;
+}
+.md-alert-ext {
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.md-alert-ext:hover {
+  text-decoration: underline;
+}
+.md-alerts-attribution {
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.md-alerts-attribution p {
+  margin: 0;
+}
+.md-alerts-attribution p + p {
+  margin-top: 3px;
+}
+
+/* 戰情情報欄大字版道路管制卡片（標題 >= 18px、內文 >= 16px、標籤 >= 14px、授權 >= 13px） */
+.md-alerts.is-intel .md-alert-card {
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--bg);
+}
+.md-alerts.is-intel .md-alert-card[data-highlighted='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(var(--rgb-accent) / 0.24);
+}
+.md-alerts.is-intel .md-alert-type,
+.md-alerts.is-intel .md-alert-possible,
+.md-alerts.is-intel .md-alert-impact,
+.md-alerts.is-intel .md-alert-km {
+  font-size: 14px;
+  padding: 2px 10px;
+}
+.md-alerts.is-intel .md-alert-road-row {
+  font-size: 18px;
+  line-height: 1.4;
+}
+.md-alerts.is-intel .md-alert-mileage {
+  font-size: 15px;
+}
+.md-alerts.is-intel .md-alert-title {
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.md-alert-title-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.45;
+  text-align: left;
+  cursor: pointer;
+}
+.md-alert-title-btn:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.md-alert-title-btn:focus-visible,
+.md-alert-expand-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-alert-intel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.md-alert-expand-btn {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--c-raised);
+  color: var(--text);
+  font: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.md-alert-expand-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md-alerts.is-intel .md-alert-desc,
+.md-alerts.is-intel .md-alert-meta,
+.md-alerts.is-intel .md-alerts-warn,
+.md-alerts.is-intel .md-alerts-empty,
+.md-alerts.is-intel .md-alerts-notices,
+.md-alerts.is-intel .md-alerts-loading,
+.md-alerts.is-intel .md-alert-conflict,
+.md-alerts.is-intel .md-alert-ext,
+.md-alerts.is-intel .md-link {
+  font-size: 16px;
+  line-height: 1.6;
+}
+.md-alerts.is-intel .md-alert-meta > div {
+  grid-template-columns: 82px minmax(0, 1fr);
+  gap: 8px;
+}
+.md-alerts.is-intel .md-alerts-attribution {
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* 2D 地圖道路管制標記 */
+.md-alert-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--c-white);
+  border-radius: 50%;
+  background: var(--c-warn-deep);
+  color: var(--c-white);
+  font-size: 13px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgb(var(--rgb-shade) / 0.45);
+}
+.md-alert-pin.is-prohibited {
+  background: var(--c-danger-strong);
+}
+.md-alert-pin.is-restricted {
+  background: var(--c-warn-deep);
+}
+.md-alert-pin.is-caution {
+  background: var(--c-warn);
+  color: var(--c-on-warn);
+}
+.md-alert-pin.is-unaffected {
+  background: var(--c-info-deep);
+}
+.md-alert-pin.is-highlighted {
+  transform: scale(1.22);
+  box-shadow: 0 0 0 4px #fef08a, 0 4px 14px rgb(var(--rgb-shade) / 0.6);
+}
+
+/* compact 收合小卡（路線編輯器右欄／主辦人活動頁） */
+.md-alerts.is-compact .md-alerts-list {
+  gap: 6px;
+}
+.md-alerts.is-compact .md-alert-card {
+  padding: 0;
+  gap: 0;
+}
+.md-alerts.is-compact .md-alert-card[data-expanded='true'] {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  box-shadow: 0 0 0 2px rgb(var(--rgb-accent) / 0.14);
+}
+.md-alert-compact-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.md-alert-compact-toggle:hover {
+  background: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+.md-alert-compact-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.md-alert-compact-toggle .md-alert-road-row {
+  width: 100%;
+  align-items: center;
+}
+.md-alert-chevron {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+}
+.md-alert-conflict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, var(--danger) 55%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--danger) 14%, var(--surface));
+  color: var(--c-danger-text);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.md-alert-km.is-unpositioned {
+  border-style: dashed;
+}
+.md-alert-compact-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--border);
+}
+
+/* ───────────── 即時車流圖例與標示 ───────────── */
+.md-traffic-hud {
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: min(320px, calc(100% - 24px));
+  padding: 6px 9px;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--text);
+}
+.md-traffic-hud[data-open='false'] {
+  max-width: min(270px, calc(100% - 68px));
+  padding: 4px 8px;
+}
+.md-traffic-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.md-traffic-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.md-traffic-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.md-traffic-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tr-color);
+}
+.md-traffic-dot-dashed {
+  border-radius: 2px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--tr-color) 0 3px,
+    transparent 3px 5px
+  );
+  width: 10px;
+  height: 4px;
+}
+.md-traffic-title {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.md-traffic-time {
+  font-size: 11px;
+  color: var(--c-body-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.md-traffic-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.md-traffic-btn {
+  padding: 2px 7px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.22);
+  border-radius: 999px;
+  background: rgb(var(--rgb-tint) / 0.08);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.md-traffic-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.md-traffic-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.md-traffic-compact-note {
+  font-size: 10.5px;
+  color: var(--c-body-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.md-traffic-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px solid rgb(var(--rgb-tint) / 0.14);
+}
+.md-traffic-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.md-traffic-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.md-traffic-swatch {
+  width: 14px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tr-color);
+  flex: none;
+}
+.md-traffic-swatch-dashed {
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--tr-color) 0 4px,
+    transparent 4px 7px
+  );
+}
+.md-traffic-note {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text);
+}
+.md-traffic-attr {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--c-body-soft);
+}
+.md-traffic-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.55);
+  background: rgb(var(--rgb-warn) / 0.18);
+  color: var(--c-warn-text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.md-alerts-legend-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgb(var(--rgb-tint) / 0.16);
+}
+.md-alert-swatch {
+  width: 16px;
+  height: 7px;
+  border-radius: 2px;
+  border: 1.5px dashed;
+  flex: none;
+}
+.md-alert-swatch-prohibited {
+  border-color: #b91c1c;
+  background: rgb(239 68 68 / 0.42);
+}
+.md-alert-swatch-restricted {
+  border-color: #b45309;
+  background: rgb(245 158 11 / 0.38);
+}
+.md-alert-swatch-point {
+  display: inline-grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  font-size: 11px;
+  line-height: 1;
+  flex: none;
+}
+.md-traffic-ext {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.md-traffic-ext:hover {
+  text-decoration: underline;
+}
+.md-traffic-hud-pill {
+  padding: 0;
+  border-radius: 999px;
+}
+.md-traffic-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.md-traffic-pill-btn:hover {
+  color: var(--accent);
+}
+.md-traffic-pill-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

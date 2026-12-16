@@ -1,0 +1,1071 @@
+/* route-planner 工作線的樣式。前綴 rp-。 */
+
+/* ───────────── 列表 ───────────── */
+.rp-list-page {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+.rp-list-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.rp-list-header h1 {
+  margin: 0;
+  font-size: 24px;
+}
+.rp-list-header p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.rp-list-actions {
+  display: flex;
+  gap: 8px;
+}
+.rp-list-empty p {
+  margin: 4px 0;
+}
+.rp-route-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-route-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color 0.12s;
+}
+.rp-route-row:hover {
+  border-color: var(--c-line-strong);
+}
+.rp-route-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.rp-route-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-route-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-tag {
+  padding: 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+}
+.rp-route-delete {
+  color: var(--muted);
+}
+.rp-route-delete:hover:not(:disabled) {
+  color: var(--danger);
+}
+
+.rp-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  min-height: 100dvh;
+  padding: 20px;
+}
+.rp-gate-card {
+  max-width: 400px;
+  padding: 24px;
+  text-align: center;
+}
+.rp-gate-card h1 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.rp-gate-card p {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+
+/* ───────────── 編輯器版面 ───────────── */
+.rp-editor {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  background: var(--bg);
+}
+.rp-map-wrap {
+  position: relative;
+  min-height: 0;
+}
+.rp-map {
+  position: absolute;
+  inset: 0;
+  background: var(--c-raised);
+  cursor: crosshair;
+}
+.rp-map-canvas {
+  position: absolute;
+  inset: 0;
+}
+.rp-map .leaflet-container {
+  background: var(--c-raised);
+  font: inherit;
+  cursor: crosshair;
+}
+.rp-map-readonly .leaflet-container {
+  cursor: grab;
+}
+.rp-adding-marker .leaflet-container,
+.rp-adding-marker .rp-leg-readonly {
+  cursor: crosshair !important;
+}
+.rp-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+.rp-sheet-handle {
+  display: none;
+}
+.rp-side-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.rp-back {
+  align-self: flex-start;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
+}
+.rp-back:hover {
+  color: var(--text);
+}
+.rp-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rp-title-row h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.rp-stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg);
+}
+.rp-stat span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.rp-stat strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.rp-save-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rp-save-row .ui-btn {
+  min-width: 96px;
+}
+.rp-dirty {
+  color: var(--c-warn-text);
+  font-size: 13px;
+}
+.rp-side-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 14px 16px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.rp-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rp-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.rp-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.rp-error-text {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+.rp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rp-toolbar .ui-btn {
+  flex: 1;
+}
+.rp-search {
+  display: flex;
+  gap: 6px;
+}
+.rp-results {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  list-style: none;
+}
+.rp-results button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rp-results button:hover:not(:disabled) {
+  background: var(--surface);
+}
+.rp-results small {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-dir-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.rp-dir-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13.5px;
+}
+.rp-dir-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-dir-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.rp-dir-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-dir-skipped {
+  margin: 0;
+  color: var(--c-warn-text);
+  font-size: 12px;
+}
+.rp-pins {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-pin-row {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+}
+.rp-pin-row:hover {
+  background: var(--bg);
+}
+.rp-pin-row.failed {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.rp-pin-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rp-pin-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 14px;
+}
+.rp-pin-name small {
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-export {
+  display: flex;
+  gap: 6px;
+}
+.rp-export .ui-btn {
+  flex: 1;
+}
+.rp-fail-list {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.rp-dismiss {
+  margin-top: 6px;
+  margin-left: -8px;
+}
+
+/* ───────────── 地圖上的元件 ───────────── */
+.rp-map-tools {
+  position: absolute;
+  z-index: 500;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.rp-map-tools > * {
+  pointer-events: auto;
+}
+.rp-map-btn {
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.92) * var(--panel-solidity)));
+  backdrop-filter: blur(6px);
+}
+.rp-seg {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.92) * var(--panel-solidity)));
+  backdrop-filter: blur(6px);
+}
+.rp-seg button {
+  min-height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.rp-seg button.active {
+  background: var(--accent);
+  color: var(--c-on-accent);
+  font-weight: 600;
+}
+.rp-map-status {
+  position: absolute;
+  z-index: 500;
+  left: 50%;
+  bottom: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.92) * var(--panel-solidity)));
+  font-size: 13px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.rp-map-hint {
+  color: var(--muted);
+}
+
+.rp-pin,
+.rp-pin-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--c-snow);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--c-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+}
+.rp-pin-dot {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-width: 1.5px;
+  font-size: 11px;
+  box-shadow: none;
+}
+.rp-pin-start {
+  background: var(--ok);
+}
+.rp-pin-end {
+  background: var(--danger);
+}
+.rp-pin-failed {
+  border-style: dashed;
+  border-color: var(--danger);
+  background: rgb(var(--rgb-danger-light) / 0.25);
+  color: var(--danger);
+}
+.rp-map .leaflet-container .leaflet-control-attribution,
+.rp-map .leaflet-container .leaflet-control-attribution a {
+  line-height: 1.6;
+}
+.leaflet-marker-draggable .rp-pin {
+  cursor: grab;
+}
+.rp-map-busy .rp-pin {
+  opacity: 0.75;
+}
+.rp-leg {
+  cursor: copy;
+}
+.rp-leg-readonly {
+  cursor: inherit;
+}
+
+.rp-pin-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* ───────────── 登山王／衝刺站點 ───────────── */
+.rp-marker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rp-marker-undo {
+  display: flex;
+  gap: 4px;
+}
+.rp-marker-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.rp-marker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rp-marker-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 2px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.rp-marker-row:hover {
+  background: var(--bg);
+}
+.rp-marker-row.off-route {
+  border-color: rgb(var(--rgb-danger-light) / 0.55);
+  background: rgb(var(--rgb-danger-light) / 0.12);
+}
+.rp-marker-row .rp-marker-off-text {
+  color: var(--danger);
+  font-weight: 700;
+}
+.rp-marker-dot {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--c-snow);
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.rp-marker-dot-kom {
+  background: var(--c-warn);
+  color: var(--c-on-warn);
+}
+.rp-marker-dot-sprint {
+  background: var(--c-ok-fill);
+  color: var(--c-on-ok);
+}
+.rp-marker-dot-off {
+  border-color: var(--c-danger-line-soft);
+  background: var(--c-danger-fill);
+  color: var(--c-ink-strong);
+}
+
+.rp-marker-icon {
+  background: none;
+  border: 0;
+}
+.rp-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 8px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength))));
+}
+.rp-marker-badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--c-illus-paper);
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.rp-marker-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.92) * var(--panel-solidity)));
+  color: var(--c-ink);
+  font-size: 12px;
+  line-height: 1.25;
+}
+.rp-marker-chip strong {
+  max-width: 140px;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+.rp-marker-chip small {
+  color: var(--c-body-soft);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-marker-kom .rp-marker-badge {
+  background: var(--c-warn);
+  color: var(--c-on-warn);
+}
+.rp-marker-kom .rp-marker-chip {
+  border-color: rgb(var(--rgb-warn) / 0.55);
+}
+.rp-marker-sprint .rp-marker-badge {
+  background: var(--c-ok-fill);
+  color: var(--c-on-ok);
+}
+.rp-marker-sprint .rp-marker-chip {
+  border-color: rgb(var(--rgb-ok) / 0.55);
+}
+.rp-marker-off .rp-marker-badge {
+  border-color: var(--c-danger-wash);
+  background: var(--c-danger-fill);
+  color: var(--c-ink-strong);
+}
+.rp-marker-off .rp-marker-chip {
+  border-color: var(--c-danger-fill);
+  background: rgb(var(--rgb-danger-tint) / 0.94);
+  color: var(--c-danger-text);
+}
+.rp-marker-off .rp-marker-chip small {
+  color: var(--c-danger-text);
+  font-weight: 700;
+}
+.leaflet-marker-draggable .rp-marker {
+  cursor: grab;
+}
+.rp-marker-popup-dist {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-marker-popup-off {
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 700;
+}
+.rp-marker-popup-actions {
+  display: flex;
+  gap: 6px;
+}
+.rp-marker-popup-actions .ui-btn {
+  flex: 1;
+}
+.rp-map .leaflet-container .leaflet-popup-content-wrapper,
+.rp-map .leaflet-container .leaflet-popup-tip,
+.rp-map .leaflet-container .leaflet-tooltip {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+}
+.rp-map .leaflet-container .leaflet-tooltip-top::before {
+  border-top-color: var(--border);
+}
+.rp-map .leaflet-container .leaflet-popup-content {
+  margin: 10px 12px;
+  font-size: 13px;
+}
+.rp-map .leaflet-container .leaflet-bar a {
+  background: var(--surface);
+  color: var(--text);
+  border-bottom-color: var(--border);
+}
+.rp-map .leaflet-container .leaflet-bar {
+  border: 1px solid var(--border);
+}
+.rp-map .leaflet-container .leaflet-control-attribution {
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.75) * var(--panel-solidity)));
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.rp-map .leaflet-container .leaflet-control-attribution a {
+  color: var(--c-body-soft);
+}
+.rp-map .leaflet-container .leaflet-control-scale-line {
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.7) * var(--panel-solidity)));
+  color: var(--text);
+  border-color: var(--muted);
+}
+
+/* ───────────── 海拔剖面 ───────────── */
+.rp-chart {
+  position: relative;
+  user-select: none;
+}
+.rp-chart svg {
+  display: block;
+}
+.rp-chart-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.rp-chart-tick {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rp-chart-cross {
+  stroke: var(--text);
+  stroke-width: 1;
+  opacity: 0.6;
+}
+.rp-chart-unit {
+  position: absolute;
+  color: var(--muted);
+  font-size: 10px;
+}
+.rp-chart-unit-y {
+  top: 0;
+  left: 0;
+}
+.rp-chart-unit-x {
+  right: 0;
+  bottom: -14px;
+}
+.rp-chart-tip {
+  position: absolute;
+  top: -6px;
+  display: flex;
+  gap: 8px;
+  width: 140px;
+  justify-content: center;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translateY(-100%);
+}
+.rp-chart-tip span {
+  color: var(--muted);
+}
+.rp-chart-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ───────────── 手機：地圖 + 底部抽屜 ───────────── */
+@media (max-width: 760px) {
+  .rp-editor {
+    display: block;
+    --rp-sheet: 44dvh;
+  }
+  /* 地圖停在收合的抽屜上方，比例尺與版權標示不會被蓋住 */
+  .rp-map-wrap {
+    position: absolute;
+    inset: 0 0 calc(var(--rp-sheet) - 14px) 0;
+  }
+  .rp-side {
+    position: absolute;
+    /* 高於 Leaflet 控制項（1000），展開時蓋住比例尺與版權標示 */
+    z-index: 1100;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--rp-sheet);
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -10px 30px rgb(var(--rgb-shade) / calc(0.4 * var(--shade-strength)));
+    transition: height 0.2s ease;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .rp-sheet-open .rp-side {
+    height: 86dvh;
+  }
+  .rp-sheet-handle {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 22px;
+    flex: none;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .rp-sheet-handle span {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border);
+  }
+  .rp-side-head {
+    gap: 8px;
+    padding: 0 14px 10px;
+  }
+  .rp-back {
+    display: none;
+  }
+  .rp-title-row h1 {
+    font-size: 16px;
+  }
+  .rp-stat {
+    padding: 4px 6px;
+  }
+  .rp-stat span {
+    font-size: 11px;
+  }
+  .rp-stat strong {
+    font-size: 12.5px;
+  }
+  .rp-side-body {
+    padding: 12px 14px 20px;
+  }
+  .rp-map-status {
+    bottom: 26px;
+  }
+  .rp-map-tools {
+    left: 52px;
+  }
+  .rp-map .leaflet-container .leaflet-control-attribution {
+    max-width: 70vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .rp-list-page {
+    padding-top: 20px;
+  }
+  .rp-route-time {
+    display: none;
+  }
+}
+
+.rp-signal { display: grid; gap: 8px; }
+.rp-signal > button { justify-self: start; }
+.rp-signal h2, .rp-signal p { margin: 0; }
+.rp-signal p { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.rp-signal [role="alert"], .rp-signal [role="status"] { color: var(--text); }
+.rp-signal table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rp-signal td, .rp-signal th { padding: 5px 2px; border-bottom: 1px solid var(--border); text-align: right; }
+.rp-signal thead th { color: var(--muted); }
+.rp-signal th:first-child { text-align: left; }
+.rp-signal label { display: inline-flex; gap: 3px; align-items: center; cursor: pointer; }
+.rp-signal input { margin: 0; }
+.rp-signal label span { border-bottom: 3px solid; }
+.rp-signal-selected { background: var(--bg); }
+
+/* ───────────── 自動偵測爬坡面板 ───────────── */
+.rp-climb-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.rp-climb-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rp-climb-title {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+.rp-climb-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.rp-climb-notice,
+.rp-climb-limit {
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.55);
+  background: rgb(var(--rgb-warn-tint) / 0.22);
+  color: var(--c-warn-text);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.rp-climb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.rp-climb-row {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  transition: border-color 0.12s, background 0.12s;
+}
+.rp-climb-row:hover {
+  border-color: var(--accent);
+}
+.rp-climb-row.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+}
+.rp-climb-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 9px;
+  cursor: pointer;
+}
+.rp-climb-label.is-disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.rp-climb-label input[type='checkbox'] {
+  margin: 3px 0 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+.rp-climb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+.rp-climb-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.rp-climb-cat {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--c-warn);
+  color: var(--c-on-warn);
+}
+.rp-climb-cat[data-cat='HC'] {
+  background: var(--c-danger-strong);
+  color: var(--c-on-danger);
+}
+.rp-climb-cat[data-cat='1'] {
+  background: #ea580c;
+  color: #ffffff;
+}
+.rp-climb-cat[data-cat='2'] {
+  background: var(--c-warn-deep);
+  color: #ffffff;
+}
+.rp-climb-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-climb-marked {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.rp-climb-metrics {
+  color: var(--c-body-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.rp-climb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+.rp-climb-actions .ui-btn {
+  flex: 1;
+  min-width: 120px;
+}
+.rp-climb-summit-icon {
+  background: none;
+  border: 0;
+}
+.rp-climb-summit-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  filter: drop-shadow(0 3px 8px rgb(var(--rgb-shade) / calc(0.55 * var(--shade-strength))));
+}
+.rp-climb-summit-dot {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  background: #f97316;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+.rp-climb-summit-chip {
+  padding: 2px 8px;
+  border: 1px solid #f97316;
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel) / 0.95);
+  color: var(--c-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.rp-engine-actions,
+.rp-engine-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.rp-engine-command code {
+  user-select: all;
+  overflow-wrap: anywhere;
+}

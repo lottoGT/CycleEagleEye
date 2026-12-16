@@ -1,0 +1,253 @@
+/* 共用元件樣式。只用 styles.css 的變數，不引入框架。 */
+
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.12s, border-color 0.12s, opacity 0.12s;
+}
+.ui-btn:hover:not(:disabled) {
+  border-color: var(--c-line-strong);
+  background: var(--c-raised-2);
+}
+.ui-btn:focus-visible,
+.ui-input:focus-visible,
+.ui-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.ui-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ui-btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--c-on-accent);
+  font-weight: 600;
+}
+.ui-btn-primary:hover:not(:disabled) {
+  border-color: var(--c-accent-hover);
+  background: var(--c-accent-hover);
+}
+.ui-btn-danger {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  color: var(--danger);
+}
+.ui-btn-danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  border-color: var(--danger);
+}
+.ui-btn-danger.ui-btn-solid {
+  background: var(--danger);
+  color: var(--c-on-danger);
+  font-weight: 600;
+}
+.ui-btn-ghost {
+  border-color: transparent;
+  background: transparent;
+}
+.ui-btn-ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  border-color: transparent;
+}
+.ui-btn-sm {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.ui-btn-icon {
+  width: 36px;
+  padding: 0;
+}
+.ui-btn-sm.ui-btn-icon {
+  width: 30px;
+}
+
+.ui-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.ui-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 0;
+}
+.ui-panel-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.ui-panel-body {
+  padding: 12px 14px 14px;
+}
+
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ui-input,
+.ui-select {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+.ui-input::placeholder {
+  color: var(--c-faint);
+}
+
+.ui-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 20px 60px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+}
+.ui-dialog::backdrop {
+  background: rgb(var(--rgb-scrim) / calc(1 - (1 - 0.65) * var(--panel-solidity)));
+}
+.ui-dialog form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+.ui-dialog h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.ui-dialog p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ui-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.ui-toasts {
+  position: fixed;
+  z-index: 10000;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(440px, calc(100vw - 24px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.ui-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--c-raised);
+  box-shadow: 0 8px 28px rgb(var(--rgb-shade) / calc(0.45 * var(--shade-strength)));
+  font-size: 14px;
+  pointer-events: auto;
+  animation: ui-toast-in 0.16s ease-out;
+}
+.ui-toast-ok {
+  border-left-color: var(--ok);
+}
+.ui-toast-error {
+  border-left-color: var(--danger);
+}
+.ui-toast span {
+  flex: 1;
+}
+.ui-toast button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+@keyframes ui-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.ui-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: ui-spin 0.7s linear infinite;
+}
+@keyframes ui-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ui-notice {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+.ui-notice-error {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) 9%, var(--surface));
+}
+.ui-notice-title {
+  margin: 0 0 2px;
+  font-weight: 600;
+}
+.ui-notice p {
+  margin: 0;
+}
+.ui-notice code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.ui-empty {
+  padding: 40px 16px;
+  color: var(--muted);
+  text-align: center;
+}

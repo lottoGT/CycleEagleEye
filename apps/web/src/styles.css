@@ -1,0 +1,43 @@
+@import './themes.css';
+
+/* 全站共用變數。名稱固定，3D 工作線使用同一組。預設是暖白運動（B）；深色在 themes.css 的 [data-theme='dark']。
+ * 對比（WCAG）：--text/--bg 16.0、--muted/--bg 6.0、--accent/--bg 4.8、白字/--accent 5.2。 */
+:root {
+  --bg: #faf6ef;
+  --surface: #fffdf9;
+  --border: #e6dccb;
+  --text: #211a12;
+  --muted: #6b5c4a;
+  --accent: #c2410c;
+  --danger: #b91c1c;
+  --ok: #15803d;
+  --radius: 14px;
+
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+}
+
+.shell {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}

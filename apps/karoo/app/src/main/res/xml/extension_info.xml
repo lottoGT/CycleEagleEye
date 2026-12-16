@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- mapLayer：在 Karoo 內建地圖上疊加活動路線與車友位置（KarooExtension.startMap） -->
+<ExtensionInfo
+    id="cgel"
+    displayName="@string/extension_name"
+    icon="@drawable/ic_extension"
+    scansDevices="false"
+    mapLayer="true">
+    <DataType
+        typeId="dash-combined"
+        displayName="@string/field_dash_combined"
+        description="@string/field_dash_combined_desc"
+        graphical="true"
+        icon="@drawable/ic_extension" />
+    <DataType
+        typeId="dash-chat"
+        displayName="@string/field_dash_chat"
+        description="@string/field_dash_chat_desc"
+        graphical="true"
+        icon="@drawable/ic_extension" />
+    <BonusAction
+        actionId="open-rider-map"
+        displayName="@string/action_open_map" />
+    <BonusAction
+        actionId="quick-ok"
+        displayName="@string/action_quick_ok" />
+    <BonusAction
+        actionId="quick-turn_wait"
+        displayName="@string/action_quick_turn_wait" />
+    <BonusAction
+        actionId="quick-left"
+        displayName="@string/action_quick_left" />
+    <BonusAction
+        actionId="quick-right"
+        displayName="@string/action_quick_right" />
+    <BonusAction
+        actionId="quick-look"
+        displayName="@string/action_quick_look" />
+    <BonusAction
+        actionId="quick-pull"
+        displayName="@string/action_quick_pull" />
+    <BonusAction
+        actionId="quick-custom-1"
+        displayName="@string/action_quick_custom_1" />
+    <BonusAction
+        actionId="quick-custom-2"
+        displayName="@string/action_quick_custom_2" />
+    <BonusAction
+        actionId="quick-custom-3"
+        displayName="@string/action_quick_custom_3" />
+</ExtensionInfo>

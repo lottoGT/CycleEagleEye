@@ -1,0 +1,52 @@
+{
+  "name": "cycle-eagle-eye",
+  "private": true,
+  "version": "0.1.0",
+  "description": "公路車約騎與 3D 觀戰室：活動、路線規劃、路線預覽、即時追蹤、Karoo 3 擴充",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/server",
+    "apps/web",
+    "apps/video",
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"npm run dev -w @cgel/server\" \"npm run dev -w @cgel/web\"",
+    "dev:server": "npm run dev -w @cgel/server",
+    "dev:web": "npm run dev -w @cgel/web",
+    "build": "npm run build -w @cgel/web",
+    "start": "npm run start -w @cgel/server",
+    "app": "npm run start -w @cgel/desktop",
+    "app:dev": "npm run dev -w @cgel/desktop",
+    "package:mac": "bash scripts/package-mac/package-mac.sh",
+    "release:mac": "node --import tsx scripts/release/release-mac.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p packages/shared && tsc -p apps/server && tsc -p apps/web && tsc -p apps/video && tsc -p apps/desktop",
+    "brouter:setup": "bash scripts/brouter-setup.sh",
+    "osm:setup": "bash scripts/osm-setup.sh",
+    "brouter:start": "bash scripts/brouter-start.sh",
+    "demo:ride": "tsx scripts/demo-ride.ts",
+    "fake:rider": "tsx scripts/fake-rider/index.ts",
+    "pack:video": "node --import tsx scripts/video-pack/build-video-pack.ts",
+    "pack:osm": "node --import tsx scripts/osm-pack/build-osm-pack.ts",
+    "eval:decisions": "node --import tsx scripts/decisions-eval/index.ts",
+    "qa:shots": "node --import tsx scripts/screenshot-qa/index.ts",
+    "eval:shots": "node --import tsx scripts/screenshot-qa/eval-index.ts",
+    "recompute:elevation": "node --import tsx scripts/recompute-route-elevation.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "concurrently": "^10.0.7",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

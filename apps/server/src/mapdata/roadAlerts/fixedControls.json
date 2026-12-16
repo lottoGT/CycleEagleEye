@@ -1,0 +1,274 @@
+[
+  {
+    "id": "fixed-t8-37-zhongheng",
+    "road": "台8臨37線",
+    "roadAliases": ["台8臨37線", "台8線臨37線"],
+    "mileageRange": "0K–24K（上谷關–德基，中橫便道）",
+    "mileageStartKm": 0,
+    "mileageEndKm": 24,
+    "title": "台8臨37線中橫便道管制（自行車禁止通行）",
+    "description": "每日 07:00、12:00、16:30 三班次對開管制放行（施工期間曾多次暫停週二至週四 12:00 班次）；僅限梨山居民、工程維修、急難救助、學術研究、公務通行及核准公車，一般遊客及自行車禁止通行。雨量、地震或落石達警戒即封閉。",
+    "schedule": {
+      "kind": "daily_window",
+      "releaseTimes": ["07:00", "12:00", "16:30"],
+      "summary": "常態每日 07:00、12:00、16:30 三班次放行（僅限核准對象，自行車禁止通行）"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "prohibited",
+    "bicycleNote": "僅限 5 類對象及核准公車，一般遊客與自行車禁止通行",
+    "officialUrl": "https://ws.thb.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDU4L3JlbGZpbGUvMTMzMDAvMjM1NzI4LzE0NDcyZTE4LWE0OTUtNGUxZS04YmVkLWQ1NWNhZmU3NTM5MS5wZGY%3D&n=5Y%2BwOOiHqDM357ea5Lit5qmr5L6%2F6YGT566h5Yi26KaP5a6aMTEyLjcuMjbmm7TmlrAucGRm&icon=.pdf",
+    "officialUrls": [
+      "https://ws.thb.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDU4L3JlbGZpbGUvMTMzMDAvMjM1NzI4LzE0NDcyZTE4LWE0OTUtNGUxZS04YmVkLWQ1NWNhZmU3NTM5MS5wZGY%3D&n=5Y%2BwOOiHqDM357ea5Lit5qmr5L6%2F6YGT566h5Yi26KaP5a6aMTEyLjcuMjbmm7TmlrAucGRm&icon=.pdf",
+      "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&s=306367",
+      "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&s=303714"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [24.205, 121.008],
+      [24.222, 121.052],
+      [24.234, 121.095],
+      [24.244, 121.132],
+      [24.254, 121.164]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t8-east",
+    "road": "台8線",
+    "roadAliases": ["台8線", "台8"],
+    "mileageRange": "114.6K–187K（關原–天祥–太魯閣閣口）",
+    "mileageStartKm": 114.6,
+    "mileageEndKm": 187,
+    "title": "台8線東段（關原–天祥–太魯閣）長期分段放行管制",
+    "description": "台8線東段關原（114K+600）至天祥（167K+300）及天祥至太魯閣閣口實施長期分段管制放行與災修施工；實際放行時刻依公路局即時公告及 168 即時路況為準。",
+    "schedule": {
+      "kind": "all_day",
+      "summary": "長期分段放行時段管制（實際放行時刻依公路局即時公告為準）"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "restricted",
+    "bicycleNote": "須配合分段放行管制與災修施工，出發前請查明當日放行時刻",
+    "officialUrl": "https://168.thb.gov.tw/",
+    "officialUrls": [
+      "https://168.thb.gov.tw/"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [24.187, 121.341],
+      [24.181, 121.404],
+      [24.204, 121.454],
+      [24.181, 121.495],
+      [24.172, 121.555],
+      [24.158, 121.623]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t20-105-nanheng",
+    "road": "台20臨105線",
+    "roadAliases": ["台20臨105線", "台20線臨105線"],
+    "mileageRange": "0K–44K（南橫梅山口–向陽）",
+    "mileageStartKm": 0,
+    "mileageEndKm": 44,
+    "title": "台20臨105線（南橫）週二、三、四不開放通行",
+    "description": "台20臨105線（0K–44K）南橫公路每週二、週三、週四固定不開放通行；其餘日期開放時段與施工／天候管制依公路局即時公告為準。",
+    "schedule": {
+      "kind": "weekly_closed",
+      "weekdays": [2, 3, 4],
+      "summary": "每週二、週三、週四固定不開放（其餘開放條件依公路局即時公告為準）"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "restricted",
+    "bicycleNote": "週二至週四全線封閉不開放；開放日仍須依現場管制條件通行",
+    "officialUrl": "https://168.thb.gov.tw/",
+    "officialUrls": [
+      "https://168.thb.gov.tw/"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [23.266, 120.822],
+      [23.277, 120.869],
+      [23.285, 120.916],
+      [23.271, 120.958],
+      [23.249, 120.985]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t21-night-closure",
+    "road": "台21線",
+    "roadAliases": ["台21線", "台21"],
+    "mileageRange": "110K–144K（草坪頭–塔塔加，新中橫）",
+    "mileageStartKm": 110,
+    "mileageEndKm": 144,
+    "title": "台21線新中橫（草坪頭–塔塔加）常態夜間封閉",
+    "description": "台21線草坪頭（110K）至塔塔加（144K）因夜間無路燈及邊坡落石風險，每日 17:30 至翌日 07:00 實施常態夜間預警性封閉，禁止所有車輛通行。",
+    "schedule": {
+      "kind": "daily_window",
+      "dailyWindows": [
+        { "start": "17:30", "end": "07:00" }
+      ],
+      "summary": "每日 17:30 至翌日 07:00 常態夜間預警性封閉"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "prohibited",
+    "bicycleNote": "每日 17:30–07:00 夜間全面禁止通行（包含自行車）",
+    "officialUrl": "https://www.ysnp.gov.tw/Announcement/C001000?ID=392d84d8-6001-483d-b604-5e6ab4dceac0&PageType=1",
+    "officialUrls": [
+      "https://www.ysnp.gov.tw/Announcement/C001000?ID=392d84d8-6001-483d-b604-5e6ab4dceac0&PageType=1",
+      "https://thbu2.thb.gov.tw/News_Content_table.aspx?n=4437&s=215673"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [23.567, 120.888],
+      [23.536, 120.887],
+      [23.513, 120.884],
+      [23.495, 120.882],
+      [23.487, 120.890]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t21-heshe-construction",
+    "road": "台21線",
+    "roadAliases": ["台21線", "台21"],
+    "mileageRange": "132K+300（和社二號明隧道）",
+    "mileageStartKm": 132.3,
+    "mileageEndKm": 132.3,
+    "title": "台21線 132K+300 和社二號明隧道日間整點放行施工",
+    "description": "2026-10-31 至 2027-02-16 期間，每日 08:00–17:00 採每整點放行 1 次管制（12:00–13:00 不管制；連續假期採單線雙向通行）。",
+    "schedule": {
+      "kind": "daytime_window",
+      "dailyWindows": [
+        { "start": "08:00", "end": "17:00" }
+      ],
+      "startAt": "2026-10-31",
+      "endAt": "2027-02-16",
+      "summary": "2026-10-31 至 2027-02-16 每日 08:00–17:00 每整點放行 1 次（12:00–13:00 不管制）"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "restricted",
+    "bicycleNote": "日間整點放行，騎乘通過需配合整點放行時段等候",
+    "officialUrl": "https://www.ysnp.gov.tw/Announcement/C001000?ID=392d84d8-6001-483d-b604-5e6ab4dceac0&PageType=1",
+    "officialUrls": [
+      "https://www.ysnp.gov.tw/Announcement/C001000?ID=392d84d8-6001-483d-b604-5e6ab4dceac0&PageType=1",
+      "https://thbu2.thb.gov.tw/News_Content_table.aspx?n=4437&s=215673"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [23.513, 120.884]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t18-alishan-construction",
+    "road": "台18線",
+    "roadAliases": ["台18線", "台18"],
+    "mileageRange": "38.5K–70.45K（阿里山公路多處施工，含 70.1K 福山路段）",
+    "mileageStartKm": 38.5,
+    "mileageEndKm": 70.45,
+    "title": "台18線阿里山公路多段明隧道與邊坡施工輪放",
+    "description": "70.1K（70K+090~70K+450 福山路段）2026-12-07 至 2027-06-22 每日 07:00–17:00 每施工 20 分鐘放行 1 次（例假日不管制）；另 38.5K、58.55K、60.3K 等路段採日間單線雙向輪放，夜間無交管人員時依臨時紅綠燈號誌輪放。",
+    "schedule": {
+      "kind": "daytime_window",
+      "dailyWindows": [
+        { "start": "07:00", "end": "17:00" }
+      ],
+      "weekdays": [1, 2, 3, 4, 5],
+      "startAt": "2026-12-07",
+      "endAt": "2027-06-22",
+      "summary": "70.1K 平日 07:00–17:00 每施工 20 分鐘放行 1 次；38.5K/58.55K/60.3K 日間單線雙向輪放、夜間依臨時號誌輪放"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "caution",
+    "bicycleNote": "沿線多處單線雙向輪放與號誌管制，騎乘時需依交管人員或臨時號誌停等",
+    "officialUrl": "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&s=312144",
+    "officialUrls": [
+      "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&s=312144",
+      "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&s=308840",
+      "https://www.thb.gov.tw/News_Content_table.aspx?n=12181&s=312148"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [23.437, 120.631],
+      [23.433, 120.659],
+      [23.473, 120.696],
+      [23.486, 120.728]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t14a-hov",
+    "road": "台14甲線",
+    "roadAliases": ["台14甲線", "台14甲"],
+    "mileageRange": "18K–41.5K（翠峰–大禹嶺）",
+    "mileageStartKm": 18,
+    "mileageEndKm": 41.5,
+    "title": "台14甲線合歡山週末與連假高乘載管制（自行車不受限）",
+    "description": "自 2026 年 11 月起每週六、日及 3 日以上連假 00:00–08:00 實施小客車限乘 3 人以上高乘載管制；機慢車與自行車不受高乘載限制。",
+    "schedule": {
+      "kind": "weekend_window",
+      "dailyWindows": [
+        { "start": "00:00", "end": "08:00" }
+      ],
+      "weekdays": [0, 6],
+      "includesHolidays": true,
+      "startAt": "2026-11-01",
+      "summary": "每週六、日及 3 日以上連假 00:00–08:00 高乘載（自行車不受限制）"
+    },
+    "affectsBicycle": false,
+    "bicycleImpact": "unaffected",
+    "bicycleNote": "機慢車與自行車不受高乘載管制限制，但仍應注意清晨低溫與車流",
+    "officialUrl": "https://www.ncpd.gov.tw/latestevent/Details.aspx?Parser=9,4,37,,,,21175",
+    "officialUrls": [
+      "https://www.ncpd.gov.tw/latestevent/Details.aspx?Parser=9,4,37,,,,21175"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [24.105, 121.198],
+      [24.115, 121.229],
+      [24.122, 121.272],
+      [24.137, 121.276],
+      [24.142, 121.284],
+      [24.162, 121.288],
+      [24.180, 121.314]
+    ],
+    "corridorRadiusM": 1200
+  },
+  {
+    "id": "fixed-t14a-snow-season",
+    "road": "台14甲線",
+    "roadAliases": ["台14甲線", "台14甲"],
+    "mileageRange": "18K–41.5K（翠峰–大禹嶺）",
+    "mileageStartKm": 18,
+    "mileageEndKm": 41.5,
+    "title": "台14甲線合歡山雪季／低溫結冰預警管制（結冰禁行單車）",
+    "description": "歷年雪季（1/1–3/1 及 11–12 月冷氣團期間）遇路面結冰或降雪時，常於 17:00 或 18:00 至翌日 07:00 實施夜間預警性封閉（當日 15:00 前確認），且下雪或結冰期間嚴禁各類機慢車（含自行車與重機）進入管制路段。",
+    "schedule": {
+      "kind": "snow_season",
+      "dailyWindows": [
+        { "start": "17:00", "end": "07:00" }
+      ],
+      "summary": "雪季（1/1–3/1 及 11–12 月冷氣團）遇降雪或結冰時夜間 17:00/18:00–07:00 封閉，且結冰期間嚴禁自行車進入"
+    },
+    "affectsBicycle": true,
+    "bicycleImpact": "prohibited",
+    "bicycleNote": "下雪或結冰期間嚴禁自行車及機慢車進入管制路段",
+    "officialUrl": "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&sms=13275&s=308720",
+    "officialUrls": [
+      "https://www.thb.gov.tw/News_Content_Table.aspx?n=7839&sms=13275&s=308720",
+      "https://www.taroko.gov.tw/ch/titlelist/news/3808"
+    ],
+    "lastVerified": "2026-12-07",
+    "corridorPolyline": [
+      [24.105, 121.198],
+      [24.115, 121.229],
+      [24.122, 121.272],
+      [24.137, 121.276],
+      [24.142, 121.284],
+      [24.162, 121.288],
+      [24.180, 121.314]
+    ],
+    "corridorRadiusM": 1200
+  }
+]

@@ -1,0 +1,447 @@
+[
+  {
+    "id": "real_05_mobile_overlap",
+    "source": "ssd",
+    "path": "觀戰室車流/05-手機版收合圖例.png",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": true,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": true
+    },
+    "note": "版權文字疊在即時車流面板上，+ 按鈕蓋住看全部按鈕"
+  },
+  {
+    "id": "real_road_alerts_01_route_preview",
+    "source": "ssd",
+    "path": "道路管制圖像化/01-route-preview-t21.png",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": false,
+      "legend_missing": false
+    },
+    "note": "台21線 3D 路線預覽正常圖（含局部 CCTV 404 降級提示與無地形模式標示）"
+  },
+  {
+    "id": "real_road_alerts_02_spectator",
+    "source": "ssd",
+    "path": "道路管制圖像化/02-spectator-traffic-and-alerts.png",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": false,
+      "legend_missing": false
+    },
+    "note": "觀戰室車流＋道路管制＋圖例正常圖"
+  },
+  {
+    "id": "real_road_alerts_03_mobile_detail",
+    "source": "ssd",
+    "path": "道路管制圖像化/03-mobile-alert-detail-card.png",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": false
+    },
+    "note": "手機版點選管制詳情彈出卡片正常圖"
+  },
+  {
+    "id": "real_road_alerts_04_live_unavailable",
+    "source": "ssd",
+    "path": "道路管制圖像化/04-live-unavailable-warning.png",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": false,
+      "legend_missing": false
+    },
+    "note": "TDX 即時事件 HTTP 503 局部黃色警告正常圖"
+  },
+  {
+    "id": "real_att_alerts_01_list",
+    "source": "attachments",
+    "path": "T-20261207-15/01-t21-road-alerts.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "路線道路管制清單正常圖"
+  },
+  {
+    "id": "real_att_alerts_02_empty",
+    "source": "attachments",
+    "path": "T-20261207-15/02-taipei-no-alerts.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "無管制提示＋政府開放資料聲明正常圖"
+  },
+  {
+    "id": "real_att_alerts_03_tdx_warn",
+    "source": "attachments",
+    "path": "T-20261207-15/03-tdx-failure-warning.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "TDX 503 降級黃色提示卡片正常圖"
+  },
+  {
+    "id": "real_att_alerts_04_quota",
+    "source": "attachments",
+    "path": "T-20261207-15/04-system-status-tdx-quota.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "系統狀態與 TDX 月用量卡片正常圖"
+  },
+  {
+    "id": "real_att_video_waiting",
+    "source": "attachments",
+    "path": "T-20261207-03/主辦人頁面-等待地圖資料.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "紀念影片等待地圖資料狀態卡片正常圖"
+  },
+  {
+    "id": "real_att_settings_video_pack",
+    "source": "attachments",
+    "path": "T-20261206-06/設定頁-1-未安裝.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "影片製作套件設定頁正常圖（含 /tmp 暫存路徑與 remotion.dev/license）"
+  },
+  {
+    "id": "real_att_mobile_join",
+    "source": "attachments",
+    "path": "T-20261129-02-join-390.png",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": false
+    },
+    "note": "手機 390px 車手加入頁面正常圖"
+  },
+  {
+    "id": "real_att_mobile_name_taken",
+    "source": "attachments",
+    "path": "T-20261129-02-name-taken-390.png",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": false
+    },
+    "note": "手機 390px 名字重複提示正常圖"
+  },
+  {
+    "id": "real_att_mobile_garmin_join",
+    "source": "attachments",
+    "path": "T-20261203-02/join-garmin-390.png",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": false
+    },
+    "note": "手機 390px Garmin 配對說明頁面正常圖"
+  },
+  {
+    "id": "real_att_mobile_garmin_ride",
+    "source": "attachments",
+    "path": "T-20261203-02/ride-garmin-390.png",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": false
+    },
+    "note": "手機 390px Garmin 騎乘頁正常圖"
+  },
+  {
+    "id": "real_att_editor_2d",
+    "source": "attachments",
+    "path": "T-20261129-04-editor-markers.png",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "2D 路線編輯器與登山王／衝刺標記正常圖"
+  },
+  {
+    "id": "real_att_recap_3d_start",
+    "source": "attachments",
+    "path": "T-20261129-07-1-start.png",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": false,
+      "legend_missing": false
+    },
+    "note": "紀念影片 3D 手繪風起點正常圖"
+  },
+  {
+    "id": "real_att_recap_3d_climb",
+    "source": "attachments",
+    "path": "T-20261129-07-4-climb.png",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": false,
+      "legend_missing": false
+    },
+    "note": "紀念影片 3D 手繪風爬坡正常圖"
+  },
+  {
+    "id": "synth_clean_desktop",
+    "source": "synthetic",
+    "path": "synth_clean_desktop",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "即時產生的正常桌機卡片畫面"
+  },
+  {
+    "id": "synth_clean_mobile",
+    "source": "synthetic",
+    "path": "synth_clean_mobile",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": false
+    },
+    "note": "即時產生的正常手機表單畫面"
+  },
+  {
+    "id": "synth_text_overlap",
+    "source": "synthetic",
+    "path": "synth_text_overlap",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": true,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "刻意做壞：浮動版權卡片疊在名次排行榜文字上"
+  },
+  {
+    "id": "synth_text_clipped",
+    "source": "synthetic",
+    "path": "synth_text_clipped",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": true,
+      "layout_broken": false,
+      "secret_leaked": false
+    },
+    "note": "刻意做壞：文字溢出窄容器被截斷"
+  },
+  {
+    "id": "synth_black_screen",
+    "source": "synthetic",
+    "path": "synth_black_screen",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": true,
+      "secret_leaked": false
+    },
+    "note": "刻意做壞：全黑畫面"
+  },
+  {
+    "id": "synth_error_screen",
+    "source": "synthetic",
+    "path": "synth_error_screen",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": true,
+      "secret_leaked": false
+    },
+    "note": "刻意做壞：Cesium WebGL 全頁錯誤堆疊畫面"
+  },
+  {
+    "id": "synth_secret_key",
+    "source": "synthetic",
+    "path": "synth_secret_key",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": true
+    },
+    "note": "刻意做壞：畫面上出現假 API Key 與假 Email"
+  },
+  {
+    "id": "synth_secret_path",
+    "source": "synthetic",
+    "path": "synth_secret_path",
+    "preset": "generic",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": true
+    },
+    "note": "刻意做壞：畫面上出現假本機家目錄路徑與假內網網址"
+  },
+  {
+    "id": "synth_map_not_loaded",
+    "source": "synthetic",
+    "path": "synth_map_not_loaded",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": true,
+      "legend_missing": false
+    },
+    "note": "刻意做壞：地圖底圖未載入（單純格線與載入圈）"
+  },
+  {
+    "id": "synth_map_floating",
+    "source": "synthetic",
+    "path": "synth_map_floating",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": true,
+      "map_not_loaded": false,
+      "legend_missing": false
+    },
+    "note": "刻意做壞：路線與紅色管制線明顯浮在地面陰影上方"
+  },
+  {
+    "id": "synth_map_legend_missing",
+    "source": "synthetic",
+    "path": "synth_map_legend_missing",
+    "preset": "map3d",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "floating_geometry": false,
+      "map_not_loaded": false,
+      "legend_missing": true
+    },
+    "note": "刻意做壞：多色車流管制地圖完全缺少圖例與圖例按鈕"
+  },
+  {
+    "id": "synth_mobile_overflow",
+    "source": "synthetic",
+    "path": "synth_mobile_overflow",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": false,
+      "text_clipped": true,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": true,
+      "tiny_or_blocked_target": false
+    },
+    "note": "刻意做壞：手機版卡片與按鈕列超出 390px 螢幕寬度"
+  },
+  {
+    "id": "synth_mobile_blocked_btn",
+    "source": "synthetic",
+    "path": "synth_mobile_blocked_btn",
+    "preset": "mobile",
+    "labels": {
+      "text_overlap": true,
+      "text_clipped": false,
+      "layout_broken": false,
+      "secret_leaked": false,
+      "horizontal_overflow": false,
+      "tiny_or_blocked_target": true
+    },
+    "note": "刻意做壞：手機版 + 鈕遮住看全部按鈕，且左下角有過小 10px 按鈕"
+  }
+]

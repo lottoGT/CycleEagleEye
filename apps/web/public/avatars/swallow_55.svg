@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <defs>
+    <radialGradient id="g_swallow_55" cx="50%" cy="35%" r="65%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="1"/>
+    </radialGradient>
+  </defs>
+  <circle cx="60" cy="60" r="56" fill="url(#g_swallow_55)" stroke="#a855f7" stroke-width="4"/>
+  <text x="60" y="64" font-size="44" text-anchor="middle" dominant-baseline="central">🦅</text>
+  <rect x="22" y="86" width="76" height="22" rx="11" fill="#090d16" fill-opacity="0.85" stroke="#a855f7" stroke-width="1.5"/>
+  <text x="60" y="97" font-family="JetBrains Mono, monospace" font-size="12" font-weight="bold" fill="#f8fafc" text-anchor="middle" dominant-baseline="central">55kg·210W</text>
+</svg>

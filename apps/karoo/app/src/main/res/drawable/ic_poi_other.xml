@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 沿線地點圖示（T-20261123-01）：未分類用「・」的幾何形狀（web 上 other 用 #64748b）。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#64748B" android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:pathData="M14,2.5a11.5,11.5 0,1 1,0 23a11.5,11.5 0,1 1,0 -23z" />
+    <!-- 圓點 -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M14,14m-2.6,0a2.6,2.6 0,1 0,5.2 0a2.6,2.6 0,1 0,-5.2 0" />
+</vector>

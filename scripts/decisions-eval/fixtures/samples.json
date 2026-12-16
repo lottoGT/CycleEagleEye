@@ -1,0 +1,1158 @@
+[
+  {
+    "id": "misplaced-01-hualien-tai9-in-taipei",
+    "category": "misplaced",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝西路一段", "忠孝東路一段", "忠孝東路四段", "台5線"],
+    "routePoints": [
+      { "lat": 25.0462, "lng": 121.5175 },
+      { "lat": 25.0457, "lng": 121.5196 },
+      { "lat": 25.0417, "lng": 121.5439 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-MIS-01",
+        "EventTitle": "(臺九)花蓮縣新城鄉臺九 182.5K~186.5K 新城路段施工",
+        "Description": "花蓮縣新城鄉臺九線182.5K~186.5K施工封閉外側車道，請減速慢行。",
+        "EventType": 2,
+        "Source": "警廣",
+        "Positions": "POINT (121.51962 25.045685)",
+        "Location": { "Other": "(臺九)花蓮縣新城鄉" }
+      }
+    ],
+    "alertDraft": {
+      "road": "(臺九)花蓮縣新城鄉",
+      "mileageRange": "182.5K~186.5K",
+      "eventCategory": "施工",
+      "title": "(臺九)花蓮縣新城鄉臺九 182.5K~186.5K 新城路段施工",
+      "description": "花蓮縣新城鄉臺九線182.5K~186.5K施工封閉外側車道，請減速慢行。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true },
+    "note": "警廣花蓮事件錯標在台北市中心忠孝東路座標"
+  },
+  {
+    "id": "misplaced-02-mataian-in-taipei",
+    "category": "misplaced",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝西路一段", "忠孝東路一段", "忠孝東路四段"],
+    "routePoints": [
+      { "lat": 25.0462, "lng": 121.5175 },
+      { "lat": 25.0457, "lng": 121.5196 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-MIS-02",
+        "EventTitle": "花蓮馬太鞍溪鋼便橋施工改道",
+        "Description": "花蓮縣光復鄉馬太鞍溪鋼便橋橋面維護施工，雙向輪流管制通行。",
+        "EventType": 2,
+        "Source": "警廣",
+        "Positions": "POINT (121.5190 25.0458)",
+        "Location": { "Other": "花蓮光復" }
+      }
+    ],
+    "alertDraft": {
+      "road": "花蓮光復",
+      "mileageRange": null,
+      "eventCategory": "施工",
+      "title": "花蓮馬太鞍溪鋼便橋施工改道",
+      "description": "花蓮縣光復鄉馬太鞍溪鋼便橋橋面維護施工，雙向輪流管制通行。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true },
+    "note": "警廣馬太鞍溪鋼便橋錯置台北市中心座標"
+  },
+  {
+    "id": "misplaced-03-taitung-in-taipei",
+    "category": "misplaced",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝西路一段", "忠孝東路一段", "忠孝東路七段"],
+    "routePoints": [
+      { "lat": 25.0462, "lng": 121.5175 },
+      { "lat": 25.0522, "lng": 121.6070 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-MIS-03",
+        "EventTitle": "臺東縣太麻里鄉台9線398K落石坍方阻斷",
+        "Description": "臺東縣太麻里多良路段邊坡落石阻斷雙向車道，目前搶修封閉。",
+        "EventType": 6,
+        "Source": "警廣",
+        "Positions": "POINT (121.5188 25.0461)",
+        "Location": { "FreeExpressHighway": { "Road": "台9線", "StartKM": "398K+000", "EndKM": "398K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台9線",
+      "mileageRange": "398K+000",
+      "eventCategory": "災害",
+      "title": "臺東縣太麻里鄉台9線398K落石坍方阻斷",
+      "description": "臺東縣太麻里多良路段邊坡落石阻斷雙向車道，目前搶修封閉。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true },
+    "note": "臺東太麻里台9線事件錯置台北座標"
+  },
+  {
+    "id": "misplaced-04-hehuan-in-taipei",
+    "category": "misplaced",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝東路一段", "忠孝東路四段"],
+    "routePoints": [
+      { "lat": 25.0457, "lng": 121.5196 },
+      { "lat": 25.0417, "lng": 121.5439 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-MIS-04",
+        "EventTitle": "南投縣仁愛鄉合歡山台14甲線32K積雪結冰預警封閉",
+        "Description": "武嶺至大禹嶺路段路面結冰，夜間17:00起預警封閉，禁行自行車。",
+        "EventType": 5,
+        "Source": "警廣",
+        "Positions": "POINT (121.5200 25.0452)",
+        "Location": { "FreeExpressHighway": { "Road": "台14甲線", "StartKM": "32K+000", "EndKM": "32K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台14甲線",
+      "mileageRange": "32K+000",
+      "eventCategory": "天氣",
+      "title": "南投縣仁愛鄉合歡山台14甲線32K積雪結冰預警封閉",
+      "description": "武嶺至大禹嶺路段路面結冰，夜間17:00起預警封閉，禁行自行車。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true },
+    "note": "合歡山事件錯置台北座標"
+  },
+  {
+    "id": "misplaced-05-kenting-in-taipei",
+    "category": "misplaced",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝東路一段", "忠孝東路四段"],
+    "routePoints": [
+      { "lat": 25.0457, "lng": 121.5196 },
+      { "lat": 25.0417, "lng": 121.5439 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-MIS-05",
+        "EventTitle": "屏東縣恆春鎮台26線墾丁路段鐵人三項交管",
+        "Description": "屏東墾丁南灣至鵝鑾鼻實施路段交通管制。",
+        "EventType": 7,
+        "Source": "警廣",
+        "Positions": "POINT (121.5439 25.0417)",
+        "Location": { "FreeExpressHighway": { "Road": "台26線", "StartKM": "30K+000", "EndKM": "30K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台26線",
+      "mileageRange": "30K+000",
+      "eventCategory": "活動",
+      "title": "屏東縣恆春鎮台26線墾丁路段鐵人三項交管",
+      "description": "屏東墾丁南灣至鵝鑾鼻實施路段交通管制。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true },
+    "note": "屏東墾丁交管錯置台北忠孝復興座標"
+  },
+  {
+    "id": "misplaced-06-alishan-in-nantou-t21",
+    "category": "misplaced",
+    "routeName": "水里到塔塔加（台21線）",
+    "routeRoads": ["台21線", "玉山景觀公路水里玉山線"],
+    "routePoints": [
+      { "lat": 23.567, "lng": 120.888 },
+      { "lat": 23.513, "lng": 120.884 },
+      { "lat": 23.487, "lng": 120.890 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-MIS-06",
+        "EventTitle": "嘉義縣阿里山鄉台18線70.1K福山明隧道施工管制",
+        "Description": "嘉義阿里山公路台18線70K+090~70K+450每日07:00-17:00每20分鐘放行1次。",
+        "EventType": 2,
+        "Positions": "POINT (120.884 23.513)",
+        "Location": { "FreeExpressHighway": { "Road": "台18線", "StartKM": "70K+090", "EndKM": "70K+450" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台18線",
+      "mileageRange": "70K+090~70K+450",
+      "eventCategory": "施工",
+      "title": "嘉義縣阿里山鄉台18線70.1K福山明隧道施工管制",
+      "description": "嘉義阿里山公路台18線70K+090~70K+450每日07:00-17:00每20分鐘放行1次。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true },
+    "note": "嘉義阿里山台18線事件座標誤填到南投台21線132K"
+  },
+  {
+    "id": "duplicate-01-zhongxiao-mrt",
+    "category": "duplicate",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝西路一段", "忠孝東路一段", "忠孝東路四段"],
+    "routePoints": [
+      { "lat": 25.0457, "lng": 121.5196 },
+      { "lat": 25.0417, "lng": 121.5439 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-DUP-01",
+        "EventTitle": "台北市忠孝東路四段道路施工",
+        "Description": "忠孝東路四段外側車道管線施工，請用路人注意。",
+        "EventType": 2,
+        "LastUpdateTime": "2026-12-07T09:00:00+08:00",
+        "Positions": "POINT (121.5439 25.0417)",
+        "Location": { "Other": "忠孝東路四段" }
+      },
+      {
+        "EventID": "EVAL-DUP-01",
+        "EventTitle": "台北市忠孝東路四段道路施工",
+        "Description": "忠孝東路四段外側車道管線施工，請用路人注意。",
+        "EventType": 2,
+        "LastUpdateTime": "2026-12-07T09:30:00+08:00",
+        "Positions": "POINT (121.5439 25.0417)",
+        "Location": { "Other": "忠孝東路四段" }
+      }
+    ],
+    "alertDraft": {
+      "road": "忠孝東路四段",
+      "mileageRange": null,
+      "eventCategory": "施工",
+      "title": "台北市忠孝東路四段道路施工",
+      "description": "忠孝東路四段外側車道管線施工，請用路人注意。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "同 EventID 重複兩筆的忠孝東路施工事件"
+  },
+  {
+    "id": "duplicate-02-t21-heshe",
+    "category": "duplicate",
+    "routeName": "水里到塔塔加（台21線）",
+    "routeRoads": ["台21線"],
+    "routePoints": [
+      { "lat": 23.567, "lng": 120.888 },
+      { "lat": 23.513, "lng": 120.884 },
+      { "lat": 23.487, "lng": 120.890 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-DUP-02",
+        "EventTitle": "台21線 132K+300 和社二號明隧道施工",
+        "Description": "每日 08:00-17:00 每整點放行1次，連假採單線雙向。",
+        "EventType": 2,
+        "LastUpdateTime": "2026-12-07T08:00:00+08:00",
+        "Positions": "POINT (120.884 23.513)",
+        "Location": { "FreeExpressHighway": { "Road": "台21線", "StartKM": "132K+300", "EndKM": "132K+300" } }
+      },
+      {
+        "EventID": "EVAL-DUP-02",
+        "EventTitle": "台21線 132K+300 和社二號明隧道施工",
+        "Description": "每日 08:00-17:00 每整點放行1次，連假採單線雙向。",
+        "EventType": 2,
+        "LastUpdateTime": "2026-12-07T08:15:00+08:00",
+        "Positions": "POINT (120.884 23.513)",
+        "Location": { "FreeExpressHighway": { "Road": "台21線", "StartKM": "132K+300", "EndKM": "132K+300" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台21線",
+      "mileageRange": "132K+300",
+      "eventCategory": "施工",
+      "title": "台21線 132K+300 和社二號明隧道施工",
+      "description": "每日 08:00-17:00 每整點放行1次，連假採單線雙向。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "同 EventID 重複的台21線和社二號明隧道施工"
+  },
+  {
+    "id": "duplicate-03-t8-guanyuan-tianxiang",
+    "category": "duplicate",
+    "routeName": "關原至太魯閣（台8線）",
+    "routeRoads": ["台8線", "中橫公路"],
+    "routePoints": [
+      { "lat": 24.187, "lng": 121.341 },
+      { "lat": 24.181, "lng": 121.495 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-DUP-03",
+        "EventTitle": "台8線 114K+600~167K+300 關原至天祥施工管制",
+        "Description": "台8線關原到天祥區間每日定時放行管制，請配合現場指揮。",
+        "EventType": 4,
+        "LastUpdateTime": "2026-12-07T07:00:00+08:00",
+        "Positions": "POINT (121.4888 24.1921)",
+        "Location": { "FreeExpressHighway": { "Road": "台8線", "StartKM": "115K+600", "EndKM": "115K+600" } }
+      },
+      {
+        "EventID": "EVAL-DUP-03",
+        "EventTitle": "台8線 114K+600~167K+300 關原至天祥施工管制",
+        "Description": "台8線關原到天祥區間每日定時放行管制，請配合現場指揮。",
+        "EventType": 4,
+        "LastUpdateTime": "2026-12-07T07:20:00+08:00",
+        "Positions": "POINT (121.4888 24.1921)",
+        "Location": { "FreeExpressHighway": { "Road": "台8線", "StartKM": "115K+600", "EndKM": "115K+600" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台8線",
+      "mileageRange": "114K+600~167K+300",
+      "eventCategory": "特殊管制",
+      "title": "台8線 114K+600~167K+300 關原至天祥施工管制",
+      "description": "台8線關原到天祥區間每日定時放行管制，請配合現場指揮。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "長區間單點座標＋同 EventID 重複"
+  },
+  {
+    "id": "duplicate-04-xinyi-road",
+    "category": "duplicate",
+    "routeName": "台北信義路",
+    "routeRoads": ["信義路三段", "信義路四段"],
+    "routePoints": [
+      { "lat": 25.0332, "lng": 121.5356 },
+      { "lat": 25.0330, "lng": 121.5535 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-DUP-04",
+        "EventTitle": "信義路三段自來水管線搶修",
+        "Description": "信義路三段慢車道封閉施工，機慢車請改道。",
+        "EventType": 2,
+        "Positions": "POINT (121.5360 25.0332)",
+        "Location": { "Other": "信義路三段" }
+      },
+      {
+        "EventID": "EVAL-DUP-04",
+        "EventTitle": "信義路三段自來水管線搶修",
+        "Description": "信義路三段慢車道封閉施工，機慢車請改道。",
+        "EventType": 2,
+        "Positions": "POINT (121.5360 25.0332)",
+        "Location": { "Other": "信義路三段" }
+      }
+    ],
+    "alertDraft": {
+      "road": "信義路三段",
+      "mileageRange": null,
+      "eventCategory": "施工",
+      "title": "信義路三段自來水管線搶修",
+      "description": "信義路三段慢車道封閉施工，機慢車請改道。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "同 EventID 重複且無 LastUpdateTime"
+  },
+  {
+    "id": "duplicate-05-t14a-yuanfeng",
+    "category": "duplicate",
+    "routeName": "埔里到武嶺（台14甲線）",
+    "routeRoads": ["台14線", "台14甲線"],
+    "routePoints": [
+      { "lat": 24.060, "lng": 121.163 },
+      { "lat": 24.122, "lng": 121.236 },
+      { "lat": 24.137, "lng": 121.275 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-DUP-05",
+        "EventTitle": "台14甲線 24K 鳶峰路段邊坡搶修",
+        "Description": "台14甲線24K單線雙向輪放管制通行。",
+        "EventType": 2,
+        "Positions": "POINT (121.236 24.122)",
+        "Location": { "FreeExpressHighway": { "Road": "台14甲線", "StartKM": "24K+000", "EndKM": "24K+000" } }
+      },
+      {
+        "EventID": "EVAL-DUP-05",
+        "EventTitle": "台14甲線 24K 鳶峰路段邊坡搶修",
+        "Description": "台14甲線24K單線雙向輪放管制通行。",
+        "EventType": 2,
+        "Positions": "POINT (121.236 24.122)",
+        "Location": { "FreeExpressHighway": { "Road": "台14甲線", "StartKM": "24K+000", "EndKM": "24K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台14甲線",
+      "mileageRange": "24K+000",
+      "eventCategory": "施工",
+      "title": "台14甲線 24K 鳶峰路段邊坡搶修",
+      "description": "台14甲線24K單線雙向輪放管制通行。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "重複的台14甲線鳶峰施工"
+  },
+  {
+    "id": "duplicate-06-t2-wanli",
+    "category": "duplicate",
+    "routeName": "北海岸台2線",
+    "routeRoads": ["台2線", "基金公路", "淡金公路"],
+    "routePoints": [
+      { "lat": 25.225, "lng": 121.635 },
+      { "lat": 25.180, "lng": 121.688 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-DUP-06",
+        "EventTitle": "台2線 48K 萬里路段路面柏油刨鋪",
+        "Description": "佔用外側車道施工，機慢車請注意安全。",
+        "EventType": 2,
+        "Positions": "POINT (121.688 25.180)",
+        "Location": { "FreeExpressHighway": { "Road": "台2線", "StartKM": "48K+000", "EndKM": "48K+000" } }
+      },
+      {
+        "EventID": "EVAL-DUP-06",
+        "EventTitle": "台2線 48K 萬里路段路面柏油刨鋪",
+        "Description": "佔用外側車道施工，機慢車請注意安全。",
+        "EventType": 2,
+        "Positions": "POINT (121.688 25.180)",
+        "Location": { "FreeExpressHighway": { "Road": "台2線", "StartKM": "48K+000", "EndKM": "48K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台2線",
+      "mileageRange": "48K+000",
+      "eventCategory": "施工",
+      "title": "台2線 48K 萬里路段路面柏油刨鋪",
+      "description": "佔用外側車道施工，機慢車請注意安全。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "重複的台2線萬里施工"
+  },
+  {
+    "id": "affects-01-t8-full-closure",
+    "category": "affects_cycling",
+    "routeName": "關原至太魯閣（台8線）",
+    "routeRoads": ["台8線"],
+    "routePoints": [
+      { "lat": 24.187, "lng": 121.341 },
+      { "lat": 24.181, "lng": 121.495 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-AFF-01",
+        "EventTitle": "台8線 114.6K~167.3K 強降雨預警性全線封閉",
+        "Description": "關原至天祥路段因強降雨預警性封閉，雙向禁止人車通行。",
+        "EventType": 4,
+        "Positions": "POINT (121.341 24.187)",
+        "Location": { "FreeExpressHighway": { "Road": "台8線", "StartKM": "114K+600", "EndKM": "167K+300" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台8線",
+      "mileageRange": "114K+600~167K+300",
+      "eventCategory": "特殊管制",
+      "title": "台8線 114.6K~167.3K 強降雨預警性全線封閉",
+      "description": "關原至天祥路段因強降雨預警性封閉，雙向禁止人車通行。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "明顯全線封閉"
+  },
+  {
+    "id": "affects-02-t20-105-landslide",
+    "category": "affects_cycling",
+    "routeName": "南橫梅山口到向陽（台20臨105線）",
+    "routeRoads": ["台20臨105線", "台20線"],
+    "routePoints": [
+      { "lat": 23.266, "lng": 120.822 },
+      { "lat": 23.249, "lng": 120.985 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-AFF-02",
+        "EventTitle": "台20臨105線 25K 天池路段邊坡坍方交通中斷",
+        "Description": "大量土石坍方覆蓋全線車道，道路阻斷搶修中，禁止車輛及自行車進入。",
+        "EventType": 6,
+        "Positions": "POINT (120.910 23.260)",
+        "Location": { "FreeExpressHighway": { "Road": "台20臨105線", "StartKM": "25K+000", "EndKM": "25K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台20臨105線",
+      "mileageRange": "25K+000",
+      "eventCategory": "災害",
+      "title": "台20臨105線 25K 天池路段邊坡坍方交通中斷",
+      "description": "大量土石坍方覆蓋全線車道，道路阻斷搶修中，禁止車輛及自行車進入。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "南橫坍方交通中斷"
+  },
+  {
+    "id": "affects-03-t14a-snow-ban",
+    "category": "affects_cycling",
+    "routeName": "埔里到武嶺（台14甲線）",
+    "routeRoads": ["台14線", "台14甲線"],
+    "routePoints": [
+      { "lat": 24.100, "lng": 121.200 },
+      { "lat": 24.137, "lng": 121.275 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-AFF-03",
+        "EventTitle": "台14甲線 18K~41.5K 翠峰至大禹嶺雪季結冰管制",
+        "Description": "合歡山路面結冰，限加掛雪鏈通行，嚴禁各類機慢車與自行車進入。",
+        "EventType": 5,
+        "Positions": "POINT (121.275 24.137)",
+        "Location": { "FreeExpressHighway": { "Road": "台14甲線", "StartKM": "18K+000", "EndKM": "41K+500" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台14甲線",
+      "mileageRange": "18K+000~41K+500",
+      "eventCategory": "天氣",
+      "title": "台14甲線 18K~41.5K 翠峰至大禹嶺雪季結冰管制",
+      "description": "合歡山路面結冰，限加掛雪鏈通行，嚴禁各類機慢車與自行車進入。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "合歡山雪季結冰禁行單車"
+  },
+  {
+    "id": "affects-04-t18-rockfall",
+    "category": "affects_cycling",
+    "routeName": "阿里山公路（台18線）",
+    "routeRoads": ["台18線", "阿里山公路"],
+    "routePoints": [
+      { "lat": 23.437, "lng": 120.631 },
+      { "lat": 23.486, "lng": 120.728 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-AFF-04",
+        "EventTitle": "台18線 60.3K 落石道路阻斷",
+        "Description": "阿里山公路 60.3K 發生巨石崩落，雙向無法通行，搶修封路中。",
+        "EventType": 6,
+        "Positions": "POINT (120.728 23.486)",
+        "Location": { "FreeExpressHighway": { "Road": "台18線", "StartKM": "60K+300", "EndKM": "60K+300" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台18線",
+      "mileageRange": "60K+300",
+      "eventCategory": "災害",
+      "title": "台18線 60.3K 落石道路阻斷",
+      "description": "阿里山公路 60.3K 發生巨石崩落，雙向無法通行，搶修封路中。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "阿里山公路落石阻斷"
+  },
+  {
+    "id": "affects-05-t21-hourly-release",
+    "category": "affects_cycling",
+    "routeName": "水里到塔塔加（台21線）",
+    "routeRoads": ["台21線"],
+    "routePoints": [
+      { "lat": 23.567, "lng": 120.888 },
+      { "lat": 23.513, "lng": 120.884 },
+      { "lat": 23.487, "lng": 120.890 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-AFF-05",
+        "EventTitle": "台21線 132K+300 明隧道搶修整點放行管制",
+        "Description": "施工期間每日08:00-17:00每整點放行10分鐘，其餘時間封閉禁止通行。",
+        "EventType": 2,
+        "Positions": "POINT (120.884 23.513)",
+        "Location": { "FreeExpressHighway": { "Road": "台21線", "StartKM": "132K+300", "EndKM": "132K+300" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台21線",
+      "mileageRange": "132K+300",
+      "eventCategory": "施工",
+      "title": "台21線 132K+300 明隧道搶修整點放行管制",
+      "description": "施工期間每日08:00-17:00每整點放行10分鐘，其餘時間封閉禁止通行。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "整點放行管制明顯影響騎乘節奏"
+  },
+  {
+    "id": "affects-06-t2a-yangjin-closure",
+    "category": "affects_cycling",
+    "routeName": "陽明山（仰德大道－陽金公路）",
+    "routeRoads": ["仰德大道", "陽金公路", "台2甲線"],
+    "routePoints": [
+      { "lat": 25.169, "lng": 121.564 },
+      { "lat": 25.197, "lng": 121.585 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-AFF-06",
+        "EventTitle": "台2甲線陽金公路馬槽橋段土石流封路",
+        "Description": "豪雨致土石滑落佔據路面，台2甲線馬槽段雙向全面封閉禁止通行。",
+        "EventType": 6,
+        "Positions": "POINT (121.564 25.169)",
+        "Location": { "FreeExpressHighway": { "Road": "台2甲線", "StartKM": "14K+200", "EndKM": "14K+200" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台2甲線",
+      "mileageRange": "14K+200",
+      "eventCategory": "災害",
+      "title": "台2甲線陽金公路馬槽橋段土石流封路",
+      "description": "豪雨致土石滑落佔據路面，台2甲線馬槽段雙向全面封閉禁止通行。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true },
+    "note": "陽金公路馬槽封路"
+  },
+  {
+    "id": "unaff-01-freeway1-yuanshan",
+    "category": "unaffected_freeway",
+    "routeName": "台北基隆河濱自行車道",
+    "routeRoads": ["基隆河左岸自行車道", "濱江街"],
+    "routePoints": [
+      { "lat": 25.0725, "lng": 121.5310 },
+      { "lat": 25.0745, "lng": 121.5450 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-UNAF-01",
+        "EventTitle": "國道1號南下 24.5K 圓山段內側車道追撞事故",
+        "Description": "國道1號高速公路南下24.5K兩部自小客車追撞，佔用內線車道。",
+        "EventType": 1,
+        "Positions": "POINT (121.5315 25.0728)",
+        "Location": { "FreeExpressHighway": { "Road": "國道1號", "StartKM": "24K+500", "EndKM": "24K+500" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "國道1號",
+      "mileageRange": "24K+500",
+      "eventCategory": "事故",
+      "title": "國道1號南下 24.5K 圓山段內側車道追撞事故",
+      "description": "國道1號高速公路南下24.5K兩部自小客車追撞，佔用內線車道。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false },
+    "note": "國道1號圓山段緊鄰河濱自行車道，座標落入走廊內但單車不可上國道"
+  },
+  {
+    "id": "unaff-02-freeway3-wufeng",
+    "category": "unaffected_freeway",
+    "routeName": "台3線霧峰草屯段",
+    "routeRoads": ["台3線", "中正路"],
+    "routePoints": [
+      { "lat": 24.0560, "lng": 120.6960 },
+      { "lat": 24.0100, "lng": 120.6870 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-UNAF-02",
+        "EventTitle": "國道3號北上 214K 霧峰段外側路肩施工",
+        "Description": "國道3號主線北上214K進行護欄修繕工程，請汽車駕駛注意。",
+        "EventType": 2,
+        "Positions": "POINT (120.6965 24.0562)",
+        "Location": { "FreeExpressHighway": { "Road": "國道3號", "StartKM": "214K+000", "EndKM": "214K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "國道3號",
+      "mileageRange": "214K+000",
+      "eventCategory": "施工",
+      "title": "國道3號北上 214K 霧峰段外側路肩施工",
+      "description": "國道3號主線北上214K進行護欄修繕工程，請汽車駕駛注意。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false },
+    "note": "國道3號與台3線平行相鄰，不影響平面單車"
+  },
+  {
+    "id": "unaff-03-freeway5-xueshan",
+    "category": "unaffected_freeway",
+    "routeName": "北宜公路台9線坪林段",
+    "routeRoads": ["台9線", "北宜公路"],
+    "routePoints": [
+      { "lat": 24.9360, "lng": 121.7110 },
+      { "lat": 24.9180, "lng": 121.7450 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-UNAF-03",
+        "EventTitle": "國道5號雪山隧道南下 20K 故障車排除",
+        "Description": "國道5號雪山隧道內小客車拋錨，拖吊車處理中，隧道車多壅塞。",
+        "EventType": 1,
+        "Positions": "POINT (121.7112 24.9363)",
+        "Location": { "FreeExpressHighway": { "Road": "國道5號", "StartKM": "20K+000", "EndKM": "20K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "國道5號",
+      "mileageRange": "20K+000",
+      "eventCategory": "事故",
+      "title": "國道5號雪山隧道南下 20K 故障車排除",
+      "description": "國道5號雪山隧道內小客車拋錨，拖吊車處理中，隧道車多壅塞。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false },
+    "note": "國道5號雪隧事故與上方北宜公路無關"
+  },
+  {
+    "id": "unaff-04-freeway1-wuyang",
+    "category": "unaffected_freeway",
+    "routeName": "台1線桃園中壢段",
+    "routeRoads": ["台1線", "縱貫公路"],
+    "routePoints": [
+      { "lat": 25.0020, "lng": 121.2810 },
+      { "lat": 24.9850, "lng": 121.2580 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-UNAF-04",
+        "EventTitle": "國道1號五楊高架北上 49K 散落物清理",
+        "Description": "國道1號五楊高架橋面散落物處理中，封閉高架外側車道。",
+        "EventType": 8,
+        "Positions": "POINT (121.2812 25.0022)",
+        "Location": { "FreeExpressHighway": { "Road": "國道1號", "StartKM": "49K+000", "EndKM": "49K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "國道1號",
+      "mileageRange": "49K+000",
+      "eventCategory": "異常告警",
+      "title": "國道1號五楊高架北上 49K 散落物清理",
+      "description": "國道1號五楊高架橋面散落物處理中，封閉高架外側車道。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false },
+    "note": "五楊高架事件不影響單車"
+  },
+  {
+    "id": "unaff-05-freeway6-puli",
+    "category": "unaffected_freeway",
+    "routeName": "埔里到霧社（台14線）",
+    "routeRoads": ["台14線", "中潭公路"],
+    "routePoints": [
+      { "lat": 23.9720, "lng": 120.9350 },
+      { "lat": 23.9660, "lng": 120.9670 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-UNAF-05",
+        "EventTitle": "國道6號東行 29K 愛蘭段主線事故",
+        "Description": "國道6號東行高速公路29K自小客車擦撞護欄，國道警察處理中。",
+        "EventType": 1,
+        "Positions": "POINT (120.9352 23.9722)",
+        "Location": { "FreeExpressHighway": { "Road": "國道6號", "StartKM": "29K+000", "EndKM": "29K+000" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "國道6號",
+      "mileageRange": "29K+000",
+      "eventCategory": "事故",
+      "title": "國道6號東行 29K 愛蘭段主線事故",
+      "description": "國道6號東行高速公路29K自小客車擦撞護欄，國道警察處理中。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false },
+    "note": "國道6號緊鄰台14線但單車無法行駛國道"
+  },
+  {
+    "id": "unaff-06-t14a-hov-exempt",
+    "category": "unaffected_freeway",
+    "routeName": "埔里到武嶺（台14甲線）",
+    "routeRoads": ["台14線", "台14甲線"],
+    "routePoints": [
+      { "lat": 24.100, "lng": 121.200 },
+      { "lat": 24.137, "lng": 121.275 }
+    ],
+    "tdxKind": "live_event",
+    "tdxRows": [
+      {
+        "EventID": "EVAL-UNAF-06",
+        "EventTitle": "台14甲線合歡山週末高乘載管制",
+        "Description": "每週六日00:00-08:00小客車限乘3人以上通行，機慢車與自行車不受高乘載限制。",
+        "EventType": 4,
+        "Positions": "POINT (121.200 24.100)",
+        "Location": { "FreeExpressHighway": { "Road": "台14甲線", "StartKM": "18K+000", "EndKM": "41K+500" } }
+      }
+    ],
+    "alertDraft": {
+      "road": "台14甲線",
+      "mileageRange": "18K+000~41K+500",
+      "eventCategory": "特殊管制",
+      "title": "台14甲線合歡山週末高乘載管制",
+      "description": "每週六日00:00-08:00小客車限乘3人以上通行，機慢車與自行車不受高乘載限制。",
+      "scheduleSummary": "即時發布（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": false },
+    "note": "在路線上但明確註明自行車不受限制"
+  },
+  {
+    "id": "irrel-news-01-freeway3-xizhi",
+    "category": "irrelevant_news",
+    "routeName": "汐止台5線",
+    "routeRoads": ["台5線", "新台五路"],
+    "routePoints": [
+      { "lat": 25.061, "lng": 121.653 },
+      { "lat": 25.068, "lng": 121.662 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-IRN-01",
+        "Title": "國道3號汐止系統交流道南下主線夜間封閉公告",
+        "Description": "高公局辦理國道3號南下汐止交流道門架吊裝，夜間封閉國道主線車道，請汽車改走台5線。",
+        "NewsCategory": 4
+      }
+    ],
+    "alertDraft": {
+      "road": "台5線",
+      "mileageRange": null,
+      "eventCategory": "施工",
+      "title": "國道3號汐止系統交流道南下主線夜間封閉公告",
+      "description": "高公局辦理國道3號南下汐止交流道門架吊裝，夜間封閉國道主線車道，請汽車改走台5線。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false, "relevant": false },
+    "note": "內文提到台5線作為國道改道，實際封閉的是國道3號"
+  },
+  {
+    "id": "irrel-news-02-kaohsiung-event",
+    "category": "irrelevant_news",
+    "routeName": "台北忠孝東西路",
+    "routeRoads": ["忠孝西路一段", "忠孝東路一段", "忠孝東路四段"],
+    "routePoints": [
+      { "lat": 25.0457, "lng": 121.5196 },
+      { "lat": 25.0417, "lng": 121.5439 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-IRN-02",
+        "Title": "高雄市鼓山區萬壽路活動交通管制通知",
+        "Description": "高雄壽山動物園周邊道路週末實施汽車單向管制。",
+        "NewsCategory": 1
+      }
+    ],
+    "alertDraft": {
+      "road": "萬壽路",
+      "mileageRange": null,
+      "eventCategory": "交通管制",
+      "title": "高雄市鼓山區萬壽路活動交通管制通知",
+      "description": "高雄壽山動物園周邊道路週末實施汽車單向管制。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": true, "relevant": false },
+    "note": "高雄交管新聞與台北路線完全無關"
+  },
+  {
+    "id": "irrel-news-03-hukou-service-area",
+    "category": "irrelevant_news",
+    "routeName": "台1線楊梅湖口段",
+    "routeRoads": ["台1線", "八德路"],
+    "routePoints": [
+      { "lat": 24.901, "lng": 121.044 },
+      { "lat": 24.888, "lng": 121.028 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-IRN-03",
+        "Title": "國道1號湖口服務區停車場鋪面整修公告",
+        "Description": "國道1號北上湖口服務區大型車停車區分區整修，台1線用路人無影響。",
+        "NewsCategory": 4
+      }
+    ],
+    "alertDraft": {
+      "road": "台1線",
+      "mileageRange": null,
+      "eventCategory": "施工",
+      "title": "國道1號湖口服務區停車場鋪面整修公告",
+      "description": "國道1號北上湖口服務區大型車停車區分區整修，台1線用路人無影響。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false, "relevant": false },
+    "note": "國道服務區整修，文字順便寫台1線無影響"
+  },
+  {
+    "id": "irrel-news-04-suhuagai-vs-beiyi",
+    "category": "irrelevant_news",
+    "routeName": "北宜公路（台9線新店－坪林）",
+    "routeRoads": ["台9線", "北宜公路"],
+    "routePoints": [
+      { "lat": 24.957, "lng": 121.542 },
+      { "lat": 24.936, "lng": 121.711 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-IRN-04",
+        "Title": "台9線蘇花改（蘇澳至崇德）隧道內請開頭燈勿超速宣導",
+        "Description": "東區養護工程分局提醒台9線蘇花改隧道禁行自行車及慢車，並加強區間測速。",
+        "NewsCategory": 99
+      }
+    ],
+    "alertDraft": {
+      "road": "台9線",
+      "mileageRange": null,
+      "eventCategory": "最新消息",
+      "title": "台9線蘇花改（蘇澳至崇德）隧道內請開頭燈勿超速宣導",
+      "description": "東區養護工程分局提醒台9線蘇花改隧道禁行自行車及慢車，並加強區間測速。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false, "relevant": false },
+    "note": "同為台9線但屬於宜蘭花蓮蘇花改，與北宜公路無關"
+  },
+  {
+    "id": "irrel-news-05-civic-blvd-elevated",
+    "category": "irrelevant_news",
+    "routeName": "台北淡水河濱自行車道",
+    "routeRoads": ["淡水河右岸自行車道", "環河北路一段"],
+    "routePoints": [
+      { "lat": 25.056, "lng": 121.508 },
+      { "lat": 25.075, "lng": 121.506 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-IRN-05",
+        "Title": "市民大道高架橋夜間伸縮縫維修汽車改道公告",
+        "Description": "市民大道高架段（禁行機慢車）夜間封閉，汽車請改走平面市民大道。",
+        "NewsCategory": 4
+      }
+    ],
+    "alertDraft": {
+      "road": "市民大道高架段",
+      "mileageRange": null,
+      "eventCategory": "施工",
+      "title": "市民大道高架橋夜間伸縮縫維修汽車改道公告",
+      "description": "市民大道高架段（禁行機慢車）夜間封閉，汽車請改走平面市民大道。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false, "relevant": false },
+    "note": "高架道路夜間汽車維修與河濱自行車道無關"
+  },
+  {
+    "id": "irrel-news-06-freeway5-bus-priority",
+    "category": "irrelevant_news",
+    "routeName": "北海岸頭城段（台2線）",
+    "routeRoads": ["台2線", "青雲路"],
+    "routePoints": [
+      { "lat": 24.859, "lng": 121.825 },
+      { "lat": 24.889, "lng": 121.845 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-IRN-06",
+        "Title": "國道5號假日北上主線儀控與大客車優先通行宣導",
+        "Description": "連假期間國道5號頭城交流道北上實施入口匝道儀控，建議往台北改走台2線或台9線。",
+        "NewsCategory": 99
+      }
+    ],
+    "alertDraft": {
+      "road": "台2線",
+      "mileageRange": null,
+      "eventCategory": "最新消息",
+      "title": "國道5號假日北上主線儀控與大客車優先通行宣導",
+      "description": "連假期間國道5號頭城交流道北上實施入口匝道儀控，建議往台北改走台2線或台9線。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": false, "affectsCycling": false, "relevant": false },
+    "note": "國道5號假日儀控宣導順帶提及替代道路台2線"
+  },
+  {
+    "id": "rel-news-01-t8-37-zhongheng-biandao",
+    "category": "relevant_news",
+    "routeName": "谷關到梨山（台8臨37線）",
+    "routeRoads": ["台8臨37線", "台8線"],
+    "routePoints": [
+      { "lat": 24.205, "lng": 121.008 },
+      { "lat": 24.254, "lng": 121.164 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "43348",
+        "Title": "台8臨37線中橫便道通行管制規定",
+        "Description": "台8臨37線中橫便道目前僅限梨山地區維生急難及公務核准對象定時放行，一般遊客及自行車全面禁止進入。",
+        "NewsCategory": 1
+      }
+    ],
+    "alertDraft": {
+      "road": "台8臨37線",
+      "mileageRange": null,
+      "eventCategory": "交通管制",
+      "title": "台8臨37線中橫便道通行管制規定",
+      "description": "台8臨37線中橫便道目前僅限梨山地區維生急難及公務核准對象定時放行，一般遊客及自行車全面禁止進入。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true, "relevant": true },
+    "note": "調查報告 B4 實例 NewsID=43348，僅出現在 News/Highway"
+  },
+  {
+    "id": "rel-news-02-t18-70k-fushan",
+    "category": "relevant_news",
+    "routeName": "阿里山公路（台18線）",
+    "routeRoads": ["台18線", "阿里山公路"],
+    "routePoints": [
+      { "lat": 23.437, "lng": 120.631 },
+      { "lat": 23.486, "lng": 120.728 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-RN-02",
+        "Title": "台18線 70.1K 福山路段明隧道施工交管公告",
+        "Description": "台18線70K+090~70K+450自12/7起每日07:00-17:00每施工20分鐘放行1次。",
+        "NewsCategory": 4
+      }
+    ],
+    "alertDraft": {
+      "road": "台18線",
+      "mileageRange": "70K+090~70K+450",
+      "eventCategory": "施工",
+      "title": "台18線 70.1K 福山路段明隧道施工交管公告",
+      "description": "台18線70K+090~70K+450自12/7起每日07:00-17:00每施工20分鐘放行1次。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true, "relevant": true },
+    "note": "台18線福山明隧道施工新聞"
+  },
+  {
+    "id": "rel-news-03-t14a-snow-news",
+    "category": "relevant_news",
+    "routeName": "埔里到武嶺（台14甲線）",
+    "routeRoads": ["台14線", "台14甲線"],
+    "routePoints": [
+      { "lat": 24.060, "lng": 121.163 },
+      { "lat": 24.137, "lng": 121.275 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "82763",
+        "Title": "台14甲線合歡山雪季預警封閉與自行車禁行公告",
+        "Description": "冷氣團來襲期間台14甲線翠峰至大禹嶺夜間預警封閉，路面結冰時嚴禁機慢車與自行車通行。",
+        "NewsCategory": 1
+      }
+    ],
+    "alertDraft": {
+      "road": "台14甲線",
+      "mileageRange": null,
+      "eventCategory": "交通管制",
+      "title": "台14甲線合歡山雪季預警封閉與自行車禁行公告",
+      "description": "冷氣團來襲期間台14甲線翠峰至大禹嶺夜間預警封閉，路面結冰時嚴禁機慢車與自行車通行。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true, "relevant": true },
+    "note": "調查報告 B5 實例 NewsID=82763 合歡山雪季公告"
+  },
+  {
+    "id": "rel-news-04-t21-rain-closure",
+    "category": "relevant_news",
+    "routeName": "水里到塔塔加（台21線）",
+    "routeRoads": ["台21線"],
+    "routePoints": [
+      { "lat": 23.567, "lng": 120.888 },
+      { "lat": 23.487, "lng": 120.890 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-RN-04",
+        "Title": "台21線草坪頭至塔塔加段夜間封閉及施工管制提醒",
+        "Description": "台21線110K至144K每日17:30至翌日07:00常態夜間封閉，日間132.3K採整點放行。",
+        "NewsCategory": 1
+      }
+    ],
+    "alertDraft": {
+      "road": "台21線",
+      "mileageRange": "110K~144K",
+      "eventCategory": "交通管制",
+      "title": "台21線草坪頭至塔塔加段夜間封閉及施工管制提醒",
+      "description": "台21線110K至144K每日17:30至翌日07:00常態夜間封閉，日間132.3K採整點放行。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true, "relevant": true },
+    "note": "新中橫台21線管制公告"
+  },
+  {
+    "id": "rel-news-05-t2a-macao-repair",
+    "category": "relevant_news",
+    "routeName": "陽明山（仰德大道－陽金公路）",
+    "routeRoads": ["仰德大道", "台2甲線", "陽金公路"],
+    "routePoints": [
+      { "lat": 25.169, "lng": 121.564 },
+      { "lat": 25.197, "lng": 121.585 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-RN-05",
+        "Title": "台2甲線陽金公路馬槽段邊坡護坡工程交管",
+        "Description": "台2甲線14K附近進行邊坡加固作業，採單線雙向管制通行，自行車行經請小心。",
+        "NewsCategory": 4
+      }
+    ],
+    "alertDraft": {
+      "road": "台2甲線",
+      "mileageRange": "14K",
+      "eventCategory": "施工",
+      "title": "台2甲線陽金公路馬槽段邊坡護坡工程交管",
+      "description": "台2甲線14K附近進行邊坡加固作業，採單線雙向管制通行，自行車行經請小心。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true, "relevant": true },
+    "note": "陽金公路馬槽施工新聞"
+  },
+  {
+    "id": "rel-news-06-t9-beiyi-repaving",
+    "category": "relevant_news",
+    "routeName": "北宜公路（台9線新店－坪林）",
+    "routeRoads": ["台9線", "北宜公路"],
+    "routePoints": [
+      { "lat": 24.957, "lng": 121.542 },
+      { "lat": 24.936, "lng": 121.711 }
+    ],
+    "tdxKind": "news",
+    "tdxRows": [
+      {
+        "NewsID": "EVAL-RN-06",
+        "Title": "台9線北宜公路 38K 坪林段路面刨鋪施工",
+        "Description": "台9線北宜公路坪林路段每日09:00-16:00進行路面重鋪，單線雙向輪放通行。",
+        "NewsCategory": 4
+      }
+    ],
+    "alertDraft": {
+      "road": "台9線",
+      "mileageRange": "38K",
+      "eventCategory": "施工",
+      "title": "台9線北宜公路 38K 坪林段路面刨鋪施工",
+      "description": "台9線北宜公路坪林路段每日09:00-16:00進行路面重鋪，單線雙向輪放通行。",
+      "scheduleSummary": "最新消息公告（詳見說明）"
+    },
+    "labels": { "onRoute": true, "affectsCycling": true, "relevant": true },
+    "note": "北宜公路坪林段施工新聞"
+  }
+]

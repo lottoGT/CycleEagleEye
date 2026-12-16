@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 沿線地點圖示（T-20261123-01）：底色照 web CATEGORY_STYLE；幾何形狀代替「站」字。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#15803D" android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:pathData="M14,2.5a11.5,11.5 0,1 1,0 23a11.5,11.5 0,1 1,0 -23z" />
+    <!-- 車頭＋車燈＋鐵軌 -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.8"
+        android:pathData="M9.5,9.5h9v8h-9z" />
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M12,15.7m-1,0a1,1 0,1 0,2 0a1,1 0,1 0,-2 0M16,15.7m-1,0a1,1 0,1 0,2 0a1,1 0,1 0,-2 0" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.8"
+        android:pathData="M9.5,20.5h9" />
+</vector>

@@ -1,0 +1,1097 @@
+/**
+ * 手繪動畫風景 3D 環境（T-20261125-09）：
+ * 1. SkyDome：明亮藍色漸層＋內嵌於 3D 天空層的太陽與柔光暈（會被前景山丘、樹木與雲自然遮擋）；
+ * 2. PainterlyCumulusClouds：巨大蓬鬆積雲群（亮白頂＋藍灰暗底＋柔邊無描邊，佔天空可觀比例）；
+ * 3. InstancedSwayingGrass：鏡頭周圍固定世界格點雜湊產生的大量茂密長草，vertex shader 依 frame 隨風捲動；
+ * 4. InstancedPainterlyTrees：筆觸感葉團樹木（變形葉簇球體＋程式 Canvas 筆觸葉片＋簡易樹幹，無幾何錐體、無黑邊）。
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+import { createRng, fbm2D, hash2D } from './prng.js';
+import { sampleTerrainHeight, sampleTerrainNormal } from './routeMath.js';
+import { getPainterlyLeafTexture } from './toonMaterial.js';
+import { buildDenseSmoothRoute, ROAD_HALF_WIDTH_M } from './ToonTerrain.js';
+import type { ToonFixture, ToonWeather } from './types.js';
+import { computeCloudPositions, computeSunState, getWeatherPalette } from './weatherMath.js';
+
+// ───────────────────────── 1. 天空穹頂＋3D 天空層太陽 ─────────────────────────
+
+const SKY_VERT = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = normalize(position);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SKY_FRAG = /* glsl */ `
+  uniform vec3 uZenith;
+  uniform vec3 uMid;
+  uniform vec3 uHorizon;
+  uniform vec3 uSunDir;
+  uniform float uSunVisible;
+  uniform float uSunPulse;
+  varying vec3 vDir;
+
+  void main() {
+    vec3 dir = normalize(vDir);
+    float h = clamp(dir.y, 0.0, 1.0);
+
+    // 明亮藍天漸層（地平線淡亮藍 -> 天空中段晴朗藍 -> 天頂深鈷藍）
+    vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.24, h));
+    col = mix(col, uZenith, smoothstep(0.20, 0.78, h));
+
+    // 地平線微暖散射光暈
+    float sunDot = max(0.0, dot(dir, normalize(uSunDir)));
+    float wideGlow = pow(sunDot, 5.0) * 0.24 * uSunVisible;
+    float midHalo  = pow(sunDot, 36.0) * 0.42 * uSunVisible * uSunPulse;
+    float sunDisc  = smoothstep(0.9965, 0.9986, sunDot) * uSunVisible;
+
+    col += vec3(1.0, 0.95, 0.78) * wideGlow;
+    col += vec3(1.0, 0.97, 0.84) * midHalo;
+    col = mix(col, vec3(1.0, 0.99, 0.92), sunDisc);
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function SkyDome({
+  weather,
+  frame,
+  fps,
+  sunDirection,
+  cameraPosition,
+}: {
+  weather: ToonWeather;
+  frame: number;
+  fps: number;
+  sunDirection: [number, number, number];
+  cameraPosition: [number, number, number];
+}) {
+  const palette = getWeatherPalette(weather);
+  const sunState = computeSunState(frame, fps);
+
+  const mat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: SKY_VERT,
+        fragmentShader: SKY_FRAG,
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          uZenith: { value: new THREE.Color(palette.skyZenith) },
+          uMid: { value: new THREE.Color(palette.skyMid) },
+          uHorizon: { value: new THREE.Color(palette.skyHorizon) },
+          uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
+          uSunVisible: { value: palette.sunVisible },
+          uSunPulse: { value: sunState.pulseScale },
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  mat.uniforms.uZenith!.value.set(palette.skyZenith);
+  mat.uniforms.uMid!.value.set(palette.skyMid);
+  mat.uniforms.uHorizon!.value.set(palette.skyHorizon);
+  mat.uniforms.uSunDir!.value.set(...sunDirection).normalize();
+  mat.uniforms.uSunVisible!.value = palette.sunVisible;
+  mat.uniforms.uSunPulse!.value = sunState.pulseScale;
+
+  useEffect(() => () => mat.dispose(), [mat]);
+
+  // 穹頂跟隨相機中心並設為最遠層，確保 3D 太陽永遠位於所有地形與前景物體後方
+  return (
+    <mesh position={cameraPosition} material={mat} renderOrder={-20}>
+      <sphereGeometry args={[24000, 32, 20]} />
+    </mesh>
+  );
+}
+
+// ───────────────────────── 2. 巨大蓬鬆手繪積雲 ─────────────────────────
+
+const CLOUD_VERT = /* glsl */ `
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vLocalPos;
+  varying float vHeightN;
+
+  float hash31(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+
+  float noise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i + vec3(0,0,0));
+    float n100 = hash31(i + vec3(1,0,0));
+    float n010 = hash31(i + vec3(0,1,0));
+    float n110 = hash31(i + vec3(1,1,0));
+    float n001 = hash31(i + vec3(0,0,1));
+    float n101 = hash31(i + vec3(1,0,1));
+    float n011 = hash31(i + vec3(0,1,1));
+    float n111 = hash31(i + vec3(1,1,1));
+    return mix(
+      mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+      mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+      f.z
+    );
+  }
+
+  void main() {
+    // 柔和有機鼓脹（平滑球體＋柔和花椰菜積雲輪廓，無生硬多邊形折角）
+    float billow = (noise3(position * 1.9 + vec3(1.7, 3.2, 0.9)) - 0.5) * 0.26
+                 + (noise3(position * 3.8 + vec3(5.1, 1.3, 4.4)) - 0.5) * 0.10;
+    vec3 displaced = position + normal * billow;
+    vLocalPos = displaced;
+    vHeightN = clamp(position.y * 0.5 + 0.5, 0.0, 1.0);
+    vec4 wp = modelMatrix * vec4(displaced, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const CLOUD_FRAG = /* glsl */ `
+  uniform vec3 uTopColor;
+  uniform vec3 uMidColor;
+  uniform vec3 uShadowColor;
+  uniform vec3 uSunDir;
+  uniform vec3 uSkyHorizon;
+
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vLocalPos;
+  varying float vHeightN;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.53);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  void main() {
+    vec3 N = normalize(vWorldNormal);
+    vec3 L = normalize(uSunDir);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+
+    // 動畫積雲前向散射著色：雲頂與上半部明亮潔白（即使逆光也不變黑灰），雲底與凹處帶柔和藍灰陰影
+    float upLight = N.y * 0.58 + vHeightN * 0.42;
+    float sideSun = (dot(N, normalize(vec3(L.x, 0.68, 0.45))) * 0.5 + 0.5) * 0.42;
+    float wisp = (vnoise(vLocalPos.xy * 3.4 + vLocalPos.z * 2.0) - 0.5) * 0.22;
+    float shade = clamp(upLight * 0.65 + sideSun + 0.16 + wisp, 0.0, 1.0);
+
+    // 手繪積雲三階柔和過渡：藍灰雲底 -> 淺藍白雲腹 -> 耀眼暖白雲頂
+    vec3 col = mix(uShadowColor, uMidColor, smoothstep(0.18, 0.48, shade));
+    col = mix(col, uTopColor, smoothstep(0.42, 0.72, shade));
+
+    // 柔和陽光銀邊（特別在雲頂外緣）
+    float ndv = max(0.0, dot(N, V));
+    float rim = pow(1.0 - ndv, 1.8);
+    col = mix(col, uTopColor, rim * 0.35 * smoothstep(-0.1, 0.5, N.y));
+
+    // 雲底淡淡融入天空地平線
+    float horizonBlend = (1.0 - smoothstep(280.0, 720.0, vWorldPos.y)) * 0.20;
+    col = mix(col, uSkyHorizon, horizonBlend);
+
+    // 柔邊羽化（無硬邊、無描邊）
+    float alpha = smoothstep(0.04, 0.34, ndv);
+    gl_FragColor = vec4(col, alpha * 0.96);
+  }
+`;
+
+/** 巨型積雲團的多層圓蓬群組配置（不規則花椰菜狀積雲塔，避免水平疊餅感） */
+const CUMULUS_TOWER_PUFFS: readonly [number, number, number, number][] = [
+  [0.0, 0.10, 0.0, 1.05],
+  [-0.92, -0.15, 0.16, 0.82],
+  [0.95, -0.10, -0.12, 0.86],
+  [-1.52, -0.28, -0.06, 0.58],
+  [1.50, -0.26, 0.10, 0.62],
+  [-0.55, 0.65, 0.22, 0.78],
+  [0.52, 0.54, -0.18, 0.74],
+  [-0.12, 1.15, -0.08, 0.72],
+  [0.42, 1.05, 0.20, 0.58],
+  [-0.36, 1.48, 0.08, 0.50],
+  [0.14, 1.56, -0.05, 0.46],
+];
+
+const CUMULUS_BAND_PUFFS: readonly [number, number, number, number][] = [
+  [0.0, 0.0, 0.0, 0.95],
+  [-0.92, -0.08, 0.08, 0.76],
+  [0.92, -0.06, -0.08, 0.78],
+  [-1.55, -0.16, 0.0, 0.55],
+  [1.55, -0.14, 0.04, 0.58],
+  [-0.35, 0.42, -0.08, 0.64],
+  [0.40, 0.36, 0.10, 0.60],
+];
+
+function PainterlyCumulusClouds({
+  frame,
+  fps,
+  weather,
+  sunDirection,
+}: {
+  frame: number;
+  fps: number;
+  weather: ToonWeather;
+  sunDirection: [number, number, number];
+}) {
+  const palette = getWeatherPalette(weather);
+  const clouds = useMemo(() => computeCloudPositions(frame, weather, fps), [frame, fps, weather]);
+  const puffGeom = useMemo(() => new THREE.SphereGeometry(1, 20, 16), []);
+
+  const cloudMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: CLOUD_VERT,
+        fragmentShader: CLOUD_FRAG,
+        transparent: true,
+        depthWrite: true,
+        uniforms: {
+          uTopColor: { value: new THREE.Color(palette.cloudColor) },
+          uMidColor: { value: new THREE.Color(palette.cloudMidColor) },
+          uShadowColor: { value: new THREE.Color(palette.cloudShadowColor) },
+          uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
+          uSkyHorizon: { value: new THREE.Color(palette.skyHorizon) },
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  cloudMat.uniforms.uTopColor!.value.set(palette.cloudColor);
+  cloudMat.uniforms.uMidColor!.value.set(palette.cloudMidColor);
+  cloudMat.uniforms.uShadowColor!.value.set(palette.cloudShadowColor);
+  cloudMat.uniforms.uSunDir!.value.set(...sunDirection).normalize();
+  cloudMat.uniforms.uSkyHorizon!.value.set(palette.skyHorizon);
+
+  useEffect(
+    () => () => {
+      puffGeom.dispose();
+      cloudMat.dispose();
+    },
+    [puffGeom, cloudMat],
+  );
+
+  return (
+    <group>
+      {clouds.map((c) => {
+        const puffs = c.layer === 0 ? CUMULUS_TOWER_PUFFS : CUMULUS_BAND_PUFFS;
+        const rotY = ((c.seed % 360) * Math.PI) / 180;
+        return (
+          <group
+            key={c.id}
+            position={[c.x, c.y, c.z]}
+            rotation={[0, rotY, 0]}
+            scale={[c.scaleX, c.scaleY, c.scaleZ]}
+          >
+            {puffs.map(([px, py, pz, r], i) => (
+              <mesh key={i} position={[px, py, pz]} geometry={puffGeom} material={cloudMat} scale={r} />
+            ))}
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+// ───────────────────────── 3. 前景隨風擺動長草（Instanced + Vertex Shader） ─────────────────────────
+
+/** 建置一叢 5 根自然彎曲漸尖的長草幾何體（含高度比例 vFrac 供風浪彎曲與漸層著色） */
+function createGrassClumpGeometry(): THREE.BufferGeometry {
+  const bladeCount = 5;
+  const segs = 3; // 每根草 3 段，可自然彎成弧線
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  const bladeConfigs: ReadonlyArray<{ ox: number; oz: number; ang: number; h: number; w: number; lean: number }> = [
+    { ox: 0.0, oz: 0.0, ang: 0.15, h: 1.85, w: 0.22, lean: 0.34 },
+    { ox: 0.28, oz: 0.16, ang: 1.25, h: 1.55, w: 0.20, lean: 0.40 },
+    { ox: -0.26, oz: 0.20, ang: 2.45, h: 1.78, w: 0.21, lean: 0.36 },
+    { ox: 0.22, oz: -0.25, ang: 3.70, h: 1.42, w: 0.18, lean: 0.42 },
+    { ox: -0.24, oz: -0.18, ang: 4.95, h: 2.02, w: 0.21, lean: 0.38 },
+  ];
+
+  let vOffset = 0;
+  for (let b = 0; b < bladeCount; b++) {
+    const cfg = bladeConfigs[b]!;
+    const ca = Math.cos(cfg.ang);
+    const sa = Math.sin(cfg.ang);
+    // 草葉寬度方向與自然傾斜方向
+    const rx = -sa;
+    const rz = ca;
+
+    for (let s = 0; s <= segs; s++) {
+      const f = s / segs; // 0 = 根部, 1 = 草尖
+      const halfW = cfg.w * 0.5 * (1 - f * 0.92);
+      const y = f * cfg.h;
+      const curve = f * f * cfg.lean;
+      const cx = cfg.ox + ca * curve;
+      const cz = cfg.oz + sa * curve;
+
+      if (s < segs) {
+        positions.push(cx - rx * halfW, y, cz - rz * halfW);
+        uvs.push(0, f);
+        positions.push(cx + rx * halfW, y, cz + rz * halfW);
+        uvs.push(1, f);
+      } else {
+        // 草尖單點
+        positions.push(cx, y, cz);
+        uvs.push(0.5, 1);
+      }
+    }
+
+    for (let s = 0; s < segs; s++) {
+      const row0 = vOffset + s * 2;
+      if (s < segs - 1) {
+        const row1 = row0 + 2;
+        indices.push(row0, row0 + 1, row1);
+        indices.push(row0 + 1, row1 + 1, row1);
+      } else {
+        const tip = vOffset + segs * 2;
+        indices.push(row0, row0 + 1, tip);
+      }
+    }
+    vOffset += segs * 2 + 1;
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
+}
+
+const GRASS_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uWindStrength;
+  uniform float uWindSpeed;
+  uniform vec2 uFocusXZ;
+  uniform float uMaxRadius;
+
+  varying float vHeightFrac;
+  varying float vBladeShade;
+  varying vec3 vWorldPos;
+
+  void main() {
+    vHeightFrac = uv.y;
+    vec4 instWorld = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    float distToFocus = length(instWorld.xz - uFocusXZ);
+    float radiusFade = 1.0 - smoothstep(uMaxRadius * 0.72, uMaxRadius, distToFocus);
+
+    // 計算固定種子明暗變化（依叢位置）
+    vBladeShade = fract(sin(dot(instWorld.xz, vec2(12.9898, 78.233))) * 43758.5453);
+
+    vec3 localPos = position * radiusFade;
+    vec4 wp = modelMatrix * instanceMatrix * vec4(localPos, 1.0);
+
+    // 隨風捲動的草浪（多頻正弦波沿山坡掃過，純由 uTime = frame/fps 決定）
+    float phase1 = wp.x * 0.13 + wp.z * 0.10 - uTime * uWindSpeed * 2.3;
+    float phase2 = wp.x * 0.29 - wp.z * 0.22 - uTime * uWindSpeed * 3.6 + vBladeShade * 6.28;
+    float gust = sin(phase1) * 0.72 + sin(phase2) * 0.28;
+    float bend = pow(vHeightFrac, 1.75) * uWindStrength;
+
+    // 橫向擺動＋些微下壓保持草葉長度自然
+    wp.x += (gust * 0.55 + 0.18 * uWindStrength) * bend;
+    wp.z += (gust * 0.35) * bend;
+    wp.y -= abs(gust) * 0.12 * bend;
+
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const GRASS_FRAG = /* glsl */ `
+  uniform vec3 uTerrainTint;
+  uniform vec3 uFogColor;
+
+  varying float vHeightFrac;
+  varying float vBladeShade;
+  varying vec3 vWorldPos;
+
+  void main() {
+    // 根部深翠陰影 -> 中段鮮綠 -> 草尖暖陽光黃綠（呈現參考圖一根一根的層次感）
+    vec3 rootCol = vec3(0.14, 0.38, 0.19);
+    vec3 midCol  = vec3(0.32, 0.66, 0.24);
+    vec3 tipCol  = vec3(0.64, 0.85, 0.30);
+
+    vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.55, vHeightFrac));
+    col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeightFrac));
+
+    // 每叢略帶暖冷綠變化，呈現茂密草海的豐富筆觸感
+    col *= mix(vec3(0.84, 0.92, 0.92), vec3(1.12, 1.06, 0.88), vBladeShade);
+    col *= uTerrainTint;
+
+    float camDist = length(cameraPosition - vWorldPos);
+    float fogT = 1.0 - exp(-max(0.0, camDist - 100.0) * 0.00055);
+    col = mix(col, uFogColor, clamp(fogT * 0.78, 0.0, 0.8));
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const MAX_GRASS_INSTANCES = 8600;
+const GRASS_CELL_SIZE_M = 2.8;
+const GRASS_RADIUS_M = 74;
+
+function minDistToDenseSq(dense: ReadonlyArray<{ x: number; z: number }>, x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i < dense.length; i++) {
+    const p = dense[i]!;
+    const dSq = (x - p.x) * (x - p.x) + (z - p.z) * (z - p.z);
+    if (dSq < best) best = dSq;
+  }
+  return best;
+}
+
+function InstancedSwayingGrass({
+  fixture,
+  frame,
+  fps,
+  weather,
+  cameraPosition,
+  cameraTarget,
+}: {
+  fixture: ToonFixture;
+  frame: number;
+  fps: number;
+  weather: ToonWeather;
+  cameraPosition: [number, number, number];
+  cameraTarget: [number, number, number];
+}) {
+  const palette = getWeatherPalette(weather);
+  const meshRef = useRef<THREE.InstancedMesh>(null);
+  const denseRoute = useMemo(() => buildDenseSmoothRoute(fixture.route, 5), [fixture.route]);
+  const grassGeom = useMemo(() => createGrassClumpGeometry(), []);
+
+  // 將草地採樣圓心設在鏡頭前方 ~22 m，優先覆蓋前景與路旁（避免浪費在鏡頭身後）
+  const focusXZ = useMemo<[number, number]>(() => {
+    const dx = cameraTarget[0] - cameraPosition[0];
+    const dz = cameraTarget[2] - cameraPosition[2];
+    const len = Math.hypot(dx, dz) || 1;
+    return [cameraPosition[0] + (dx / len) * 24, cameraPosition[2] + (dz / len) * 24];
+  }, [cameraPosition, cameraTarget]);
+
+  const grassMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        vertexShader: GRASS_VERT,
+        fragmentShader: GRASS_FRAG,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: frame / fps },
+          uWindStrength: { value: palette.windStrength },
+          uWindSpeed: { value: palette.windSpeed },
+          uFocusXZ: { value: new THREE.Vector2(focusXZ[0], focusXZ[1]) },
+          uMaxRadius: { value: GRASS_RADIUS_M },
+          uTerrainTint: { value: new THREE.Vector3(...palette.terrainTint) },
+          uFogColor: { value: new THREE.Color(palette.fogColor) },
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  grassMat.uniforms.uTime!.value = frame / fps;
+  grassMat.uniforms.uWindStrength!.value = palette.windStrength;
+  grassMat.uniforms.uWindSpeed!.value = palette.windSpeed;
+  grassMat.uniforms.uFocusXZ!.value.set(focusXZ[0], focusXZ[1]);
+  grassMat.uniforms.uTerrainTint!.value.set(...palette.terrainTint);
+  grassMat.uniforms.uFogColor!.value.set(palette.fogColor);
+
+  // 依固定世界格點雜湊同步更新實例矩陣（useLayoutEffect 確保在 Remotion 該格繪製前即就緒）
+  useLayoutEffect(() => {
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    const dummy = new THREE.Object3D();
+    const { terrain } = fixture;
+    const [fx, fz] = focusXZ;
+    const minCellX = Math.floor((fx - GRASS_RADIUS_M) / GRASS_CELL_SIZE_M);
+    const maxCellX = Math.ceil((fx + GRASS_RADIUS_M) / GRASS_CELL_SIZE_M);
+    const minCellZ = Math.floor((fz - GRASS_RADIUS_M) / GRASS_CELL_SIZE_M);
+    const maxCellZ = Math.ceil((fz + GRASS_RADIUS_M) / GRASS_CELL_SIZE_M);
+
+    const rSqMax = GRASS_RADIUS_M * GRASS_RADIUS_M;
+    const roadClearSq = (ROAD_HALF_WIDTH_M + 1.0) ** 2;
+    const vergeBoostSq = 15 * 15;
+    let count = 0;
+
+    for (let cx = minCellX; cx <= maxCellX && count < MAX_GRASS_INSTANCES; cx++) {
+      for (let cz = minCellZ; cz <= maxCellZ && count < MAX_GRASS_INSTANCES; cz++) {
+        const cellCenterX = (cx + 0.5) * GRASS_CELL_SIZE_M;
+        const cellCenterZ = (cz + 0.5) * GRASS_CELL_SIZE_M;
+        const dFocusSq = (cellCenterX - fx) ** 2 + (cellCenterZ - fz) ** 2;
+        if (dFocusSq > rSqMax) continue;
+
+        if (
+          cellCenterX < terrain.minX + 10 ||
+          cellCenterX > terrain.maxX - 10 ||
+          cellCenterZ < terrain.minZ + 10 ||
+          cellCenterZ > terrain.maxZ - 10
+        ) {
+          continue;
+        }
+
+        const roadDistSq = minDistToDenseSq(denseRoute, cellCenterX, cellCenterZ);
+        if (roadDistSq < roadClearSq) continue;
+
+        const [, ny] = sampleTerrainNormal(terrain, cellCenterX, cellCenterZ, 5);
+        if (ny < 0.77) continue;
+
+        // 路旁 18 m 內茂密覆蓋（每格 7 叢），中景草坡每格 4 叢
+        const clumpsInCell = roadDistSq < vergeBoostSq ? 7 : 4;
+        for (let k = 0; k < clumpsInCell && count < MAX_GRASS_INSTANCES; k++) {
+          const jx = hash2D(cx * 7 + k, cz * 13 + 1, 3101);
+          const jz = hash2D(cx * 11 + 3, cz * 5 + k, 7213);
+          const x = (cx + jx) * GRASS_CELL_SIZE_M;
+          const z = (cz + jz) * GRASS_CELL_SIZE_M;
+          if (minDistToDenseSq(denseRoute, x, z) < roadClearSq) continue;
+
+          const y = sampleTerrainHeight(terrain, x, z) - 0.12;
+          const sRand = hash2D(cx * 3 + k, cz * 17 + k, 9011);
+          const scaleXZ = 0.85 + sRand * 0.75;
+          const scaleY = 0.85 + hash2D(cx + k, cz - k, 4123) * 0.85;
+          const rotY = hash2D(cx - k, cz + k * 2, 1187) * Math.PI * 2;
+
+          dummy.position.set(x, y, z);
+          dummy.rotation.set(0, rotY, 0);
+          dummy.scale.set(scaleXZ, scaleY, scaleXZ);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(count, dummy.matrix);
+          count++;
+        }
+      }
+    }
+
+    mesh.count = count;
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [fixture, denseRoute, focusXZ]);
+
+  useEffect(
+    () => () => {
+      grassGeom.dispose();
+      grassMat.dispose();
+    },
+    [grassGeom, grassMat],
+  );
+
+  return (
+    <instancedMesh
+      ref={meshRef}
+      args={[grassGeom, grassMat, MAX_GRASS_INSTANCES]}
+      frustumCulled={false}
+    />
+  );
+}
+
+// ───────────────────────── 4. 手繪筆觸葉團樹木（無幾何圓錐、無粗黑邊） ─────────────────────────
+
+interface TreePlacement {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  rotY: number;
+  colorHex: string;
+}
+
+const PAINTERLY_TREE_GREENS = ['#498d3c', '#3c7a3a', '#5da142', '#2f6a39', '#67a645'] as const;
+
+function generateTreePlacements(fixture: ToonFixture, targetCount = 520): TreePlacement[] {
+  const rng = createRng(20261125);
+  const { terrain, route } = fixture;
+  const dense = buildDenseSmoothRoute(route, 8);
+  const out: TreePlacement[] = [];
+  const margin = 110;
+  let attempts = 0;
+
+  while (out.length < targetCount && attempts < targetCount * 16) {
+    attempts++;
+    const x = terrain.minX + margin + rng() * (terrain.maxX - terrain.minX - margin * 2);
+    const z = terrain.minZ + margin + rng() * (terrain.maxZ - terrain.minZ - margin * 2);
+
+    const density = fbm2D(x * 0.0075, z * 0.0075, 3, 505);
+    if (density < 0.42) continue;
+
+    // 避開道路（保留路旁觀賞視線與草地）
+    if (minDistToDenseSq(dense, x, z) < 13.5 * 13.5) continue;
+
+    const [, ny] = sampleTerrainNormal(terrain, x, z);
+    if (ny < 0.78) continue;
+
+    const y = sampleTerrainHeight(terrain, x, z);
+    const scale = 0.9 + rng() * 1.15;
+    const rotY = rng() * Math.PI * 2;
+    const colorHex = PAINTERLY_TREE_GREENS[Math.floor(rng() * PAINTERLY_TREE_GREENS.length)]!;
+    out.push({ x, y, z, scale, rotY, colorHex });
+  }
+  return out;
+}
+
+const CANOPY_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uWindStrength;
+  uniform float uWindSpeed;
+
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vColor;
+  varying vec3 vLocalPos;
+
+  float hash31(vec3 p) {
+    p = fract(p * 0.3183099 + 0.1);
+    p *= 17.0;
+    return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+  }
+
+  void main() {
+    #ifdef USE_INSTANCING_COLOR
+      vColor = instanceColor;
+    #else
+      vColor = vec3(0.35, 0.65, 0.32);
+    #endif
+
+    // 變形葉團球體，打散正圓輪廓
+    float bump = (hash31(floor(position * 4.5) + 0.5) - 0.5) * 0.24;
+    vec3 deformed = position + normal * bump;
+    vLocalPos = deformed;
+
+    vec4 wp = modelMatrix * instanceMatrix * vec4(deformed, 1.0);
+    // 隨風微微搖曳樹冠
+    float sway = sin(wp.x * 0.08 + wp.z * 0.07 - uTime * uWindSpeed * 1.6) * 0.22 * uWindStrength;
+    wp.x += sway * max(0.0, deformed.y + 0.5);
+    wp.z += sway * 0.6 * max(0.0, deformed.y + 0.5);
+
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const CANOPY_FRAG = /* glsl */ `
+  uniform vec3 uSunDir;
+  uniform vec3 uTerrainTint;
+  uniform vec3 uFogColor;
+
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  varying vec3 vColor;
+  varying vec3 vLocalPos;
+
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.53);
+    return fract(p.x * p.y);
+  }
+
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  void main() {
+    vec3 N = normalize(vWorldNormal);
+    vec3 L = normalize(uSunDir);
+
+    // 葉簇筆觸斑駁受光（上方暖黃綠、中段翠綠、底腹深藍綠陰影）
+    float dab = vnoise(vLocalPos.xy * 5.5 + vLocalPos.z * 4.2) * 0.65
+              + vnoise(vLocalPos.xz * 11.0 + vec2(3.1, 7.4)) * 0.35;
+    float light = clamp(dot(N, L) * 0.55 + N.y * 0.45 + (dab - 0.5) * 0.42, -0.3, 1.0);
+
+    vec3 deepShadow = vColor * vec3(0.42, 0.60, 0.72);
+    vec3 midLeaf    = vColor * vec3(0.95, 1.00, 0.92);
+    vec3 sunlitLeaf = vColor * vec3(1.36, 1.32, 0.88);
+
+    vec3 col = mix(deepShadow, midLeaf, smoothstep(-0.15, 0.36, light));
+    col = mix(col, sunlitLeaf, smoothstep(0.32, 0.78, light));
+    col *= uTerrainTint;
+
+    float camDist = length(cameraPosition - vWorldPos);
+    float fogT = 1.0 - exp(-max(0.0, camDist - 120.0) * 0.00055);
+    col = mix(col, uFogColor, clamp(fogT * 0.84, 0.0, 0.86));
+
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+/** 交叉葉簇面片幾何體（貼上固定種子 Canvas 筆觸葉團貼圖，讓每棵樹外緣有手繪碎葉感） */
+function createCrossedLeafCardGeometry(): THREE.BufferGeometry {
+  const planes = [
+    { rotY: 0, rotX: 0.15 },
+    { rotY: Math.PI / 3, rotX: -0.12 },
+    { rotY: (2 * Math.PI) / 3, rotX: 0.1 },
+  ];
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const half = 2.9;
+
+  const basePts = [
+    [-half, -half, 0],
+    [half, -half, 0],
+    [half, half, 0],
+    [-half, half, 0],
+  ] as const;
+  const baseUvs = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ] as const;
+
+  const mat = new THREE.Matrix4();
+  const vec = new THREE.Vector3();
+
+  for (let p = 0; p < planes.length; p++) {
+    const cfg = planes[p]!;
+    mat.makeRotationFromEuler(new THREE.Euler(cfg.rotX, cfg.rotY, 0));
+    const baseIdx = p * 4;
+    for (let i = 0; i < 4; i++) {
+      vec.set(basePts[i]![0], basePts[i]![1], basePts[i]![2]).applyMatrix4(mat);
+      positions.push(vec.x, vec.y, vec.z);
+      // 法向量稍微朝上，讓葉片自然接受天光
+      normals.push(vec.x * 0.2, 0.9, vec.z * 0.2);
+      uvs.push(baseUvs[i]![0], baseUvs[i]![1]);
+    }
+    indices.push(baseIdx, baseIdx + 1, baseIdx + 2, baseIdx, baseIdx + 2, baseIdx + 3);
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geom.setIndex(indices);
+  return geom;
+}
+
+/** 每棵樹 5 團重疊的變形葉簇相對位置與大小（闊葉／手繪叢林感） */
+const CANOPY_LOBES: readonly [number, number, number, number, number, number][] = [
+  [0.0, 6.2, 0.0, 3.1, 2.5, 3.0],
+  [-1.9, 5.1, 0.9, 2.5, 2.0, 2.4],
+  [2.0, 5.3, -0.7, 2.6, 2.1, 2.4],
+  [-0.7, 4.9, -1.8, 2.3, 1.9, 2.3],
+  [0.6, 7.6, 0.3, 2.2, 1.9, 2.1],
+];
+
+const TRUNK_VERT = /* glsl */ `
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  void main() {
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const TRUNK_FRAG = /* glsl */ `
+  uniform vec3 uSunDir;
+  uniform vec3 uTerrainTint;
+  uniform vec3 uFogColor;
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  void main() {
+    vec3 N = normalize(vWorldNormal);
+    vec3 L = normalize(uSunDir);
+    float light = clamp(dot(N, L) * 0.45 + 0.55, 0.0, 1.0);
+    vec3 shadowBark = vec3(0.28, 0.23, 0.22);
+    vec3 litBark    = vec3(0.52, 0.39, 0.28);
+    vec3 col = mix(shadowBark, litBark, smoothstep(0.15, 0.85, light)) * uTerrainTint;
+    float camDist = length(cameraPosition - vWorldPos);
+    float fogT = 1.0 - exp(-max(0.0, camDist - 120.0) * 0.00055);
+    col = mix(col, uFogColor, clamp(fogT * 0.82, 0.0, 0.85));
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const LEAF_CARD_VERT = /* glsl */ `
+  uniform float uTime;
+  uniform float uWindStrength;
+  uniform float uWindSpeed;
+
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying vec3 vColor;
+
+  void main() {
+    vUv = uv;
+    #ifdef USE_INSTANCING_COLOR
+      vColor = instanceColor;
+    #else
+      vColor = vec3(0.35, 0.65, 0.32);
+    #endif
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    float sway = sin(wp.x * 0.09 + wp.z * 0.08 - uTime * uWindSpeed * 1.8) * 0.28 * uWindStrength;
+    wp.x += sway * uv.y;
+    wp.z += sway * 0.6 * uv.y;
+    vWorldPos = wp.xyz;
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+const LEAF_CARD_FRAG = /* glsl */ `
+  uniform sampler2D uLeafMap;
+  uniform vec3 uTerrainTint;
+  uniform vec3 uFogColor;
+
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying vec3 vColor;
+
+  void main() {
+    vec4 tex = texture2D(uLeafMap, vUv);
+    if (tex.a < 0.38) discard;
+
+    // 雙面柔和受光（以筆觸貼圖亮度＋上方天光漸層著色，絕不會背光發黑）
+    float topGrad = smoothstep(0.08, 0.92, vUv.y);
+    float lum = clamp(tex.g * 0.7 + topGrad * 0.45, 0.0, 1.15);
+    vec3 deepLeaf = vColor * vec3(0.55, 0.72, 0.78);
+    vec3 litLeaf  = vColor * vec3(1.38, 1.35, 0.92);
+    vec3 col = mix(deepLeaf, litLeaf, smoothstep(0.25, 0.95, lum)) * uTerrainTint;
+
+    float camDist = length(cameraPosition - vWorldPos);
+    float fogT = 1.0 - exp(-max(0.0, camDist - 120.0) * 0.00055);
+    col = mix(col, uFogColor, clamp(fogT * 0.84, 0.0, 0.86));
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+function InstancedPainterlyTrees({
+  fixture,
+  frame,
+  fps,
+  weather,
+  sunDirection,
+}: {
+  fixture: ToonFixture;
+  frame: number;
+  fps: number;
+  weather: ToonWeather;
+  sunDirection: [number, number, number];
+}) {
+  const palette = getWeatherPalette(weather);
+  const placements = useMemo(() => generateTreePlacements(fixture, 620), [fixture]);
+  const treeCount = placements.length;
+  const lobeCount = treeCount * CANOPY_LOBES.length;
+
+  const trunkRef = useRef<THREE.InstancedMesh>(null);
+  const canopyRef = useRef<THREE.InstancedMesh>(null);
+  const leafCardRef = useRef<THREE.InstancedMesh>(null);
+
+  const geoms = useMemo(
+    () => ({
+      trunk: new THREE.CylinderGeometry(0.36, 0.68, 5.2, 7),
+      canopy: new THREE.IcosahedronGeometry(1, 2),
+      leafCard: createCrossedLeafCardGeometry(),
+    }),
+    [],
+  );
+
+  const leafTexture = useMemo(() => getPainterlyLeafTexture(), []);
+
+  const mats = useMemo(() => {
+    const trunk = new THREE.ShaderMaterial({
+      vertexShader: TRUNK_VERT,
+      fragmentShader: TRUNK_FRAG,
+      uniforms: {
+        uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
+        uTerrainTint: { value: new THREE.Vector3(...palette.terrainTint) },
+        uFogColor: { value: new THREE.Color(palette.fogColor) },
+      },
+    });
+    const canopy = new THREE.ShaderMaterial({
+      vertexShader: CANOPY_VERT,
+      fragmentShader: CANOPY_FRAG,
+      uniforms: {
+        uTime: { value: 0 },
+        uWindStrength: { value: palette.windStrength },
+        uWindSpeed: { value: palette.windSpeed },
+        uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
+        uTerrainTint: { value: new THREE.Vector3(...palette.terrainTint) },
+        uFogColor: { value: new THREE.Color(palette.fogColor) },
+      },
+    });
+    const leafCard = new THREE.ShaderMaterial({
+      vertexShader: LEAF_CARD_VERT,
+      fragmentShader: LEAF_CARD_FRAG,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uLeafMap: { value: leafTexture },
+        uTime: { value: 0 },
+        uWindStrength: { value: palette.windStrength },
+        uWindSpeed: { value: palette.windSpeed },
+        uTerrainTint: { value: new THREE.Vector3(...palette.terrainTint) },
+        uFogColor: { value: new THREE.Color(palette.fogColor) },
+      },
+    });
+    return { trunk, canopy, leafCard };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leafTexture]);
+
+  mats.trunk.uniforms.uSunDir!.value.set(...sunDirection).normalize();
+  mats.trunk.uniforms.uTerrainTint!.value.set(...palette.terrainTint);
+  mats.trunk.uniforms.uFogColor!.value.set(palette.fogColor);
+
+  mats.canopy.uniforms.uTime!.value = frame / fps;
+  mats.canopy.uniforms.uWindStrength!.value = palette.windStrength;
+  mats.canopy.uniforms.uWindSpeed!.value = palette.windSpeed;
+  mats.canopy.uniforms.uSunDir!.value.set(...sunDirection).normalize();
+  mats.canopy.uniforms.uTerrainTint!.value.set(...palette.terrainTint);
+  mats.canopy.uniforms.uFogColor!.value.set(palette.fogColor);
+
+  mats.leafCard.uniforms.uTime!.value = frame / fps;
+  mats.leafCard.uniforms.uWindStrength!.value = palette.windStrength;
+  mats.leafCard.uniforms.uWindSpeed!.value = palette.windSpeed;
+  mats.leafCard.uniforms.uTerrainTint!.value.set(...palette.terrainTint);
+  mats.leafCard.uniforms.uFogColor!.value.set(palette.fogColor);
+
+  useLayoutEffect(() => {
+    const dummy = new THREE.Object3D();
+    const color = new THREE.Color();
+
+    let lobeIdx = 0;
+    for (let i = 0; i < treeCount; i++) {
+      const t = placements[i]!;
+      const s = t.scale;
+      const cosR = Math.cos(t.rotY);
+      const sinR = Math.sin(t.rotY);
+
+      // 樹幹（微微傾斜更自然）
+      dummy.position.set(t.x, t.y + 2.3 * s, t.z);
+      dummy.rotation.set(0.04, t.rotY, -0.03);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      trunkRef.current?.setMatrixAt(i, dummy.matrix);
+
+      // 交叉筆觸葉片群（包覆樹冠外圍形成手繪碎葉邊緣）
+      dummy.position.set(t.x, t.y + 6.1 * s, t.z);
+      dummy.rotation.set(0, t.rotY * 1.3, 0);
+      dummy.scale.set(s * 1.55, s * 1.32, s * 1.55);
+      dummy.updateMatrix();
+      leafCardRef.current?.setMatrixAt(i, dummy.matrix);
+      color.set(t.colorHex);
+      leafCardRef.current?.setColorAt(i, color);
+
+      // 5 團重疊變形葉簇球
+      for (let l = 0; l < CANOPY_LOBES.length; l++) {
+        const [lx, ly, lz, sx, sy, sz] = CANOPY_LOBES[l]!;
+        const wx = t.x + (lx * cosR - lz * sinR) * s;
+        const wz = t.z + (lx * sinR + lz * cosR) * s;
+        const wy = t.y + ly * s;
+
+        dummy.position.set(wx, wy, wz);
+        dummy.rotation.set(l * 0.4, t.rotY + l * 0.9, l * 0.25);
+        dummy.scale.set(sx * s, sy * s, sz * s);
+        dummy.updateMatrix();
+        canopyRef.current?.setMatrixAt(lobeIdx, dummy.matrix);
+
+        // 上方葉團偏亮暖綠、下方偏深冷綠
+        color.set(t.colorHex);
+        if (l === 4) color.offsetHSL(-0.02, 0.06, 0.08);
+        else if (l === 1 || l === 3) color.offsetHSL(0.02, -0.02, -0.05);
+        canopyRef.current?.setColorAt(lobeIdx, color);
+        lobeIdx++;
+      }
+    }
+
+    for (const ref of [trunkRef, canopyRef, leafCardRef]) {
+      if (ref.current) {
+        ref.current.instanceMatrix.needsUpdate = true;
+        if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
+      }
+    }
+  }, [placements, treeCount, palette]);
+
+  useEffect(
+    () => () => {
+      geoms.trunk.dispose();
+      geoms.canopy.dispose();
+      geoms.leafCard.dispose();
+      mats.trunk.dispose();
+      mats.canopy.dispose();
+      mats.leafCard.dispose();
+    },
+    [geoms, mats],
+  );
+
+  return (
+    <group>
+      <instancedMesh ref={trunkRef} args={[geoms.trunk, mats.trunk, treeCount]} frustumCulled={false} />
+      <instancedMesh ref={canopyRef} args={[geoms.canopy, mats.canopy, lobeCount]} frustumCulled={false} />
+      <instancedMesh ref={leafCardRef} args={[geoms.leafCard, mats.leafCard, treeCount]} frustumCulled={false} />
+    </group>
+  );
+}
+
+// ───────────────────────── 整合元件 ─────────────────────────
+
+interface ToonEnvironmentProps {
+  fixture: ToonFixture;
+  frame: number;
+  fps: number;
+  weather: ToonWeather;
+  sunDirection: [number, number, number];
+  cameraPosition: [number, number, number];
+  cameraTarget: [number, number, number];
+}
+
+export function ToonEnvironment({
+  fixture,
+  frame,
+  fps,
+  weather,
+  sunDirection,
+  cameraPosition,
+  cameraTarget,
+}: ToonEnvironmentProps) {
+  return (
+    <group>
+      <SkyDome
+        weather={weather}
+        frame={frame}
+        fps={fps}
+        sunDirection={sunDirection}
+        cameraPosition={cameraPosition}
+      />
+      <PainterlyCumulusClouds frame={frame} fps={fps} weather={weather} sunDirection={sunDirection} />
+      <InstancedSwayingGrass
+        fixture={fixture}
+        frame={frame}
+        fps={fps}
+        weather={weather}
+        cameraPosition={cameraPosition}
+        cameraTarget={cameraTarget}
+      />
+      <InstancedPainterlyTrees
+        fixture={fixture}
+        frame={frame}
+        fps={fps}
+        weather={weather}
+        sunDirection={sunDirection}
+      />
+    </group>
+  );
+}

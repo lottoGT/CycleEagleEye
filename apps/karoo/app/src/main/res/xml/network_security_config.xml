@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  正式伺服器一律 https。只對本機位址允許明文：開發時用 `adb reverse tcp:3340 tcp:3340`
+  讓車錶以 http://127.0.0.1:3340 連到 Mac 上的測試伺服器。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 橘色車身、白色外框，與圓形 POI 和車手標記區隔。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="36dp" android:height="32dp" android:viewportWidth="36" android:viewportHeight="32">
+    <path android:fillColor="#0F172A" android:strokeColor="#FFFFFF" android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:pathData="M3,23V15L5,12L8,5Q9,2 13,2H23Q27,2 28,5L31,12L33,15V23H31V29H24V25H12V29H5V23Z" />
+    <path android:fillColor="#FF9500"
+        android:pathData="M5,22V16L7,13L10,6Q11,4 13,4H23Q25,4 26,6L29,13L31,16V22Z" />
+    <path android:fillColor="#0F172A" android:pathData="M9,13L12,6H24L27,13ZM14,18H22V21H14Z" />
+    <path android:fillColor="#FFFFFF" android:strokeColor="#0F172A" android:strokeWidth="1"
+        android:pathData="M7.5,18a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0M23.5,18a2.5,2.5 0,1 0,5 0a2.5,2.5 0,1 0,-5 0" />
+</vector>

@@ -1,0 +1,17 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (hand-built sample in the documented out:json shape; ids and tags are illustrative)",
+  "osm3s": { "timestamp_osm_base": "2026-11-16T00:00:00Z", "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL." },
+  "elements": [
+    { "type": "node", "id": 1001, "lat": 23.97001, "lon": 120.97003, "tags": { "shop": "convenience", "brand": "7-Eleven", "brand:zh": "7-ELEVEN", "name": "7-ELEVEN 埔里門市", "opening_hours": "24/7" } },
+    { "type": "node", "id": 1002, "lat": 23.97101, "lon": 120.97503, "tags": { "shop": "convenience", "name": "全家便利商店 埔里中山店" } },
+    { "type": "node", "id": 1003, "lat": 23.97151, "lon": 120.98003, "tags": { "shop": "convenience", "brand": "Hi-Life", "name": "萊爾富" } },
+    { "type": "way", "id": 2001, "center": { "lat": 23.97201, "lon": 120.98503 }, "tags": { "amenity": "fuel", "brand": "CPC", "name": "台灣中油 埔里站", "opening_hours": "06:00-22:00" } },
+    { "type": "node", "id": 1004, "lat": 23.97251, "lon": 120.99003, "tags": { "amenity": "toilets" } },
+    { "type": "node", "id": 1005, "lat": 23.97301, "lon": 120.99503, "tags": { "amenity": "drinking_water", "name": "飲水機" } },
+    { "type": "node", "id": 1006, "lat": 23.97351, "lon": 121.00003, "tags": { "shop": "bicycle", "name": "埔里單車" } },
+    { "type": "node", "id": 1007, "lat": 23.99, "lon": 120.97, "tags": { "shop": "convenience", "brand": "OK mart", "name": "OK超商" } },
+    { "type": "node", "id": 1008, "lat": 23.9705, "lon": 120.9708, "tags": { "amenity": "restaurant", "name": "不是補給點" } },
+    { "type": "relation", "id": 3001, "tags": { "amenity": "fuel", "name": "沒有座標" } }
+  ]
+}

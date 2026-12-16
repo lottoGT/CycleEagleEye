@@ -1,0 +1,11 @@
+<strings>
+    <string id="AppName">CycleEagleEye</string>
+    <string id="PairingCodeTitle">配對碼</string>
+    <string id="PairingCodePrompt">加入頁上的 6 位數配對碼</string>
+    <string id="FtpTitle">FTP（W）</string>
+    <string id="FtpPrompt">0 表示未設定（供無法自動讀取 FTP 的車錶備援）</string>
+    <string id="BottomModeTitle">整頁下半部</string>
+    <string id="BottomModeChat">聊天</string>
+    <string id="BottomModeBlank">留白</string>
+    <string id="ServerUrlTitle">伺服器（通常不用改）</string>
+</strings>

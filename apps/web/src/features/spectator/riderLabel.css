@@ -1,0 +1,107 @@
+.sp-rider-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --label-size: 13px;
+}
+
+.sp-rider-labels[data-compact='true'] {
+  --label-size: 12px;
+}
+
+.sp-rider-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  width: max-content;
+  padding: 3px 10px 4px;
+  border: 2px solid;
+  border-radius: 1.45em;
+  background: linear-gradient(165deg, rgb(23 36 55 / 93%), rgb(5 12 25 / 90%));
+  box-shadow: 0 2px 6px #0006, inset 0 1px #ffffff26;
+  color: #f8fbff;
+  font: 650 var(--label-size)/1.12 system-ui, "PingFang TC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.sp-rider-label[data-placed] { visibility: visible; }
+
+.sp-rider-name {
+  max-width: 10em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-rider-stats {
+  display: flex;
+  align-items: baseline;
+  color: #cbd8eb;
+  font-size: 0.85em;
+  white-space: pre;
+}
+
+.sp-rider-stats b {
+  color: #fff;
+  font-size: var(--label-size);
+  font-weight: 750;
+}
+
+.sp-rider-speed b {
+  display: inline-block;
+  font-size: calc(var(--label-size) + 4px);
+  font-weight: 850;
+  transform: skewX(-9deg);
+  color: var(--speed-color, white);
+  text-shadow: 0 0 var(--glow, 0 transparent);
+}
+
+.sp-rider-label--fast { --speed-color: #ffbf43; --glow: 6px #ff9b0080; }
+.sp-rider-label--sprint { --speed-color: #ff7953; --glow: 9px #ff4812cc; }
+
+.sp-rider-wind {
+  display: none;
+  width: 1.1em;
+  margin-right: 0.25em;
+  vertical-align: middle;
+  transform: translateY(-2px) skewX(-16deg);
+  gap: 2px;
+  justify-items: end;
+}
+
+.sp-rider-label--fast .sp-rider-wind,
+.sp-rider-label--sprint .sp-rider-wind {
+  display: inline-grid;
+}
+
+.sp-rider-wind i {
+  width: 100%;
+  height: 1.5px;
+  border-radius: 2px;
+  background: linear-gradient(to right, transparent, var(--speed-color) 70%);
+}
+
+.sp-rider-wind i:first-child { width: 72%; }
+.sp-rider-wind i:last-child { width: 55%; }
+.sp-rider-label--fast i:last-child { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sp-rider-label--sprint[data-placed] .sp-rider-wind i {
+    animation: sp-wind 850ms ease-out infinite;
+  }
+  .sp-rider-label--sprint i:nth-child(2) { animation-delay: -300ms; }
+  .sp-rider-label--sprint i:last-child { animation-delay: -600ms; }
+}
+
+@keyframes sp-wind {
+  from { transform: translateX(2px) scaleX(0.65); opacity: 0.35; }
+  38% { opacity: 1; }
+  to { transform: translateX(-4px) scaleX(1.15); opacity: 0.35; }
+}

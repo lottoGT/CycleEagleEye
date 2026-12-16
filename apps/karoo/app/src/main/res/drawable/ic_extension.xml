@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 眼睛 + 車輪的簡單圖示 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#00000000" android:strokeColor="#38BDF8" android:strokeWidth="4"
+        android:pathData="M24,6a18,18 0,1 1,0 36a18,18 0,1 1,0 -36z" />
+    <path android:fillColor="#38BDF8"
+        android:pathData="M24,17a7,7 0,1 1,0 14a7,7 0,1 1,0 -14z" />
+</vector>

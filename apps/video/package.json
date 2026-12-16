@@ -1,0 +1,34 @@
+{
+  "name": "@cgel/video",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "紀念影片與教學影片的 Remotion 模板（紀念影片由 apps/server 的影片產生器打包與渲染）",
+  "scripts": {
+    "build:toon-fixture": "tsx scripts/build-toon-fixture.ts",
+    "render:toon-prototype": "tsx scripts/render-toon-prototype.ts",
+    "render:painted": "tsx scripts/render-painted.ts",
+    "fetch:polyhaven": "tsx scripts/fetch-polyhaven.ts",
+    "render:realistic3d": "tsx scripts/render-realistic3d.ts",
+    "render:asset-gallery-buildings": "tsx scripts/render-asset-gallery-buildings.ts",
+    "render:asset-gallery-animals": "tsx scripts/render-asset-gallery-animals.ts",
+    "render:tutorial": "tsx scripts/render-tutorial.ts",
+    "render:tutorial-stills": "tsx scripts/render-tutorial-stills.ts",
+    "tutorial:tts": "tsx scripts/tutorial-tts.ts",
+    "fetch:tutorial-music": "tsx scripts/fetch-tutorial-music.ts"
+  },
+  "dependencies": {
+    "@cgel/shared": "*",
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/three": "4.0.547",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.547",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0"
+  }
+}

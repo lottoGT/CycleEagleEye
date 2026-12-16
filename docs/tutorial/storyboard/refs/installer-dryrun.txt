@@ -1,0 +1,115 @@
+Cycle God's Eye Live 安裝精靈（Mac）
+預覽模式：只檢查並列出會執行的指令，不會安裝任何東西。
+（假設全部都還沒安裝，用來看完整流程）
+每一步都會先說明要做什麼，再問你要不要繼續。已經裝好的會自動略過（顯示 ✓）。
+隨時可以關掉這個視窗，之後再點兩下「安裝-Mac.command」會從沒完成的地方繼續。
+
+[1/11] 檢查這台 Mac
+  ✓ macOS 15.5
+  ✓ Apple 晶片（arm64），Homebrew 會裝在 /opt/homebrew
+  ✓ 磁碟剩餘 120 GB（全部裝完約需 6 GB；選裝本機 OSM 再加約 1 GB）
+  ✓ 專案資料夾：~/Documents/cycle-gods-eye-live
+
+[2/11] Homebrew（軟體安裝工具）
+  要做什麼：安裝 Homebrew（Mac 上最常用的軟體安裝工具），後面的 Node、Java、Tailscale 都靠它安裝。
+  會執行官方網站 brew.sh 上的安裝指令：
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  過程中會：
+    • 要你輸入這台 Mac 的登入密碼（輸入時畫面不會顯示任何字，打完按 Enter 就好；帳號要是「管理者」）
+    • 要你按 Return 確認
+    • 可能順便下載蘋果的「Command Line Tools」
+  大概多久、多大：5–15 分鐘，約 0.5–1 GB（含 Command Line Tools，視網路而定）。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+[3/11] Node.js 24 以上
+  要做什麼：安裝 Node.js（執行伺服器與網頁建置用），用 Homebrew：brew install node
+  大概多久、多大：1–3 分鐘，約 100–200 MB（含相依套件，約略）。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：/opt/homebrew/bin/brew install node
+
+[4/11] Java 21（路線規劃用）
+  要做什麼：安裝 Java 21（路線規劃引擎 BRouter 需要）：brew install openjdk@21
+  只給本程式用，不會改系統的 Java 設定（不需要另外執行 Homebrew 提示的 sudo ln 指令）。
+  大概多久、多大：1–3 分鐘，約 330 MB（含相依套件，實測）。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：/opt/homebrew/bin/brew install openjdk@21
+
+[5/11] Tailscale（對外網址）
+  要做什麼：安裝 Tailscale，讓外面的車友與親友用一個 https 網址連到這台 Mac（Tailscale Funnel）。
+  安裝 Tailscale 官方建議的 Standalone 版：brew install --cask tailscale-app
+  （這是 Homebrew 上的官方安裝包，舊名是 tailscale；會要你輸入 Mac 登入密碼。）
+  大概多久、多大：1–2 分鐘，約 75 MB（實測）。
+  裝完要做（安裝精靈會提醒）：打開 Tailscale → 登入（可用 Google 帳號）→ 依畫面允許 VPN 設定。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：/opt/homebrew/bin/brew install --cask tailscale-app
+  
+  下一步請你自己做（只要一次）：
+    1. 打開「應用程式」裡的 Tailscale，選單列會出現 Tailscale 圖示
+    2. 按「Log in」登入（沒有帳號可以用 Google、Microsoft 或 GitHub 帳號建立）
+    3. 依畫面允許「系統延伸功能」與「VPN 設定」
+    對外網址之後在 Cycle God's Eye 的儀表板一鍵打開，不用打指令。
+  要現在打開 Tailscale 嗎？輸入 y 打開，Enter 稍後再說：（自動選：Enter）
+
+[6/11] 程式套件（npm）與桌面程式元件
+  要做什麼：下載本程式用到的套件（npm ci）與桌面程式元件 Electron。
+  大概多久、多大：3–10 分鐘，約 750 MB（套件約 490 MB＋Electron 約 260 MB，實測）。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：npm ci
+  [預覽] 會執行：node node_modules/electron/install.js
+
+[7/11] BRouter 路線規劃引擎與台灣路網
+  要做什麼：下載路線規劃引擎 BRouter 與台灣（含澎湖、金門、馬祖）路網，畫路線時自動貼著道路走。
+  放在專案的 data/brouter/，只在這台 Mac 上執行，不會對外開放。
+  大概多久、多大：1–5 分鐘，約 70 MB（實測）。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：npm run brouter:setup
+
+[8/11] （選用）本機台灣 OSM 資料
+  （選用，預設跳過）建立本機台灣 OpenStreetMap 資料庫。
+  好處：紀念影片的 3D 地圖（建物、道路、地名）改在本機查詢，長路線（約 90 km 以上）也取得齊；
+        沒裝也能用，只是改向公用 Overpass 查詢，忙碌時可能缺資料。
+  會執行：brew install osmium-tool，再 npm run osm:setup（下載 Geofabrik 台灣資料並建庫）。
+  大概多久、多大：5–15 分鐘，約 730 MB（下載檔約 315 MB＋資料庫約 415 MB，實測）。
+  資料更新：之後建議每週執行一次 npm run osm:setup -- --update。
+  輸入 y 再按 Enter 安裝；直接按 Enter 跳過：（自動選：Enter）
+  已跳過（之後可以再執行一次安裝精靈來安裝）
+
+[9/11] 建置網頁
+  要做什麼：把網頁建置好（npm run build），主辦人儀表板、車手與觀戰頁面都靠它。
+  更新程式（git pull）之後再執行一次安裝精靈，會自動重新建置。
+  大概多久、多大：1–2 分鐘，約 15 MB。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：npm run build
+
+[10/11] 建立「Cycle God's Eye」桌面程式
+  要做什麼：在「應用程式」建立「Cycle God's Eye」圖示：~/Applications/Cycle God's Eye.app
+  點開它就會啟動伺服器與路線規劃引擎，並打開主辦人儀表板；結束程式時一起關掉。
+  （這個圖示只是捷徑，程式本體還是在這個專案資料夾，請不要搬動或刪除專案資料夾。）
+  大概多久、多大：幾秒，不到 1 MB。
+  按 Enter 繼續，輸入 s 跳過，q 結束：（自動選：Enter）
+  [預覽] 會執行：bash ~/Documents/cycle-gods-eye-live/scripts/install/make-mac-app.sh --dest ~/Applications --repo ~/Documents/cycle-gods-eye-live
+
+[11/11] 完成
+
+這次的結果：
+  ✓ 系統檢查
+  · Homebrew（軟體安裝工具）（預覽）
+  · Node.js 24 以上（預覽）
+  · Java 21（路線規劃用）（預覽）
+  · Tailscale（對外網址）（預覽）
+  · 程式套件（npm）與桌面程式元件（預覽）
+  · BRouter 路線規劃引擎與台灣路網（預覽）
+  – （選用）本機台灣 OSM 資料（跳過）
+  · 建置網頁（預覽）
+  · 建立「Cycle God's Eye」桌面程式（預覽）
+
+接下來：
+  1. 打開「應用程式」裡的「Cycle God's Eye」（第一次會花 10–30 秒啟動）
+  2. 第一次會進設定精靈：設定主辦人密碼，需要的話填入地圖、氣象等金鑰（每個旁邊都有申請網址）
+  3. 打開 Tailscale 並登入，再到儀表板的系統狀態打開「對外網址」，把網址分享給車友與親友
+  紀錄檔：~/Documents/cycle-gods-eye-live/data/logs/install.log
+
+（預覽模式：以上沒有安裝任何東西。）
+
+（可以關掉這個視窗了）

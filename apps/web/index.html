@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <script>
+      // 預設是淺色（暖白運動）。深色是隱藏選項：網址加 ?theme=dark 會記在 localStorage；?theme=light 清除。
+      (function () {
+        try {
+          var q = new URLSearchParams(location.search).get('theme');
+          if (q === 'dark') localStorage.setItem('cgel.theme', 'dark');
+          else if (q) localStorage.removeItem('cgel.theme');
+          if (localStorage.getItem('cgel.theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        } catch (e) {}
+      })();
+    </script>
+    <title>CycleEagleEye</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

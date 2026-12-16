@@ -1,0 +1,4 @@
+# 本機覆蓋模型（C 方案）不進 git，只保留 .gitignore 與 README.md
+*
+!.gitignore
+!README.md

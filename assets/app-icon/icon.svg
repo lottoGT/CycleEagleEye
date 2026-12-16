@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- CycleEagleEye 程式圖示（本專案原創，MIT）。改完執行 bash assets/app-icon/build-icns.sh 重新產生 AppIcon.icns。 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2a4a"/>
+      <stop offset="1" stop-color="#0b1222"/>
+    </linearGradient>
+    <radialGradient id="iris" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd166"/>
+      <stop offset="0.55" stop-color="#ff8c42"/>
+      <stop offset="1" stop-color="#e4572e"/>
+    </radialGradient>
+  </defs>
+  <!-- macOS 圖示格線：824×824 圓角方塊置中 -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- 車輪：外胎、輪圈、輻條 -->
+  <circle cx="512" cy="512" r="300" fill="none" stroke="#e8eef9" stroke-width="34"/>
+  <circle cx="512" cy="512" r="262" fill="none" stroke="#5b7bb5" stroke-width="10"/>
+  <g stroke="#5b7bb5" stroke-width="8" stroke-linecap="round">
+    <line x1="512" y1="250" x2="512" y2="774"/>
+    <line x1="250" y1="512" x2="774" y2="512"/>
+    <line x1="327" y1="327" x2="697" y2="697"/>
+    <line x1="697" y1="327" x2="327" y2="697"/>
+    <line x1="412" y1="270" x2="612" y2="754"/>
+    <line x1="612" y1="270" x2="412" y2="754"/>
+    <line x1="270" y1="412" x2="754" y2="612"/>
+    <line x1="270" y1="612" x2="754" y2="412"/>
+  </g>
+  <!-- 眼睛：眼白、虹膜、瞳孔、反光 -->
+  <path d="M262 512 Q512 312 762 512 Q512 712 262 512 Z" fill="#f4f7fc" stroke="#0b1222" stroke-width="14"/>
+  <circle cx="512" cy="512" r="112" fill="url(#iris)"/>
+  <circle cx="512" cy="512" r="52" fill="#0b1222"/>
+  <circle cx="545" cy="478" r="20" fill="#ffffff" opacity="0.9"/>
+</svg>

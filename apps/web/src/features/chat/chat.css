@@ -1,0 +1,772 @@
+/* 聊天室共用樣式（觀戰室半透明深淺背景、機械故障提示、對話欄、彈幕） */
+
+/* ── 聊天訊息清單 ── */
+.ch-list-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  color: var(--c-ink);
+}
+
+/* 觀戰室覆蓋模式：平時半透明；有新訊息或觸碰／捲動／移入時 ~150ms 變深，沒人說話 3s 後慢慢變回半透明；文字始終不淡化 */
+.ch-list-wrap[data-variant='overlay'] {
+  border: 1px solid rgb(var(--rgb-tint) / 0.1);
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.34) * var(--panel-solidity-idle)));
+  transition:
+    background-color 700ms ease,
+    border-color 700ms ease,
+    box-shadow 700ms ease,
+    backdrop-filter 700ms ease;
+}
+.ch-list-wrap[data-variant='overlay'][data-bg='active'] {
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.86) * var(--panel-solidity)));
+  border-color: rgb(var(--rgb-tint) / 0.18);
+  box-shadow: 0 8px 24px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    backdrop-filter 150ms ease;
+}
+
+/* 一般面板模式（供 T-24-10 車手／主辦人後台重用） */
+.ch-list-wrap[data-variant='panel'] {
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.92) * var(--panel-solidity)));
+  border: 1px solid rgb(var(--rgb-tint) / 0.14);
+}
+
+.ch-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 6px 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--rgb-tint) / 0.22) transparent;
+}
+
+.ch-items {
+  list-style: none;
+  margin: auto 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ch-empty {
+  margin: auto 0 4px;
+  padding: 2px 4px;
+  font-size: 12px;
+  color: rgb(var(--rgb-body) / 0.78);
+  text-shadow: 0 1px 3px rgb(var(--rgb-shade) / calc(0.9 * var(--text-shade-strength)));
+}
+.ch-empty-err {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-danger-text);
+}
+.ch-retry-btn {
+  padding: 2px 8px;
+  border: 1px solid rgb(var(--rgb-danger-light) / 0.5);
+  border-radius: 4px;
+  background: rgb(var(--rgb-danger-strong) / 0.25);
+  color: var(--c-danger-text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ch-item {
+  padding: 2px 6px;
+  border-radius: 4px;
+  border-left: 2px solid transparent;
+  font-size: 12.5px;
+  line-height: 1.42;
+  word-break: break-word;
+}
+
+/* 各頁共用不透明底色，避免地圖影響可讀性。車手自選色只放圓點。 */
+.ch-sender[data-kind] {
+  background: color-mix(in srgb, var(--ch-tint) var(--ch-strength), var(--surface));
+  color: var(--c-ink);
+  text-shadow: none;
+}
+.ch-sender[data-kind='host'] { --ch-tint: var(--c-warn); --ch-strength: 27%; }
+.ch-sender[data-kind='support'] { --ch-tint: var(--c-info); --ch-strength: 23%; }
+.ch-sender[data-kind='rider'] { --ch-tint: var(--c-ok-fill); --ch-strength: 16%; }
+.ch-sender[data-kind='spectator'] { --ch-tint: var(--c-neutral-mid); --ch-strength: 10%; }
+
+.rd-chat-latest.ch-sender[data-kind] {
+  padding: 3px 5px;
+  border-radius: 4px;
+}
+.ch-badge-spectator {
+  display: inline-block;
+  flex: none;
+  margin-right: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--c-body-soft);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 2px;
+  line-height: 13px;
+}
+
+.ch-item[data-mechanical='true'] {
+  padding: 4px 7px;
+  border-left: 3px solid var(--c-danger-fill);
+  background: color-mix(in srgb, var(--c-danger-fill) 22%, var(--surface));
+  box-shadow: inset 0 0 0 1px rgb(var(--rgb-danger-light) / 0.45);
+  color: var(--c-danger-text);
+  font-weight: 700;
+}
+
+.ch-item-line {
+  display: block;
+  text-shadow: none;
+}
+
+.ch-mech-icon {
+  color: var(--c-warn-text-2);
+  font-weight: 800;
+  margin-right: 4px;
+}
+
+.ch-badge-support {
+  flex: none;
+  padding: 0 3px;
+  margin-right: 4px;
+  background: var(--c-info-wash);
+  border-radius: 4px;
+  text-shadow: none;
+}
+
+.ch-badge-host {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: 1px;
+  margin-right: 4px;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--c-warn);
+  color: var(--c-on-light);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  text-shadow: none;
+}
+
+.ch-rider-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(var(--rgb-shade) / calc(0.6 * var(--shade-strength)));
+}
+
+.ch-name {
+  font-weight: 700;
+  color: var(--c-body-soft);
+}
+.ch-item[data-kind='host'] .ch-name {
+  color: var(--c-ink);
+}
+.ch-name-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+.ch-name-btn:hover {
+  text-decoration: underline;
+}
+
+.ch-colon {
+  color: rgb(var(--rgb-body-soft) / 0.8);
+}
+
+.ch-text {
+  color: var(--c-ink);
+}
+.ch-item[data-mechanical='true'] .ch-text {
+  color: var(--c-warn-text-2);
+}
+
+.ch-time {
+  margin-left: 6px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  color: var(--c-body-soft);
+}
+
+.ch-item-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 4px;
+}
+
+/* 往上捲時浮出的未讀新訊息提示按鈕 */
+.ch-unread-pill {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.7);
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.94) * var(--panel-solidity)));
+  color: var(--c-warn-text);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgb(var(--rgb-shade) / calc(0.55 * var(--shade-strength)));
+}
+.ch-unread-pill:hover {
+  background: rgb(var(--rgb-warn) / 0.22);
+  color: var(--c-warn-text-2);
+}
+.ch-unread-pill:focus-visible {
+  outline: 2px solid var(--c-warn-bright);
+  outline-offset: 2px;
+}
+
+/* ── 機械故障即時提示橫幅 ── */
+.ch-mech-alert {
+  position: absolute;
+  top: 50px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 20px);
+  padding: 5px 8px 5px 12px;
+  border: 1px solid rgb(var(--rgb-danger-light) / 0.85);
+  border-left: 4px solid var(--c-danger-fill);
+  border-radius: 8px;
+  background: rgb(var(--rgb-danger-tint) / 0.94);
+  box-shadow: 0 8px 26px rgb(var(--rgb-shade) / calc(0.6 * var(--shade-strength)));
+  color: var(--c-danger-text);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.ch-mech-alert-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.ch-mech-alert-text {
+  color: var(--c-warn-text-2);
+}
+.ch-mech-alert-cta {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgb(var(--rgb-tint) / 0.16);
+  color: var(--c-ink-strong);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ch-mech-alert-main:hover .ch-mech-alert-cta {
+  background: rgb(var(--rgb-tint) / 0.28);
+}
+.ch-mech-alert-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(var(--rgb-tint) / 0.12);
+  color: var(--c-danger-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  flex: none;
+}
+.ch-mech-alert-close:hover {
+  background: rgb(var(--rgb-tint) / 0.24);
+  color: var(--c-ink-strong);
+}
+
+/* ── 對話輸入欄（Composer） ── */
+.ch-composer-wrap {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  color: var(--c-ink);
+}
+
+.ch-composer-banner {
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  border-bottom: 1px solid rgb(var(--rgb-tint) / 0.1);
+}
+.ch-composer-banner[data-tone='warn'] {
+  background: rgb(var(--rgb-warn-tint) / 0.35);
+  color: var(--c-warn-text-2);
+}
+.ch-composer-banner[data-tone='locked'] {
+  background: rgb(var(--rgb-danger-tint) / 0.5);
+  color: var(--c-danger-text);
+}
+
+.ch-nick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgb(var(--rgb-panel) / calc(1 - (1 - 0.98) * var(--panel-solidity)));
+  border-bottom: 1px solid rgb(var(--rgb-warn) / 0.4);
+  font-size: 12px;
+}
+.ch-nick-label {
+  color: var(--c-warn-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ch-nick-input {
+  flex: 1 1 130px;
+  min-width: 110px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgb(var(--rgb-warn) / 0.55);
+  border-radius: 5px;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.9) * var(--panel-solidity)));
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 13px;
+}
+.ch-nick-input:focus {
+  outline: 2px solid var(--c-warn-bright);
+  outline-offset: -1px;
+}
+.ch-nick-err {
+  color: var(--c-danger-text);
+  font-size: 11.5px;
+}
+.ch-nick-confirm,
+.ch-nick-cancel {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 5px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ch-nick-confirm {
+  border: 1px solid var(--c-warn);
+  background: var(--c-warn);
+  color: var(--c-on-light);
+}
+.ch-nick-confirm:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ch-nick-cancel {
+  border: 1px solid rgb(var(--rgb-tint) / 0.18);
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--c-body-soft);
+}
+
+.ch-composer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  min-height: 46px;
+}
+
+.ch-nick-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 116px;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.16);
+  border-radius: 6px;
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--c-body);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ch-nick-pill:hover:not(:disabled) {
+  border-color: var(--c-warn);
+  color: var(--c-warn-text);
+}
+.ch-nick-pill:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ch-nick-pill-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-nick-pill-edit {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.ch-input-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px 0 10px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.18);
+  border-radius: 6px;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.85) * var(--panel-solidity)));
+}
+.ch-input-box:focus-within {
+  border-color: var(--c-warn);
+  box-shadow: 0 0 0 1px rgb(var(--rgb-warn) / 0.35);
+}
+.ch-composer-wrap[data-disabled='true'] .ch-input-box {
+  opacity: 0.55;
+}
+
+.ch-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.ch-input::placeholder {
+  color: rgb(var(--rgb-muted) / 0.78);
+}
+
+.ch-counter {
+  flex: none;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 10.5px;
+  color: rgb(var(--rgb-muted) / 0.95);
+}
+.ch-counter[data-near='true'] {
+  color: var(--c-warn-text);
+  font-weight: 700;
+}
+
+.ch-danmaku-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgb(var(--rgb-tint) / 0.18);
+  border-radius: 6px;
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--c-muted);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ch-danmaku-toggle[data-enabled='true'] {
+  border-color: rgb(var(--rgb-warn) / 0.7);
+  background: rgb(var(--rgb-warn) / 0.2);
+  color: var(--c-warn-text);
+}
+.ch-danmaku-toggle:hover {
+  border-color: var(--c-warn-bright);
+}
+.ch-danmaku-toggle:focus-visible,
+.ch-send-btn:focus-visible,
+.ch-nick-pill:focus-visible,
+.ch-kb-cancel:focus-visible {
+  outline: 2px solid var(--c-warn-bright);
+  outline-offset: 1px;
+}
+
+.ch-send-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--c-warn);
+  border-radius: 6px;
+  background: var(--c-warn);
+  color: var(--c-on-light);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ch-send-btn:hover:not(:disabled) {
+  background: var(--c-warn-bright);
+}
+.ch-send-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ch-kb-cancel {
+  flex: none;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.22);
+  border-radius: 6px;
+  background: rgb(var(--rgb-tint) / 0.08);
+  color: var(--c-body);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── 車手訊息彈幕層（最多 3 條軌道，7 秒從右往左飄過，避開左側名次圖卡） ── */
+.ch-danmaku-layer {
+  position: absolute;
+  top: 84px;
+  left: 244px;
+  right: 10px;
+  height: 114px;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ch-danmaku-layer[data-reduced='true'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  overflow: visible;
+}
+
+@keyframes ch-danmaku-fly {
+  from {
+    left: 100%;
+    transform: translateX(0);
+  }
+  to {
+    left: 0;
+    transform: translateX(-100%);
+  }
+}
+
+.ch-danmaku-item,
+.ch-danmaku-static {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px 0 8px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.16);
+  border-radius: 999px;
+  background: rgb(var(--rgb-panel-deep) / calc(1 - (1 - 0.8) * var(--panel-solidity)));
+  box-shadow: 0 4px 16px rgb(var(--rgb-shade) / calc(0.5 * var(--shade-strength)));
+  color: var(--c-ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(var(--rgb-shade) / calc(0.9 * var(--text-shade-strength)));
+}
+
+.ch-danmaku-item {
+  position: absolute;
+  top: calc(var(--ch-lane, 0) * 36px);
+  left: 100%;
+  animation-name: ch-danmaku-fly;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: left, transform;
+}
+
+.ch-danmaku-item[data-mechanical='true'],
+.ch-danmaku-static[data-mechanical='true'] {
+  border-color: rgb(var(--rgb-danger-light) / 0.85);
+  background: rgb(var(--rgb-danger-tint) / 0.9);
+  color: var(--c-warn-text-2);
+}
+
+.ch-danmaku-bar {
+  width: 4px;
+  height: 14px;
+  border-radius: 2px;
+  transform: skewX(-10deg);
+  flex: none;
+}
+
+.ch-danmaku-warn {
+  color: var(--c-warn-text-2);
+}
+
+.ch-danmaku-name {
+  font-weight: 800;
+}
+
+.ch-danmaku-text {
+  color: var(--c-ink-strong);
+}
+.ch-danmaku-item[data-mechanical='true'] .ch-danmaku-text,
+.ch-danmaku-static[data-mechanical='true'] .ch-danmaku-text {
+  color: var(--c-warn-text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ch-list-wrap[data-variant='overlay'],
+  .ch-list-wrap[data-variant='overlay'][data-bg='active'] {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/*
+ * iPhone Safari 對字級小於 16px 的輸入框會自動放大整頁，讓介面跑出畫面外。
+ * 聊天的輸入框一律 16px（觀戰室、車手頁、主辦人後台共用）。
+ */
+.ch-input,
+.ch-nick-input {
+  font-size: 16px;
+}
+
+/* ── 手機直式 1/4 緊湊樣式：單行訊息、小行距與時間、精簡輸入列 ── */
+.ch-list-wrap.ch-list-compact .ch-scroll {
+  padding: 3px 6px;
+}
+.ch-list-wrap.ch-list-compact .ch-items {
+  gap: 2px;
+}
+.ch-list-wrap.ch-list-compact .ch-item {
+  padding: 1px 4px;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.ch-list-wrap.ch-list-compact .ch-item[data-mechanical='true'] {
+  padding: 1px 5px;
+}
+.ch-list-wrap.ch-list-compact .ch-item-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.ch-list-wrap.ch-list-compact .ch-mech-icon,
+.ch-list-wrap.ch-list-compact .ch-badge-host,
+.ch-list-wrap.ch-list-compact .ch-rider-dot,
+.ch-list-wrap.ch-list-compact .ch-colon,
+.ch-list-wrap.ch-list-compact .ch-time,
+.ch-list-wrap.ch-list-compact .ch-item-actions {
+  flex: none;
+}
+.ch-list-wrap.ch-list-compact .ch-name {
+  flex: 0 0 auto;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-list-wrap.ch-list-compact .ch-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ch-list-wrap.ch-list-compact .ch-time {
+  margin-left: 4px;
+  font-size: 9px;
+}
+.ch-list-wrap.ch-list-compact .ch-unread-pill {
+  bottom: 4px;
+  padding: 2px 9px;
+  font-size: 11px;
+}
+
+.ch-composer-wrap.ch-composer-compact .ch-composer {
+  min-height: 32px;
+  padding: 2px 0;
+  gap: 4px;
+}
+.ch-composer-wrap.ch-composer-compact .ch-nick-pill {
+  width: 30px;
+  max-width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+}
+.ch-composer-wrap.ch-composer-compact .ch-nick-pill-name {
+  display: none;
+}
+.ch-composer-wrap.ch-composer-compact .ch-nick-pill-edit {
+  font-size: 13px;
+  opacity: 0.9;
+}
+.ch-composer-wrap.ch-composer-compact .ch-input-box {
+  height: 30px;
+  padding: 0 6px 0 8px;
+  gap: 4px;
+}
+.ch-composer-wrap.ch-composer-compact .ch-counter {
+  font-size: 9.5px;
+}
+.ch-composer-wrap.ch-composer-compact .ch-danmaku-toggle {
+  width: 30px;
+  height: 30px;
+  font-size: 13.5px;
+}
+.ch-composer-wrap.ch-composer-compact .ch-send-btn {
+  width: 32px;
+  height: 30px;
+  font-size: 14px;
+}
+.ch-composer-wrap.ch-composer-compact .ch-nick-bar {
+  padding: 4px 6px;
+  gap: 4px;
+}

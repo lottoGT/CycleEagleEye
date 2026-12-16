@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 沿線地點圖示（T-20261123-01）：底色照 web CATEGORY_STYLE；幾何形狀代替「水」字。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp" android:height="28dp" android:viewportWidth="28" android:viewportHeight="28">
+    <path android:fillColor="#0891B2" android:strokeColor="#FFFFFF" android:strokeWidth="2.5"
+        android:pathData="M14,2.5a11.5,11.5 0,1 1,0 23a11.5,11.5 0,1 1,0 -23z" />
+    <!-- 水滴 -->
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M14,8.2c2.6,3 4.3,5.4 4.3,7.5a4.3,4.3 0,1 1,-8.6 0c0,-2.1 1.7,-4.5 4.3,-7.5z" />
+</vector>

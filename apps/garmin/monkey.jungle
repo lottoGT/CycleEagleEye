@@ -1,0 +1,11 @@
+project.manifest = manifest.xml
+base.resourcePath = $(base.resourcePath);resources-generated
+
+# CIQ 3.3 devices use the legacy bitmap and networking APIs.
+base.excludeAnnotations = ciq3
+edge530.excludeAnnotations = modern
+edge830.excludeAnnotations = modern
+edge1030plus.excludeAnnotations = modern
+edge530.sourcePath = $(base.sourcePath);source-ciq3
+edge830.sourcePath = $(base.sourcePath);source-ciq3
+edge1030plus.sourcePath = $(base.sourcePath);source-ciq3

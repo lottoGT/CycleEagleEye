@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 800" width="480" height="800" role="img" aria-label="車錶擴充功能畫面示意：找到約騎觀戰（已安裝）並點選開啟">
+  <defs>
+    <style>
+      .t { font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    </style>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- 車錶深色底 -->
+  <rect width="480" height="800" fill="#090D14" />
+
+  <!-- 頂部標題列 -->
+  <rect width="480" height="108" fill="#111827" />
+  <line x1="0" y1="108" x2="480" y2="108" stroke="#1F2937" stroke-width="2" />
+  <text x="28" y="68" fill="#F8FAFC" font-size="34" font-weight="700" class="t">擴充功能</text>
+  <rect x="372" y="38" width="82" height="34" rx="17" fill="#1E293B" stroke="#334155" stroke-width="1.5" />
+  <text x="413" y="61" fill="#94A3B8" font-size="16" font-weight="600" text-anchor="middle" class="t">示意圖</text>
+
+  <!-- 列表項目 1：約騎觀戰（CycleEagleEye） -->
+  <g transform="translate(22, 138)">
+    <rect width="436" height="156" rx="18" fill="#131C2B" stroke="#38BDF8" stroke-width="2.5" />
+
+    <!-- 自家 CycleEagleEye 圖示（眼睛 + 車輪） -->
+    <g transform="translate(24, 44)">
+      <rect width="68" height="68" rx="16" fill="#0B1220" stroke="#1E3A5F" stroke-width="2" />
+      <circle cx="34" cy="34" r="21" fill="none" stroke="#38BDF8" stroke-width="4.5" />
+      <circle cx="34" cy="34" r="8" fill="#38BDF8" />
+    </g>
+
+    <!-- 名稱與狀態 -->
+    <text x="110" y="66" fill="#F8FAFC" font-size="27" font-weight="700" class="t">約騎觀戰</text>
+    <text x="110" y="96" fill="#94A3B8" font-size="16" font-weight="500" class="t">CycleEagleEye</text>
+    <text x="110" y="130" fill="#4ADE80" font-size="19" font-weight="700" class="t">✓ 已安裝</text>
+
+    <!-- 開啟按鈕 -->
+    <rect x="312" y="46" width="104" height="64" rx="14" fill="#0284C7" />
+    <text x="364" y="87" fill="#FFFFFF" font-size="24" font-weight="700" text-anchor="middle" class="t">開啟</text>
+
+    <!-- 醒目標示框：框住「開啟」按鈕 -->
+    <rect x="304" y="38" width="120" height="80" rx="18" fill="none" stroke="#FACC15" stroke-width="4.5" filter="url(#glow)" />
+  </g>
+
+  <!-- 醒目箭頭與指引標籤：指向「開啟」按鈕 -->
+  <g>
+    <!-- 向下再轉向上的指向箭頭 -->
+    <path d="M 386 356 L 386 276" fill="none" stroke="#FACC15" stroke-width="6" stroke-linecap="round" />
+    <path d="M 366 296 L 386 272 L 406 296" fill="none" stroke="#FACC15" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+    <rect x="242" y="356" width="212" height="58" rx="29" fill="#FACC15" />
+    <text x="348" y="393" fill="#0F172A" font-size="24" font-weight="800" text-anchor="middle" class="t">點「開啟」進入</text>
+  </g>
+
+  <!-- 其他已安裝項目（通用佔位列，不含任何第三方商標） -->
+  <g transform="translate(22, 452)" opacity="0.45">
+    <rect width="436" height="106" rx="16" fill="#111827" stroke="#1F2937" stroke-width="2" />
+    <rect x="24" y="25" width="56" height="56" rx="14" fill="#1F2937" />
+    <rect x="98" y="33" width="156" height="18" rx="9" fill="#334155" />
+    <rect x="98" y="62" width="96" height="14" rx="7" fill="#1E293B" />
+    <rect x="336" y="33" width="76" height="40" rx="10" fill="#1E293B" />
+  </g>
+
+  <g transform="translate(22, 576)" opacity="0.3">
+    <rect width="436" height="106" rx="16" fill="#111827" stroke="#1F2937" stroke-width="2" />
+    <rect x="24" y="25" width="56" height="56" rx="14" fill="#1F2937" />
+    <rect x="98" y="33" width="132" height="18" rx="9" fill="#334155" />
+    <rect x="98" y="62" width="112" height="14" rx="7" fill="#1E293B" />
+    <rect x="336" y="33" width="76" height="40" rx="10" fill="#1E293B" />
+  </g>
+
+  <!-- 左下角系統返回鍵輪廓（通用半圓箭頭） -->
+  <g transform="translate(0, 678)">
+    <path d="M 0 0 L 56 0 A 48 48 0 0 1 56 96 L 0 96 Z" fill="#E2E8F0" stroke="#94A3B8" stroke-width="2" />
+    <path d="M 66 48 L 28 48 M 44 32 L 28 48 L 44 64" fill="none" stroke="#0F172A" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+  </g>
+</svg>
