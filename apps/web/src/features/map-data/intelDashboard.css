@@ -884,3 +884,500 @@
 .id-panel .md-muted {
   font-size: 14px;
 }
+
+/* ── 電腦寬螢幕戰情室版面（>= 1200 px 橫式） ── */
+.id-root[data-intel-mode='war-room'] .id-workspace {
+  display: grid;
+  grid-template-columns: clamp(264px, 20.5vw, 336px) minmax(0, 1fr) clamp(288px, 22vw, 368px);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'left map right';
+}
+.id-root[data-intel-mode='war-room'][data-sidebar-collapsed='true'] .id-workspace {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'map';
+}
+.id-root[data-intel-mode='war-room'] .id-map-stage {
+  grid-area: map;
+  min-width: 0;
+  min-height: 0;
+}
+.id-root[data-intel-mode='war-room'] .id-war-rail {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  overflow: hidden;
+  z-index: 5;
+}
+.id-root[data-intel-mode='war-room'] .id-war-left {
+  grid-area: left;
+  border-right: 1px solid var(--border);
+  padding: 8px;
+  gap: 8px;
+}
+.id-root[data-intel-mode='war-room'] .id-war-right {
+  grid-area: right;
+  border-left: 1px solid var(--border);
+}
+.id-root[data-intel-mode='war-room'][data-sidebar-collapsed='true'] .id-war-rail {
+  display: none;
+}
+
+.id-war-rail-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.id-war-rail-top .id-sidebar-heading {
+  font-size: 14.5px;
+}
+.id-war-rail-top .id-collapse-btn {
+  min-height: 28px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+.id-war-rail-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+/* 戰情室左右欄內卡片（上主下副，各自獨立捲動，任一收合時另一張卡撐滿） */
+.id-war-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px rgb(var(--rgb-shade) / 0.05);
+  overflow: hidden;
+}
+.id-war-pane[data-pane-role='primary'] {
+  flex: 1.35 1 0;
+}
+.id-war-pane[data-pane-role='secondary'] {
+  flex: 1 1 0;
+}
+.id-war-pane[data-collapsed='true'] {
+  flex: 0 0 auto;
+}
+.id-war-pane-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--c-raised);
+  border-bottom: 1px solid transparent;
+}
+.id-war-pane[data-collapsed='false'] .id-war-pane-head {
+  border-bottom-color: var(--border);
+}
+.id-war-pane-toggle {
+  padding: 8px 10px;
+}
+.id-war-pane-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--c-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.id-war-pane-tabs {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.id-war-pane-tabs::-webkit-scrollbar {
+  display: none;
+}
+.id-war-pane-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 9px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--c-body-soft);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.id-war-pane-tab:hover {
+  background: rgb(var(--rgb-tint) / 0.05);
+  color: var(--c-ink);
+}
+.id-war-pane-tab[aria-selected='true'] {
+  border-color: var(--accent);
+  background: var(--c-accent-wash);
+  color: var(--c-accent-text);
+}
+.id-war-pane-tab:focus-visible,
+.id-war-pane-collapse-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.id-war-pane-tab-badge {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgb(var(--rgb-tint) / 0.08);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.id-war-pane-collapse-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+.id-war-pane-collapse-btn:hover {
+  background: rgb(var(--rgb-tint) / 0.06);
+  color: var(--c-ink);
+}
+.id-war-pane-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 戰情室左右欄內 CCTV 卡片略微收緊字級與內距，讓攝影機畫面一打開就清楚顯示 */
+.id-root[data-intel-mode='war-room'] .id-cctv-card-head {
+  padding: 6px 8px;
+}
+.id-root[data-intel-mode='war-room'] .id-cctv-card-name {
+  font-size: 14px;
+}
+.id-root[data-intel-mode='war-room'] .id-cctv-card-meta {
+  font-size: 12px;
+}
+.id-root[data-intel-mode='war-room'] .id-cctv-card-foot {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.id-root[data-intel-mode='war-room'] .id-cctv-card-foot > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.id-root[data-intel-mode='war-room'] .id-cctv-card-foot > span:last-child {
+  flex: none;
+  white-space: nowrap;
+}
+.id-root[data-intel-mode='war-room'] .id-cctv-empty-msg {
+  font-size: 14px;
+}
+.id-root[data-intel-mode='war-room'] .id-ranking-wrap .sp-name {
+  font-size: 14px;
+}
+.id-root[data-intel-mode='war-room'] .id-ranking-wrap .sp-gap {
+  font-size: 13px;
+}
+.id-root[data-intel-mode='war-room'] .id-ranking-wrap .sp-row-metrics {
+  font-size: 12px;
+}
+
+/* ── 戰情室下方固定聊天室（觀戰室主要互動區：>= 30% 高度、大字級、明顯新訊息提示） ── */
+.id-war-chat-dock {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-top: 2px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  box-shadow: 0 -6px 20px rgb(var(--rgb-shade) / 0.1);
+  z-index: 7;
+  min-height: 0;
+  overflow: hidden;
+  transition: border-top-color 180ms ease;
+}
+.id-war-chat-dock[data-collapsed='true'] {
+  height: auto;
+}
+.id-war-chat-dock[data-flash='true'],
+.id-war-chat-dock[data-has-unread='true'] {
+  border-top-color: var(--accent);
+}
+@keyframes id-war-chat-pulse {
+  0% {
+    background: color-mix(in srgb, var(--accent) 26%, var(--c-raised));
+  }
+  100% {
+    background: var(--c-raised);
+  }
+}
+.id-war-chat-dock[data-flash='true'] .id-war-chat-head {
+  animation: id-war-chat-pulse 1.1s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .id-war-chat-dock[data-flash='true'] .id-war-chat-head {
+    animation: none;
+    background: color-mix(in srgb, var(--accent) 16%, var(--c-raised));
+  }
+}
+.id-war-chat-resizer {
+  flex: none;
+  height: 9px;
+  background: var(--c-raised);
+  border-bottom: 1px solid var(--border);
+  cursor: ns-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.id-war-chat-resizer:hover,
+.id-war-chat-dock[data-resizing='true'] .id-war-chat-resizer {
+  background: var(--c-accent-wash);
+  border-bottom-color: var(--accent);
+}
+.id-war-chat-resizer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.id-war-chat-resizer:hover .id-panel-resizer-grip,
+.id-war-chat-dock[data-resizing='true'] .id-panel-resizer-grip {
+  background: var(--accent);
+}
+.id-war-chat-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 14px;
+  background: var(--c-raised);
+  border-bottom: 1px solid var(--border);
+}
+.id-war-chat-dock[data-collapsed='true'] .id-war-chat-head {
+  border-bottom-color: transparent;
+}
+.id-war-chat-title-group {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.id-war-chat-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--c-ink);
+  white-space: nowrap;
+}
+.id-war-chat-unread {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--c-on-accent);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(var(--rgb-accent) / 0.35);
+}
+.id-war-chat-preview {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 14px;
+  color: var(--c-body-soft);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.id-war-chat-preview-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.id-war-chat-toggle {
+  margin-left: auto;
+  min-height: 28px;
+  padding: 3px 11px;
+  font-size: 12.5px;
+}
+.id-war-chat-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 14px 8px;
+  background: var(--bg);
+}
+.id-war-chat-messages {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.id-war-chat-messages .ch-list-wrap {
+  height: 100%;
+  min-height: 0;
+}
+.id-war-chat-messages .ch-scroll {
+  padding: 8px 10px;
+}
+.id-war-chat-messages .ch-items {
+  gap: 6px;
+}
+.id-war-chat-messages .ch-item {
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 15.5px;
+  line-height: 1.5;
+}
+.id-war-chat-messages .ch-badge-host {
+  font-size: 11.5px;
+  line-height: 18px;
+  padding: 0 6px;
+}
+.id-war-chat-messages .ch-badge-spectator {
+  font-size: 11.5px;
+  line-height: 16px;
+  padding: 0 4px;
+}
+.id-war-chat-messages .ch-rider-dot {
+  width: 9px;
+  height: 9px;
+}
+.id-war-chat-messages .ch-time {
+  font-size: 12px;
+  margin-left: 8px;
+}
+.id-war-chat-messages .ch-empty {
+  font-size: 14.5px;
+}
+.id-war-chat-composer {
+  flex: none;
+}
+.id-war-chat-composer .ch-composer {
+  padding: 4px 0 2px;
+  min-height: 46px;
+  gap: 8px;
+}
+.id-war-chat-composer .ch-input-box {
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border-radius: 8px;
+}
+.id-war-chat-composer .ch-input {
+  font-size: 15px;
+}
+.id-war-chat-composer .ch-nick-pill,
+.id-war-chat-composer .ch-danmaku-toggle,
+.id-war-chat-composer .ch-send-btn {
+  height: 40px;
+  border-radius: 8px;
+}
+.id-war-chat-composer .ch-nick-pill {
+  font-size: 13.5px;
+  padding: 0 12px;
+  max-width: 140px;
+}
+.id-war-chat-composer .ch-send-btn {
+  width: 44px;
+  font-size: 18px;
+}
+
+/* ── 手機全地圖模式底部「快速開聊天室」加強入口（不改動地圖區與既有三段式把手） ── */
+.id-mobile-handle-bar {
+  flex: none;
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  background: var(--c-raised);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 6;
+}
+.id-mobile-handle-bar .id-stacked-handle {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 36px;
+  border-top: 0;
+  border-bottom: 0;
+}
+.id-mobile-chat-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-left: 1px solid var(--border);
+  background: var(--accent);
+  color: var(--c-on-accent);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.id-mobile-chat-cta:active {
+  filter: brightness(0.95);
+}
+.id-mobile-chat-cta:focus-visible {
+  outline: 2px solid var(--c-ink);
+  outline-offset: -2px;
+}
+.id-mobile-chat-cta-badge,
+.id-mobile-chat-cta-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.id-mobile-chat-cta-badge {
+  background: var(--surface);
+  color: var(--accent);
+}
+.id-mobile-chat-cta-count {
+  background: rgb(0 0 0 / 0.18);
+  color: var(--c-on-accent);
+}

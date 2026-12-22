@@ -172,9 +172,8 @@ export function ConvenienceStore({ seed }: AssetRenderProps) {
 // ───────────────────────── 2. 檳榔攤（玻璃小亭＋霓虹燈條） ─────────────────────────
 
 const BETEL_NEON_PALETTES = [
-  { primary: '#ff5ea8', secondary: '#45e5e0', body: '#e8f1ee' }, // 粉紅＋青綠霓虹
+  { primary: '#ff5ea8', secondary: '#49ffad', body: '#e8f1ee' }, // 粉紅＋青綠霓虹
   { primary: '#49e08d', secondary: '#ff6e9c', body: '#eef2e8' }, // 翠綠＋桃紅霓虹
-  { primary: '#ffb347', secondary: '#4bd8f5', body: '#f4efe6' }, // 琥珀＋冰藍霓虹
 ] as const;
 
 export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
@@ -192,7 +191,8 @@ export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
       basePanel: createPainterlyMaterial(pal.body),
       frame: createPainterlyMaterial('#708596'),
       glass: new THREE.MeshToonMaterial({
-        color: '#b8e8ee',
+        color: '#8ad7de',
+        depthWrite: false,
         transparent: true,
         opacity: 0.48,
         side: THREE.DoubleSide,
@@ -200,21 +200,17 @@ export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
       counter: createPainterlyMaterial('#d9a06c'),
       lamp: createPainterlyMaterial('#fff4c4', { emissive: '#ffdf88', emissiveIntensity: 0.7 }),
       roof: createPainterlyMaterial('#628196', { map: roofTex }),
-      neonA: new THREE.MeshBasicMaterial({ color: pal.primary }),
-      neonB: new THREE.MeshBasicMaterial({ color: pal.secondary }),
+      neonA: new THREE.MeshStandardMaterial({ color: '#291828', emissive: pal.primary }),
+      neonB: new THREE.MeshStandardMaterial({ color: '#192b28', emissive: pal.secondary }),
       stool: createPainterlyMaterial('#d96859'),
       umbrella: createPainterlyMaterial('#4b9e8e'),
     };
   }, [pal.body, pal.primary, pal.secondary, seed]);
   useDisposeMaterials(mats);
 
-  // 隨 frame 微調霓虹色亮度
-  useMemo(() => {
-    const cA = new THREE.Color(pal.primary).multiplyScalar(0.85 + pulseA * 0.25);
-    const cB = new THREE.Color(pal.secondary).multiplyScalar(0.85 + pulseB * 0.25);
-    mats.neonA.color.copy(cA);
-    mats.neonB.color.copy(cB);
-  }, [mats.neonA, mats.neonB, pal.primary, pal.secondary, pulseA, pulseB]);
+  // 所有同色燈管共用一個自發光材質，亮度只取決於當前格。
+  mats.neonA.emissiveIntensity = 0.95 + pulseA * 0.45;
+  mats.neonB.emissiveIntensity = 0.95 + pulseB * 0.45;
 
   return (
     <group>
@@ -252,6 +248,34 @@ export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
         <boxGeometry args={[2.0, 1.35, 0.08]} />
       </mesh>
 
+      {/* 滑窗鋁框、三面包角燈管與窗台 */}
+      <mesh position={[0.27, 1.82, 0.86]} material={mats.frame}>
+        <boxGeometry args={[0.055, 1.32, 0.06]} />
+      </mesh>
+      <mesh position={[0, 1.14, 0.94]} material={mats.frame}>
+        <boxGeometry args={[2.35, 0.13, 0.37]} />
+      </mesh>
+      <mesh position={[0, 1.15, 1.13]} material={mats.neonA}>
+        <boxGeometry args={[2.36, 0.078, 0.045]} />
+      </mesh>
+      <mesh position={[0, 0.38, 0.9]} material={mats.neonB}>
+        <boxGeometry args={[2.17, 0.065, 0.06]} />
+      </mesh>
+      {[-1, 1].map(side => (
+        <group key={side}>
+          {[1.15, 2.46].map(y => (
+            <mesh key={y} position={[side * 1.09, y, -0.03]} material={mats.neonA}>
+              <boxGeometry args={[0.065, 0.075, 1.93]} />
+            </mesh>
+          ))}
+          <mesh position={[side * 1.09, 1.8, -0.95]} material={mats.neonB}>
+            <boxGeometry args={[0.065, 1.36, 0.065]} />
+          </mesh>
+          <mesh position={[side * 0.14, 2.7, 0.95]} material={mats.frame}>
+            <boxGeometry args={[0.04, 0.34, 0.04]} />
+          </mesh>
+        </group>
+      ))}
       {/* 室內櫃台與暖光吊燈 */}
       <BeveledBlock size={[1.55, 0.12, 0.55]} position={[0, 1.15, 0.42]} bevel={0.03} material={mats.counter} />
       <mesh position={[0, 2.38, 0]} material={mats.lamp}>
@@ -272,8 +296,8 @@ export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
       </mesh>
       {([-1, 1] as const).map((side) => (
         <group key={side}>
-          <mesh position={[side * 1.12, 1.68, 0.88]} material={mats.neonB}>
-            <cylinderGeometry args={[0.032, 0.032, 1.55, 8]} />
+          <mesh position={[side * 1.09, 1.42, 0.91]} material={mats.neonB}>
+            <boxGeometry args={[0.076, 2.13, 0.076]} />
           </mesh>
           <mesh position={[side * 1.42, 2.68, 0.02]} rotation={[0.14, 0, 0]} material={mats.neonA}>
             <boxGeometry args={[0.06, 0.06, 2.55]} />
@@ -306,6 +330,38 @@ export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
   );
 }
 
+/** 窗帶、包邊與浪板共用素材原型，RoadsideModels 按材質合批。 */
+function TinAddition({ roof, seed }: { roof: NonNullable<AssetRenderProps['roof']>; seed: number }) {
+  const { x, y, z, width: w, depth: d } = roof;
+  const mats = useMemo(() => ({
+    sheet: createPainterlyMaterial(seed === 1 ? '#367ca5' : '#788997'),
+    rib: createPainterlyMaterial(seed === 1 ? '#70aed1' : '#a3b4bc'),
+    wall: createPainterlyMaterial('#e0ded1'),
+    glass: createPainterlyMaterial('#48778b'),
+  }), [seed]);
+  useDisposeMaterials(mats);
+  return (
+    <group position={[x, y, z]}>
+      <mesh position={[0, 0.98, 0]} material={mats.wall}>
+        <boxGeometry args={[w - 0.42, 2, d - 0.42]} />
+      </mesh>
+      {[-1, 0, 1].map(i => (
+        <mesh key={i} position={[i * w * 0.22, 1.14, d / 2 - 0.21]} material={mats.glass}>
+          <boxGeometry args={[w * 0.20, 0.78, 0.06]} />
+        </mesh>
+      ))}
+      <group position={[0, 2, 0]} rotation={[0.06, 0, 0]}>
+        <mesh material={mats.sheet}><boxGeometry args={[w, 0.32, d]} /></mesh>
+        {Array.from({ length: 21 }, (_, i) => (
+          <mesh key={i} position={[(i - 10) * (w - 0.12) / 20, 0.165, 0]} material={mats.rib}>
+            <boxGeometry args={[0.065, 0.072, d]} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 // ───────────────────────── 3. 透天厝・經典三層（騎樓＋鐵窗＋水塔） ─────────────────────────
 
 const TOWNHOUSE_CLASSIC_PALETTES = [
@@ -314,7 +370,7 @@ const TOWNHOUSE_CLASSIC_PALETTES = [
   { wall: '#d6dfd3', grout: '#9ea99a', trim: '#c7885a', roof: '#607587' }, // 淡灰綠
 ] as const;
 
-export function TownhouseClassic({ seed }: AssetRenderProps) {
+export function TownhouseClassic({ seed, roof }: AssetRenderProps) {
   const pal = pickBySeed(TOWNHOUSE_CLASSIC_PALETTES, seed, 53);
   const tankOnRight = randBySeed(seed, 59) > 0.5;
 
@@ -404,12 +460,14 @@ export function TownhouseClassic({ seed }: AssetRenderProps) {
 
       {/* 頂樓女兒牆、加蓋小斜頂與不鏽鋼水塔 */}
       <BeveledBlock size={[5.28, 0.34, 6.52]} position={[0, 6.45, -0.1]} bevel={0.04} material={mats.cream} />
-      <group position={[0, 6.55, -1.05]}>
-        <BeveledBlock size={[4.2, 0.82, 3.4]} position={[0, 0.41, 0]} bevel={0.05} material={mats.cream} />
-        <mesh position={[0, 0.92, 0.05]} rotation={[0.12, 0, 0]} material={mats.roof}>
-          <boxGeometry args={[4.6, 0.1, 3.9]} />
-        </mesh>
-      </group>
+      {roof ? <TinAddition roof={roof} seed={seed} /> : (
+        <group position={[0, 6.55, -1.05]}>
+          <BeveledBlock size={[4.2, 0.82, 3.4]} position={[0, 0.41, 0]} bevel={0.05} material={mats.cream} />
+          <mesh position={[0, 0.92, 0.05]} rotation={[0.12, 0, 0]} material={mats.roof}>
+            <boxGeometry args={[4.6, 0.1, 3.9]} />
+          </mesh>
+        </group>
+      )}
       <RooftopWaterTank
         position={[tankOnRight ? 1.45 : -1.45, 6.58, 1.65]}
         scale={0.85}
@@ -428,7 +486,7 @@ const TOWNHOUSE_BALCONY_PALETTES = [
   { wall: '#e6e0ee', accent: '#7c8db3', roof: '#5b6f91' }, // 柔霧紫灰＋灰藍簷
 ] as const;
 
-export function TownhouseBalcony({ seed }: AssetRenderProps) {
+export function TownhouseBalcony({ seed, roof, externalUnits }: AssetRenderProps) {
   const pal = pickBySeed(TOWNHOUSE_BALCONY_PALETTES, seed, 71);
   const doorOnLeft = randBySeed(seed, 79) > 0.5;
 
@@ -526,18 +584,24 @@ export function TownhouseBalcony({ seed }: AssetRenderProps) {
       ))}
 
       {/* 外掛冷氣機 */}
-      <AcUnit position={[2.54, 3.1, 0.8]} rotationY={Math.PI / 2} bodyMat={mats.acBody} grilleMat={mats.railing} />
-      <AcUnit position={[2.54, 4.8, 0.8]} rotationY={Math.PI / 2} bodyMat={mats.acBody} grilleMat={mats.railing} />
+      {!externalUnits && (
+        <>
+          <AcUnit position={[2.54, 3.1, 0.8]} rotationY={Math.PI / 2} bodyMat={mats.acBody} grilleMat={mats.railing} />
+          <AcUnit position={[2.54, 4.8, 0.8]} rotationY={Math.PI / 2} bodyMat={mats.acBody} grilleMat={mats.railing} />
+        </>
+      )}
 
       {/* 柔和斜瓦雙坡屋頂 */}
-      <GableRoof
-        width={5.0}
-        depth={6.15}
-        ridgeHeight={1.08}
-        position={[0, 5.72, -0.2]}
-        roofMat={mats.roof}
-        gableMat={mats.wall}
-      />
+      {roof ? <TinAddition roof={roof} seed={seed} /> : (
+        <GableRoof
+          width={5.0}
+          depth={6.15}
+          ridgeHeight={1.08}
+          position={[0, 5.72, -0.2]}
+          roofMat={mats.roof}
+          gableMat={mats.wall}
+        />
+      )}
     </group>
   );
 }
@@ -550,7 +614,7 @@ const TOWNHOUSE_CORNER_PALETTES = [
   { wall: '#ecd8cf', band: '#a87066', awningA: '#e0a54a', awningB: '#faf5ea' },
 ] as const;
 
-export function TownhouseCorner({ seed }: AssetRenderProps) {
+export function TownhouseCorner({ seed, roof, externalUnits }: AssetRenderProps) {
   const pal = pickBySeed(TOWNHOUSE_CORNER_PALETTES, seed, 89);
 
   const mats = useMemo(() => {
@@ -610,18 +674,22 @@ export function TownhouseCorner({ seed }: AssetRenderProps) {
             </mesh>
           ))}
           {/* 左側小冷氣 */}
-          <AcUnit
-            position={[-3.08, y - 0.2, 0.8]}
-            rotationY={-Math.PI / 2}
-            bodyMat={mats.cream}
-            grilleMat={mats.metal}
-          />
+          {!externalUnits && (
+            <AcUnit
+              position={[-3.08, y - 0.2, 0.8]}
+              rotationY={-Math.PI / 2}
+              bodyMat={mats.cream}
+              grilleMat={mats.metal}
+            />
+          )}
         </group>
       ))}
 
       {/* 頂樓女兒牆、梯間、水塔與斜置太陽能熱水器 */}
       <BeveledBlock size={[6.05, 0.4, 6.25]} position={[0, 8.2, -0.15]} bevel={0.05} material={mats.cream} />
-      <BeveledBlock size={[2.1, 0.92, 2.2]} position={[-1.4, 8.62, -1.2]} bevel={0.05} material={mats.wall} />
+      {roof ? <TinAddition roof={roof} seed={seed} /> : (
+        <BeveledBlock size={[2.1, 0.92, 2.2]} position={[-1.4, 8.62, -1.2]} bevel={0.05} material={mats.wall} />
+      )}
       <RooftopWaterTank position={[1.7, 8.32, -1.35]} scale={0.78} tankMat={mats.tank} legMat={mats.metal} />
 
       {/* 太陽能熱水器（藍板＋集熱圓筒） */}
@@ -1004,7 +1072,7 @@ const APARTMENT_PALETTES = [
   { wall: '#dce1e8', grout: '#a3aebc', accent: '#6d8299', balcony: '#f0f3f6' }, // 柔霧藍灰磚
 ] as const;
 
-export function ApartmentBuilding({ seed }: AssetRenderProps) {
+export function ApartmentBuilding({ seed, externalUnits }: AssetRenderProps) {
   const pal = pickBySeed(APARTMENT_PALETTES, seed, 173);
   // 5–7 層依 seed 決定（6 層為基準，5 層略低、7 層略高）
   const floors = 5 + (Math.abs(seed) % 3);
@@ -1082,7 +1150,7 @@ export function ApartmentBuilding({ seed }: AssetRenderProps) {
                   <boxGeometry args={[1.15, 0.96, 0.08]} />
                 </mesh>
                 {/* 零星冷氣室外機與陽台綠意（確定性分布） */}
-                {(idx + sideIdx + seed) % 2 === 0 && (
+                {!externalUnits && (idx + sideIdx + seed) % 2 === 0 && (
                   <AcUnit
                     position={[sideIdx === 0 ? -1.2 : 1.2, -0.35, 0.66]}
                     bodyMat={mats.acBody}

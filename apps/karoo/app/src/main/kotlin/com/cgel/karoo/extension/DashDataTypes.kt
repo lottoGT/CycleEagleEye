@@ -17,9 +17,13 @@ import android.widget.RemoteViews
 import com.cgel.karoo.AppGraph
 import com.cgel.karoo.BuildConfig
 import com.cgel.karoo.R
+import com.cgel.karoo.core.ChatLayout
 import com.cgel.karoo.core.ChatLeftStripe
 import com.cgel.karoo.core.ChatRowStyling
 import com.cgel.karoo.core.ChatSenderBg
+import com.cgel.karoo.core.ChatStatus
+import com.cgel.karoo.core.ChatTextWrapper
+import com.cgel.karoo.core.ChatViewState
 import com.cgel.karoo.core.CombinedDashLayout
 import com.cgel.karoo.core.DashChatItem
 import com.cgel.karoo.core.DashChatMessage
@@ -29,6 +33,8 @@ import com.cgel.karoo.core.PowerTraceBuffer
 import com.cgel.karoo.core.PowerZone
 import com.cgel.karoo.core.RelativeWind
 import com.cgel.karoo.core.SessionState
+import com.cgel.karoo.core.SplitDashLayout
+import com.cgel.karoo.core.SplitDashMode
 import com.cgel.karoo.core.StatusAlert
 import com.cgel.karoo.core.StatusTone
 import com.cgel.karoo.core.WindKind
@@ -125,7 +131,7 @@ internal data class DashTheme(
 }
 
 /** 依 ViewConfig 算出安全的 Bitmap 像素大小（維持比例並限制總像素 ≤ 180k，避免 RemoteViews IPC 過大）。 */
-private fun bitmapSizeFor(config: ViewConfig): Pair<Int, Int> {
+internal fun bitmapSizeFor(config: ViewConfig): Pair<Int, Int> {
     val rawW = config.viewSize.first.coerceAtLeast(120)
     val rawH = config.viewSize.second.coerceAtLeast(64)
     val maxPixels = 180_000.0
@@ -135,13 +141,13 @@ private fun bitmapSizeFor(config: ViewConfig): Pair<Int, Int> {
     return (rawW * scale).roundToInt().coerceAtLeast(120) to (rawH * scale).roundToInt().coerceAtLeast(64)
 }
 
-private fun windColor(kind: WindKind): Int = when (kind) {
+internal fun windColor(kind: WindKind): Int = when (kind) {
     WindKind.HEADWIND -> Color.rgb(211, 47, 47)
     WindKind.TAILWIND -> Color.rgb(22, 163, 74)
     WindKind.CROSSWIND -> Color.rgb(217, 119, 6)
 }
 
-private fun withAlpha(argb: Int, alphaFraction: Float): Int {
+internal fun withAlpha(argb: Int, alphaFraction: Float): Int {
     val a = (alphaFraction.coerceIn(0f, 1f) * 255f).roundToInt()
     return Color.argb(a, Color.red(argb), Color.green(argb), Color.blue(argb))
 }
@@ -150,7 +156,7 @@ private fun withAlpha(argb: Int, alphaFraction: Float): Int {
  * 畫圓框風向箭頭（對齊 mockup-ecg.html）：
  * [blowToScreenDeg] = 0° 向上（順風往前吹）、180° 向下（逆風迎面吹）。
  */
-private fun drawWindArrowBadge(
+internal fun drawWindArrowBadge(
     canvas: Canvas,
     cx: Float,
     cy: Float,
@@ -207,14 +213,6 @@ private fun drawStopwatchIcon(
     canvas.drawLine(cx, bodyCy, cx + radius * 0.34f, bodyCy + radius * 0.14f, strokePaint)
 }
 
-private fun stateFallbackLabel(state: SessionState): String? = when (state) {
-    SessionState.Unpaired -> "未配對"
-    is SessionState.Ended -> "活動已結束"
-    is SessionState.Finished -> "已完成約騎"
-    is SessionState.Rejected -> "需重新配對"
-    else -> null
-}
-
 /** 產生預覽／截圖測試用的 90 秒假功率序列（與 mockup-ecg.html 同演算法）。 */
 internal fun previewPowerSeries(sprint: Boolean = false): List<Double> {
     var seed = if (sprint) 7L else 3L
@@ -243,7 +241,8 @@ internal fun previewPowerSeries(sprint: Boolean = false): List<Double> {
 // ───────────────────────── 1. 聊天（dash-chat） ─────────────────────────
 
 /**
- * 聊天欄位：依欄位高度顯示最新 1–5 則訊息（最新在最上面），新訊息黃底 30 秒，機械故障紅底醒目。
+ * 聊天欄位：以最大可讀字級顯示最新訊息（最新在最上面），空間不足時減少則數不縮字；
+ * 單則內文最多換 3 行超過以「…」截斷，新訊息左側黃條 30 秒，機械故障紅條紅字醒目。
  */
 class DashChatDataType(
     extension: String,
@@ -253,6 +252,8 @@ class DashChatDataType(
     override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
         emitter.onNext(UpdateGraphicConfig(showHeader = false))
         val (w, h) = bitmapSizeFor(config)
+        val viewW = config.viewSize.first.coerceAtLeast(120)
+        val viewH = config.viewSize.second.coerceAtLeast(64)
         val theme = DashTheme.of(context)
 
         if (config.preview) {
@@ -276,7 +277,7 @@ class DashChatDataType(
             )
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
             try {
-                ChatRenderer(w, h, theme).draw(
+                ChatRenderer(w, h, theme, viewW = viewW, viewH = viewH).draw(
                     Canvas(bitmap),
                     sample,
                     now,
@@ -295,15 +296,14 @@ class DashChatDataType(
         val job = graph.scope.launch {
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
             val canvas = Canvas(bitmap)
-            val renderer = ChatRenderer(w, h, theme)
+            val renderer = ChatRenderer(w, h, theme, viewW = viewW, viewH = viewH)
             try {
                 while (isActive) {
                     val now = System.currentTimeMillis()
                     val state = graph.session.state.value
-                    val fallback = stateFallbackLabel(state)
-                    val items = if (fallback == null) graph.dashPoller.chatHistory.value else emptyList()
+                    val chatState = resolveChatViewState(graph, state)
                     val selfName = graph.session.pairing?.rider?.name
-                    renderer.draw(canvas, items, now, selfRiderName = selfName, fallback = fallback)
+                    renderer.draw(canvas, chatState, now, selfRiderName = selfName)
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
                     rv.setImageViewBitmap(R.id.field_image, bitmap)
                     emitter.updateView(rv)
@@ -321,138 +321,309 @@ class DashChatDataType(
     }
 }
 
-private class ChatRenderer(
+internal class ChatRenderer(
     private val w: Int,
     private val h: Int,
     private val theme: DashTheme,
+    private val viewW: Int = w,
+    private val viewH: Int = h,
+    private val regularTypeface: Typeface = Typeface.DEFAULT,
+    private val boldTypeface: Typeface = Typeface.DEFAULT_BOLD,
 ) {
     private val rowBg = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val stripePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val dividerPaint = Paint().apply {
         color = theme.divider
-        strokeWidth = 1f
+        style = Paint.Style.FILL
     }
     private val namePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.primary
-        typeface = Typeface.DEFAULT
+        typeface = boldTypeface
     }
     private val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.primary
-        typeface = Typeface.DEFAULT
+        typeface = regularTypeface
     }
     private val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.secondary
-        typeface = Typeface.DEFAULT
+        typeface = regularTypeface
         textAlign = Paint.Align.RIGHT
     }
-    private val emptyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val emptyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = theme.secondary
-        typeface = Typeface.DEFAULT
+        typeface = regularTypeface
+        textAlign = Paint.Align.CENTER
+    }
+    private val bannerBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.statusWarn
+        style = Paint.Style.FILL
+    }
+    private val bannerTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(17, 17, 17)
+        typeface = boldTypeface
+        textAlign = Paint.Align.CENTER
+    }
+    private val offlineBodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = theme.primary
+        typeface = boldTypeface
         textAlign = Paint.Align.CENTER
     }
     private val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
 
     fun draw(canvas: Canvas, items: List<DashChatItem>, nowMs: Long, selfRiderName: String?, fallback: String?) {
-        canvas.drawColor(theme.bg)
-        val stripeW = 8f
-        val leftPad = stripeW + 6f
-        val rightPad = 8f
+        val viewState = when {
+            fallback != null -> ChatViewState.Inactive(fallback)
+            items.isEmpty() -> ChatViewState.Empty
+            else -> ChatViewState.Messages(items, offlineBanner = null)
+        }
+        draw(canvas, viewState, nowMs, selfRiderName)
+    }
 
-        if (fallback != null || items.isEmpty()) {
-            val msg = fallback ?: "尚無聊天訊息"
-            emptyPaint.textSize = (min(w, h) * 0.20f).coerceIn(14f, 24f)
-            canvas.drawText(msg, w * 0.5f, h * 0.5f + emptyPaint.textSize * 0.35f, emptyPaint)
+    fun draw(canvas: Canvas, viewState: ChatViewState, nowMs: Long, selfRiderName: String?) {
+        val logicalW = viewW.coerceAtLeast(120)
+        val logicalH = viewH.coerceAtLeast(64)
+
+        canvas.save()
+        canvas.scale(w.toFloat() / logicalW.toFloat(), h.toFloat() / logicalH.toFloat())
+        rowBg.color = theme.bg
+        canvas.drawRect(0f, 0f, logicalW.toFloat(), logicalH.toFloat(), rowBg)
+
+        when (viewState) {
+            is ChatViewState.Inactive -> {
+                drawCenteredMessage(canvas, viewState.message, logicalW, logicalH, theme.secondary)
+                canvas.restore()
+                return
+            }
+            ChatViewState.Connecting -> {
+                drawCenteredMessage(canvas, ChatStatus.CONNECTING_MESSAGE, logicalW, logicalH, theme.secondary)
+                canvas.restore()
+                return
+            }
+            ChatViewState.Empty -> {
+                drawCenteredMessage(canvas, ChatStatus.EMPTY_MESSAGE, logicalW, logicalH, theme.secondary)
+                canvas.restore()
+                return
+            }
+            is ChatViewState.OfflineEmpty -> {
+                drawOfflineEmpty(canvas, viewState.message, logicalW, logicalH)
+                canvas.restore()
+                return
+            }
+            is ChatViewState.Messages -> {
+                val banner = viewState.offlineBanner
+                val bannerH = if (banner != null) drawOfflineBannerStrip(canvas, banner, logicalW, logicalH) else 0f
+                val availH = (logicalH - bannerH.roundToInt()).coerceAtLeast(64)
+                if (bannerH > 0f) {
+                    canvas.save()
+                    canvas.translate(0f, bannerH)
+                    canvas.clipRect(0f, 0f, logicalW.toFloat(), availH.toFloat())
+                }
+                drawMessageRows(canvas, viewState.items, nowMs, selfRiderName, logicalW, availH)
+                if (bannerH > 0f) {
+                    canvas.restore()
+                }
+            }
+        }
+
+        canvas.restore()
+    }
+
+    private fun drawOfflineBannerStrip(canvas: Canvas, banner: String, logicalW: Int, logicalH: Int): Float {
+        val bannerH = when {
+            logicalH < 130 -> 26f
+            logicalH < 240 -> 32f
+            else -> 40f
+        }
+        canvas.drawRect(0f, 0f, logicalW.toFloat(), bannerH, bannerBgPaint)
+        var size = when {
+            logicalH < 130 -> 15f
+            logicalH < 240 -> 18f
+            else -> 22f
+        }
+        val maxW = (logicalW - 16f).coerceAtLeast(60f)
+        bannerTextPaint.textSize = size
+        while (bannerTextPaint.measureText(banner) > maxW && size > 13f) {
+            size -= 1f
+            bannerTextPaint.textSize = size
+        }
+        val clipped = TextUtils.ellipsize(banner, bannerTextPaint, maxW, TextUtils.TruncateAt.END).toString()
+        val fm = bannerTextPaint.fontMetrics
+        val baseline = bannerH * 0.5f - (fm.ascent + fm.descent) * 0.5f
+        canvas.drawText(clipped, logicalW * 0.5f, baseline, bannerTextPaint)
+        return bannerH
+    }
+
+    private fun drawOfflineEmpty(canvas: Canvas, message: String, logicalW: Int, logicalH: Int) {
+        val bannerH = drawOfflineBannerStrip(canvas, "離線中", logicalW, logicalH)
+        val bodyTop = bannerH + 8f
+        val bodyAvailH = (logicalH - bodyTop - 8f).coerceAtLeast(24f)
+        val maxW = (logicalW - 28f).coerceAtLeast(80f)
+
+        var textSize = when {
+            logicalH >= 360 -> 28f
+            logicalH >= 190 -> 22f
+            else -> 16f
+        }
+        var lines: List<String> = emptyList()
+        var lineH = 0f
+        while (textSize >= 14f) {
+            offlineBodyPaint.textSize = textSize
+            lineH = kotlin.math.ceil(textSize * 1.32f)
+            val maxLines = (bodyAvailH / lineH).toInt().coerceAtLeast(1)
+            val wrapped = ChatTextWrapper.wrap(message, maxW, maxLines) { offlineBodyPaint.measureText(it) }
+            val truncated = wrapped.last().endsWith(ChatTextWrapper.ELLIPSIS) && !message.endsWith(ChatTextWrapper.ELLIPSIS)
+            lines = wrapped
+            if (!truncated && wrapped.size * lineH <= bodyAvailH + 1f) break
+            textSize -= 1f
+        }
+
+        val fm = offlineBodyPaint.fontMetrics
+        val totalH = lines.size * lineH
+        val startY = bodyTop + ((bodyAvailH - totalH) * 0.5f).coerceAtLeast(0f)
+        lines.forEachIndexed { idx, line ->
+            val lineTop = startY + idx * lineH
+            val baseline = lineTop + lineH * 0.5f - (fm.ascent + fm.descent) * 0.5f
+            canvas.drawText(line, logicalW * 0.5f, baseline, offlineBodyPaint)
+        }
+    }
+
+    private fun drawCenteredMessage(canvas: Canvas, message: String, logicalW: Int, logicalH: Int, color: Int) {
+        val typo = ChatLayout.typographyFor(logicalW, logicalH)
+        val maxMsgW = (logicalW - 24f).coerceAtLeast(60f)
+        emptyPaint.color = color
+        var size = typo.senderTextSizePx
+        emptyPaint.textSize = size
+        if (emptyPaint.measureText(message) <= maxMsgW) {
+            val fm = emptyPaint.fontMetrics
+            val baseline = logicalH * 0.5f - (fm.ascent + fm.descent) * 0.5f
+            canvas.drawText(message, logicalW * 0.5f, baseline, emptyPaint)
             return
         }
-
-        // 依高度決定顯示幾則（最多 5 則），最新在最上方
-        val minRowH = if (h < 100) h.toFloat() else 42f
-        val maxRows = (h / minRowH).toInt().coerceIn(1, 5)
-        val visible = items.asReversed().take(maxRows)
-        val rowH = h.toFloat() / visible.size
-
-        val showTime = w >= 240 && rowH >= 36f
-        val textSize = when {
-            visible.size == 1 && h < 100 -> (h * 0.30f).coerceIn(15f, 24f)
-            rowH >= 64f -> 20f
-            rowH >= 48f -> 17f
-            else -> 15f
+        val availH = (logicalH - 16f).coerceAtLeast(24f)
+        var lines: List<String> = emptyList()
+        var lineH = 0f
+        while (size >= 14f) {
+            emptyPaint.textSize = size
+            lineH = kotlin.math.ceil(size * 1.28f)
+            val maxLines = (availH / lineH).toInt().coerceAtLeast(1)
+            val wrapped = ChatTextWrapper.wrap(message, maxMsgW, maxLines) { emptyPaint.measureText(it) }
+            val truncated = wrapped.last().endsWith(ChatTextWrapper.ELLIPSIS) && !message.endsWith(ChatTextWrapper.ELLIPSIS)
+            lines = wrapped
+            if (!truncated && wrapped.size * lineH <= availH + 1f) break
+            size -= 1f
         }
-        namePaint.textSize = textSize
-        bodyPaint.textSize = textSize
-        timePaint.textSize = (textSize * 0.78f).coerceAtLeast(11f)
-        val timeReserved = if (showTime) timePaint.measureText("00:00") + 10f else 0f
+        val fm = emptyPaint.fontMetrics
+        val totalH = lines.size * lineH
+        val startY = ((logicalH - totalH) * 0.5f).coerceAtLeast(8f)
+        lines.forEachIndexed { idx, line ->
+            val lineTop = startY + idx * lineH
+            val baseline = lineTop + lineH * 0.5f - (fm.ascent + fm.descent) * 0.5f
+            canvas.drawText(line, logicalW * 0.5f, baseline, emptyPaint)
+        }
+    }
 
-        visible.forEachIndexed { idx, item ->
-            val top = idx * rowH
-            val bottom = top + rowH
-            val msg = item.message
-            val style = ChatRowStyling.resolve(msg, selfRiderName, item.isHighlighted(nowMs))
+    private fun drawMessageRows(
+        canvas: Canvas,
+        items: List<DashChatItem>,
+        nowMs: Long,
+        selfRiderName: String?,
+        logicalW: Int,
+        logicalH: Int,
+    ) {
+        val plan = ChatLayout.planWithItem(items, logicalW, logicalH) { item, text, textSizePx ->
+            val style = ChatRowStyling.resolve(item.message, selfRiderName, item.isHighlighted(nowMs))
+            bodyPaint.typeface = if (style.mechanicalText) boldTypeface else regularTypeface
+            bodyPaint.textSize = textSizePx
+            bodyPaint.measureText(text)
+        }
+        val typo = plan.typography
 
-            // 依發話者底色區分：車手淺藍、主辦人淺橘、觀眾白底
+        namePaint.textSize = typo.senderTextSizePx
+        namePaint.typeface = boldTypeface
+        bodyPaint.textSize = typo.bodyTextSizePx
+        timePaint.textSize = typo.timeTextSizePx
+        timePaint.typeface = regularTypeface
+        val timeReserved = if (typo.showTime) timePaint.measureText("00:00") + 12f else 0f
+        val nameAvailW = (logicalW - typo.leftPadPx - typo.rightPadPx - timeReserved).coerceAtLeast(40f)
+        val nameFm = namePaint.fontMetrics
+
+        plan.rows.forEachIndexed { idx, row ->
+            val top = row.topPx
+            val bottom = top + row.heightPx
+            val msg = row.item.message
+            val style = ChatRowStyling.resolve(msg, selfRiderName, row.item.isHighlighted(nowMs))
+
+            if (idx > 0) {
+                canvas.drawRect(0f, top - typo.dividerHeightPx, logicalW.toFloat(), top, dividerPaint)
+            }
+
+            // 依發話者底色區分：車手淺藍、主辦人淺橘、觀眾白底（深色主題對應深色底）
             rowBg.color = when (style.background) {
                 ChatSenderBg.RIDER_BLUE -> theme.chatRiderBg
                 ChatSenderBg.HOST_ORANGE -> theme.chatHostBg
                 ChatSenderBg.SPECTATOR_WHITE -> theme.chatSpectatorBg
             }
-            canvas.drawRect(0f, top, w.toFloat(), bottom, rowBg)
+            canvas.drawRect(0f, top, logicalW.toFloat(), bottom, rowBg)
 
             // 左側粗線：機械故障紅線、新訊息黃線
             when (style.leftStripe) {
                 ChatLeftStripe.MECHANICAL_RED -> {
                     stripePaint.color = theme.chatMechStripe
-                    canvas.drawRect(0f, top, stripeW, bottom, stripePaint)
+                    canvas.drawRect(0f, top, typo.stripeWidthPx, bottom, stripePaint)
                 }
                 ChatLeftStripe.NEW_YELLOW -> {
                     stripePaint.color = theme.chatNewStripe
-                    canvas.drawRect(0f, top, stripeW, bottom, stripePaint)
+                    canvas.drawRect(0f, top, typo.stripeWidthPx, bottom, stripePaint)
                 }
                 ChatLeftStripe.NONE -> Unit
             }
 
-            if (idx > 0) {
-                canvas.drawLine(0f, top, w.toFloat(), top, dividerPaint)
-            }
-
             val sender = if (msg.kind == "spectator") "${msg.nickname}(觀)" else msg.nickname
             val textColor = if (style.mechanicalText) theme.chatMechText else theme.primary
+
+            // 第一列：發話者名稱（粗體）＋ 右側時間
             namePaint.color = textColor
-            namePaint.typeface = if (style.boldName) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-            namePaint.isFakeBoldText = style.boldName
-            bodyPaint.color = textColor
-
-            val availW = (w - leftPad - rightPad - timeReserved).coerceAtLeast(40f)
-            val canTwoLines = rowH >= textSize * 2.55f
-
-            if (canTwoLines) {
-                val line1Y = top + rowH * 0.40f
-                val line2Y = top + rowH * 0.80f
-                val nameStr = TextUtils.ellipsize(sender, namePaint, availW, TextUtils.TruncateAt.END).toString()
-                val bodyStr = TextUtils.ellipsize(msg.text, bodyPaint, w - leftPad - rightPad, TextUtils.TruncateAt.END).toString()
-                canvas.drawText(nameStr, leftPad, line1Y, namePaint)
-                if (showTime) {
-                    canvas.drawText(timeFormat.format(Date(msg.sentAt)), w - rightPad, line1Y, timePaint)
-                }
-                canvas.drawText(bodyStr, leftPad, line2Y, bodyPaint)
-            } else {
-                val baseline = top + rowH * 0.5f + textSize * 0.35f
-                val namePrefix = "$sender "
-                val nameW = namePaint.measureText(namePrefix).coerceAtMost(availW * 0.45f)
-                val nameClipped = TextUtils.ellipsize(namePrefix, namePaint, nameW, TextUtils.TruncateAt.END).toString()
-                val actualNameW = namePaint.measureText(nameClipped)
-                canvas.drawText(nameClipped, leftPad, baseline, namePaint)
-
-                val bodyAvail = (availW - actualNameW).coerceAtLeast(24f)
-                val bodyClipped = TextUtils.ellipsize(msg.text, bodyPaint, bodyAvail, TextUtils.TruncateAt.END).toString()
-                canvas.drawText(bodyClipped, leftPad + actualNameW, baseline, bodyPaint)
-
-                if (showTime) {
-                    canvas.drawText(timeFormat.format(Date(msg.sentAt)), w - rightPad, baseline, timePaint)
-                }
+            val nameStr = TextUtils.ellipsize(sender, namePaint, nameAvailW, TextUtils.TruncateAt.END).toString()
+            val headerTop = top + typo.rowPadTopPx
+            val headerBaseline = headerTop + typo.headerLineHeightPx * 0.5f - (nameFm.ascent + nameFm.descent) * 0.5f
+            canvas.drawText(nameStr, typo.leftPadPx, headerBaseline, namePaint)
+            if (typo.showTime) {
+                canvas.drawText(timeFormat.format(Date(msg.sentAt)), logicalW - typo.rightPadPx, headerBaseline, timePaint)
             }
+
+            // 內文（最多 3 行，不縮字）
+            bodyPaint.color = textColor
+            bodyPaint.typeface = if (style.mechanicalText) boldTypeface else regularTypeface
+            val bodyFm = bodyPaint.fontMetrics
+            val bodyStartY = headerTop + typo.headerLineHeightPx + typo.headerBodyGapPx
+            row.bodyLines.forEachIndexed { lineIdx, lineText ->
+                val lineTop = bodyStartY + lineIdx * typo.bodyLineHeightPx
+                val baseline = lineTop + typo.bodyLineHeightPx * 0.5f - (bodyFm.ascent + bodyFm.descent) * 0.5f
+                canvas.drawText(lineText, typo.leftPadPx, baseline, bodyPaint)
+            }
+        }
+
+        // 若最後一則下方還有空白，畫一條底線讓淺色觀眾卡片有清楚收邊
+        if (plan.totalHeightPx > 0f && plan.totalHeightPx + typo.dividerHeightPx <= logicalH) {
+            canvas.drawRect(
+                0f,
+                plan.totalHeightPx,
+                logicalW.toFloat(),
+                plan.totalHeightPx + typo.dividerHeightPx,
+                dividerPaint,
+            )
         }
     }
 }
+
+internal fun resolveChatViewState(graph: AppGraph, state: SessionState = graph.session.state.value): ChatViewState =
+    ChatStatus.resolve(
+        sessionState = state,
+        chatHistory = graph.dashPoller.chatHistory.value,
+        hasSyncedOnce = graph.dashPoller.hasSyncedOnce.value,
+        lastSyncedAtMs = graph.dashPoller.latest.value?.fetchedAt,
+        consecutiveFailures = graph.dashPoller.consecutiveFailures.value,
+    )
 
 // ───────────────────────── 2. 整合儀表板（dash-combined） ─────────────────────────
 
@@ -562,6 +733,7 @@ class CombinedDashDataType(
                             speedMps = live.speedMps,
                             gradePct = live.gradePct,
                             wind = wind,
+                            dashOffline = graph.dashPoller.consecutiveFailures.value >= ChatStatus.DEFAULT_FAILURE_THRESHOLD,
                         ),
                     )
                     val rv = RemoteViews(context.packageName, R.layout.field_image)
@@ -599,6 +771,8 @@ internal data class CombinedDashModel(
     val speedMps: Double?,
     val gradePct: Double?,
     val wind: RelativeWind?,
+    val dashOffline: Boolean = false,
+    val suppressAlertStrip: Boolean = false,
 )
 
 internal class CombinedDashRenderer(
@@ -717,7 +891,7 @@ internal class CombinedDashRenderer(
         canvas.clipRect(0f, 0f, 355f, topH - 2f)
         drawPowerTraceChart(canvas, m, 0f, topH - 2f, 1f, 1f, 1f, compact = true, borderW = 0f, width = 355f)
         canvas.restore()
-        DashStatusBar.alertBanner(m.sessionState, m.nowMs)?.let { alert ->
+        DashStatusBar.alertBanner(m.sessionState, m.nowMs, dashOffline = m.dashOffline)?.let { alert ->
             fillPaint.color = theme.bg
             canvas.drawCircle(464f, 10f, 8f, fillPaint)
             fillPaint.color = if (alert.tone == StatusTone.ERROR) theme.statusError else theme.statusWarn
@@ -798,7 +972,7 @@ internal class CombinedDashRenderer(
         val borderW = (3f * s).coerceAtLeast(1.5f)
         borderPaint.strokeWidth = borderW
 
-        val alert = DashStatusBar.alertBanner(m.sessionState, m.nowMs)
+        val alert = if (m.suppressAlertStrip) null else DashStatusBar.alertBanner(m.sessionState, m.nowMs, dashOffline = m.dashOffline)
         val alertH = if (alert != null) 34f * sy else 0f
         val availH = h - alertH
 
@@ -868,7 +1042,7 @@ internal class CombinedDashRenderer(
         val borderW = (3f * s).coerceAtLeast(1.5f)
         borderPaint.strokeWidth = borderW
 
-        val alert = DashStatusBar.alertBanner(m.sessionState, m.nowMs)
+        val alert = if (m.suppressAlertStrip) null else DashStatusBar.alertBanner(m.sessionState, m.nowMs, dashOffline = m.dashOffline)
         val alertH = if (alert != null) 28f * sy else 0f
         val availH = h - alertH
 
@@ -1770,5 +1944,254 @@ internal class CombinedDashRenderer(
             boldText.color = theme.unitText
             canvas.drawText(unit, if (right) xAnchor else xAnchor + min(valW, availValW) + gap, baseline, boldText)
         }
+    }
+}
+
+// ───────────────────────── 3. 一格「儀表板＋聊天」（dash-split） ─────────────────────────
+
+/**
+ * 一格「儀表板＋聊天」資料欄位：
+ * - 整頁（或高 ≥ 360px 且寬 ≥ 260px）時，上半 50% 畫約騎儀表板（沿用 [CombinedDashRenderer]），
+ *   下半 50% 畫大字聊天（沿用 [ChatRenderer]）；
+ * - 欄位太矮或太窄放不下上下兩區時，退回只顯示聊天。
+ */
+class DashSplitDataType(
+    extension: String,
+    private val graph: AppGraph,
+) : DataTypeImpl(extension, TYPE_ID) {
+
+    override fun startView(context: Context, config: ViewConfig, emitter: ViewEmitter) {
+        emitter.onNext(UpdateGraphicConfig(showHeader = false))
+        val (w, h) = bitmapSizeFor(config)
+        val viewW = config.viewSize.first.coerceAtLeast(120)
+        val viewH = config.viewSize.second.coerceAtLeast(64)
+        val theme = DashTheme.of(context)
+
+        if (BuildConfig.DEBUG) {
+            Log.i(
+                AppGraph.TAG,
+                "dash-split startView grid=${config.gridSize} view=${config.viewSize} bmp=${w}x${h} preview=${config.preview}",
+            )
+        }
+
+        if (config.preview) {
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+            try {
+                val now = System.currentTimeMillis()
+                val trace = previewPowerSeries(sprint = false)
+                val samplePairing = graph.session.pairing ?: com.cgel.karoo.core.Pairing(
+                    serverUrl = "",
+                    eventId = "preview",
+                    riderToken = "",
+                    rider = com.cgel.karoo.core.Rider("r1", "preview", "阿明", "a1", "#2563eb", 70.0, 250.0, true, true, true, 0L),
+                    event = com.cgel.karoo.core.RideEvent("preview", "約騎", startsAt = 0L, endsAt = Long.MAX_VALUE, status = com.cgel.karoo.core.EventStatus.LIVE),
+                )
+                val previewState = SessionState.Uploading(
+                    pairing = samplePairing,
+                    pending = 0,
+                    offline = false,
+                    lastAcceptedAt = now - 5_000L,
+                    dropped = 0L,
+                )
+                val previewDash = CombinedDashModel(
+                    nowMs = now,
+                    sessionState = previewState,
+                    hrBpm = 162,
+                    cadenceRpm = 88,
+                    distanceM = 42_700.0,
+                    power3sW = trace.last(),
+                    powerTrace = trace,
+                    isPowerConnected = true,
+                    ftpW = 250.0,
+                    lapNpW = 231.0,
+                    lapElapsedTimeMs = (12 * 60 + 48) * 1_000L,
+                    speedMps = 28.4 / 3.6,
+                    gradePct = 6.5,
+                    wind = RelativeWind(WindKind.HEADWIND, 15.0, 195.0, 4.2, 6.0),
+                )
+                val previewChat = ChatViewState.Messages(
+                    items = listOf(
+                        DashChatItem(
+                            DashChatMessage("p1", now - 240_000, "host", "主辦人", "風櫃嘴下坡濕滑，請減速", null),
+                            receivedAt = now - 240_000,
+                            highlightUntil = 0L,
+                        ),
+                        DashChatItem(
+                            DashChatMessage("p2", now - 120_000, "spectator", "小美", "衝啊 剩 2 公里登頂", null),
+                            receivedAt = now - 120_000,
+                            highlightUntil = 0L,
+                        ),
+                        DashChatItem(
+                            DashChatMessage("p3", now - 5_000, "rider", "阿明", "前面 7-11 補給，等你們！", null),
+                            receivedAt = now - 5_000,
+                            highlightUntil = now + 25_000,
+                        ),
+                    ),
+                    offlineBanner = null,
+                )
+                SplitDashRenderer(w, h, theme, viewW = viewW, viewH = viewH).draw(
+                    Canvas(bitmap),
+                    previewDash,
+                    previewChat,
+                    selfRiderName = "阿明",
+                )
+                val rv = RemoteViews(context.packageName, R.layout.field_image)
+                rv.setImageViewBitmap(R.id.field_image, bitmap)
+                emitter.updateView(rv)
+            } finally {
+                bitmap.recycle()
+            }
+            return
+        }
+
+        val release = graph.acquireDash()
+        val job = graph.scope.launch {
+            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
+            val canvas = Canvas(bitmap)
+            val renderer = SplitDashRenderer(w, h, theme, viewW = viewW, viewH = viewH)
+            try {
+                while (isActive) {
+                    val now = System.currentTimeMillis()
+                    val state = graph.session.state.value
+                    val live = graph.dashMetrics.snapshot(now)
+                    val dash = graph.dashPoller.latest.value?.dash
+                    val ftp = live.karooFtpW?.takeIf { it > 0.0 }
+                    val speedKph = live.speedMps?.let { it * 3.6 }
+                    val wind = RelativeWind.compute(dash?.wind, live.headingDeg, speedKph)
+                    val dashOffline = graph.dashPoller.consecutiveFailures.value >= ChatStatus.DEFAULT_FAILURE_THRESHOLD
+                    val dashModel = CombinedDashModel(
+                        nowMs = now,
+                        sessionState = state,
+                        hrBpm = live.hrBpm,
+                        cadenceRpm = live.cadenceRpm,
+                        distanceM = live.distanceM,
+                        power3sW = live.power3sW,
+                        powerTrace = live.powerTrace,
+                        isPowerConnected = live.isPowerConnected,
+                        ftpW = ftp,
+                        lapNpW = live.lapNpW,
+                        lapElapsedTimeMs = live.lapElapsedTimeMs,
+                        speedMps = live.speedMps,
+                        gradePct = live.gradePct,
+                        wind = wind,
+                        dashOffline = dashOffline,
+                    )
+                    val chatState = resolveChatViewState(graph, state)
+                    val selfName = graph.session.pairing?.rider?.name
+                    renderer.draw(canvas, dashModel, chatState, selfRiderName = selfName)
+                    val rv = RemoteViews(context.packageName, R.layout.field_image)
+                    rv.setImageViewBitmap(R.id.field_image, bitmap)
+                    emitter.updateView(rv)
+                    delay(1_000L)
+                }
+            } finally {
+                bitmap.recycle()
+            }
+        }
+        emitter.setCancellable {
+            job.cancel()
+            release()
+        }
+    }
+
+    companion object {
+        const val TYPE_ID = "dash-split"
+    }
+}
+
+internal class SplitDashRenderer(
+    private val w: Int,
+    private val h: Int,
+    private val theme: DashTheme,
+    private val viewW: Int = w,
+    private val viewH: Int = h,
+    private val regularTypeface: Typeface = Typeface.DEFAULT,
+    private val boldTypeface: Typeface = Typeface.DEFAULT_BOLD,
+) {
+    private val geometry = SplitDashLayout.compute(viewW, viewH)
+    private val dividerPaint = Paint().apply {
+        color = theme.gridBorder
+        style = Paint.Style.FILL
+    }
+    private val dashBmpH: Int
+    private val dividerBmpH: Int
+    private val chatBmpTop: Int
+    private val chatBmpH: Int
+    private val dashRenderer: CombinedDashRenderer?
+    private val chatRenderer: ChatRenderer
+
+    init {
+        val topLayout = geometry.dashLayout
+        if (geometry.mode == SplitDashMode.SPLIT_50_50 && topLayout != null) {
+            val safeViewH = viewH.coerceAtLeast(64).toFloat()
+            dividerBmpH = (h * geometry.dividerHeightPx / safeViewH).roundToInt().coerceAtLeast(2)
+            dashBmpH = ((h - dividerBmpH) / 2).coerceAtLeast(1)
+            chatBmpTop = dashBmpH + dividerBmpH
+            chatBmpH = (h - chatBmpTop).coerceAtLeast(1)
+            dashRenderer = CombinedDashRenderer(
+                w = w,
+                h = dashBmpH,
+                layout = topLayout,
+                theme = theme,
+                regularTypeface = regularTypeface,
+                boldTypeface = boldTypeface,
+            )
+            chatRenderer = ChatRenderer(
+                w = w,
+                h = chatBmpH,
+                theme = theme,
+                viewW = viewW,
+                viewH = geometry.chatHeightPx,
+                regularTypeface = regularTypeface,
+                boldTypeface = boldTypeface,
+            )
+        } else {
+            dashBmpH = 0
+            dividerBmpH = 0
+            chatBmpTop = 0
+            chatBmpH = h
+            dashRenderer = null
+            chatRenderer = ChatRenderer(
+                w = w,
+                h = h,
+                theme = theme,
+                viewW = viewW,
+                viewH = viewH,
+                regularTypeface = regularTypeface,
+                boldTypeface = boldTypeface,
+            )
+        }
+    }
+
+    fun draw(
+        canvas: Canvas,
+        dashModel: CombinedDashModel,
+        chatState: ChatViewState,
+        selfRiderName: String?,
+    ) {
+        val topDash = dashRenderer
+        if (topDash == null) {
+            chatRenderer.draw(canvas, chatState, dashModel.nowMs, selfRiderName = selfRiderName)
+            return
+        }
+
+        // 上半部 50%：約騎儀表板（若下半部聊天已顯示離線提示，避免在中間接縫疊兩條橘色警示列）
+        val chatShowsOffline = chatState is ChatViewState.OfflineEmpty ||
+            (chatState is ChatViewState.Messages && chatState.offlineBanner != null)
+        val topModel = if (chatShowsOffline) dashModel.copy(suppressAlertStrip = true) else dashModel
+        canvas.save()
+        canvas.clipRect(0, 0, w, dashBmpH)
+        topDash.draw(canvas, topModel)
+        canvas.restore()
+
+        // 中間分隔線
+        canvas.drawRect(0f, dashBmpH.toFloat(), w.toFloat(), chatBmpTop.toFloat(), dividerPaint)
+
+        // 下半部 50%：大字聊天
+        canvas.save()
+        canvas.translate(0f, chatBmpTop.toFloat())
+        canvas.clipRect(0, 0, w, chatBmpH)
+        chatRenderer.draw(canvas, chatState, dashModel.nowMs, selfRiderName = selfRiderName)
+        canvas.restore()
     }
 }

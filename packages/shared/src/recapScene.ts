@@ -151,6 +151,12 @@ export type RecapTerrainGrid = z.infer<typeof RecapTerrainGrid>;
 
 /** 沿線物件離路線最遠多少公尺才收（建築、商店） */
 export const RECAP_FEATURE_MAX_FROM_ROUTE_M = 250;
+/** 沿海大型風力發電機離路線最遠多少公尺才收（遠處海岸即可清楚看見） */
+export const RECAP_WIND_TURBINE_MAX_FROM_ROUTE_M = 1500;
+/** 魚塭（landuse=aquaculture）中心點離路線最遠多少公尺才收 */
+export const RECAP_AQUACULTURE_MAX_FROM_ROUTE_M = 400;
+/** 鹽山（七股鹽山）這類沿海平地地標離路線最遠多少公尺才收（距台17線約 1.5–2 km） */
+export const RECAP_SALT_PILE_MAX_FROM_ROUTE_M = 2500;
 /** 紅綠燈／路燈只收路線兩側這個距離內（公尺），避免非路線巷弄資料爆增 */
 export const RECAP_STREET_FURNITURE_MAX_FROM_ROUTE_M = 60;
 /** 紅綠燈／路燈單場景上限 */
@@ -181,6 +187,9 @@ export const RecapFeatureKind = z.enum([
   'viewpoint',
   'traffic_signal',
   'street_lamp',
+  'wind_turbine',
+  'aquaculture',
+  'salt_pile',
 ]);
 export type RecapFeatureKind = z.infer<typeof RecapFeatureKind>;
 

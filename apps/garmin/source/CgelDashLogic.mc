@@ -7,15 +7,22 @@ module CgelDashLogic {
 
     enum LayoutMode {
         LAYOUT_FULL,
+        LAYOUT_COMBINED,
+        LAYOUT_CHAT,
         LAYOUT_HALF,
+        LAYOUT_ZOOM_DASH,
         LAYOUT_COMPACT
     }
 
-    const BOTTOM_MODE_CHAT as Number = 0;
-    const BOTTOM_MODE_BLANK as Number = 1;
+    const MODE_COMBINED as Number = 0;
+    const MODE_CHAT as Number = 1;
+    const MODE_DASHBOARD as Number = 2;
+    const MODE_ZOOM_DASH as Number = 3;
 
     const MIN_GAUGE_HEIGHT_PX as Number = 120;
     const MIN_GAUGE_WIDTH_PX as Number = 160;
+    const ZOOM_MIN_RIGHT_COL_W as Number = 210;
+    const ZOOM_MIN_TWO_ROW_H as Number = 136;
 
     //! Polling interval for GET API.riderDash (matches packages/shared/src/api.ts DASH_POLL_MS).
     const DASH_POLL_MS as Long = 15000l;
@@ -57,31 +64,124 @@ module CgelDashLogic {
         return serverUrl + "/api/events/" + eventId + "/dash";
     }
 
-    //! Choose layout mode from field dimensions and device screen height:
-    //! - height < 120 px (or width < 160 px): COMPACT (power + zone color)
-    //! - height >= 75% of screenHeight: FULL (header + 90s trace + 2x2 tiles + bottom bar)
-    //! - otherwise: HALF (compact header + 90s trace + 2 metric rows, for map-page split)
-    function determineLayoutMode(fieldW as Number, fieldH as Number, screenH as Number) as LayoutMode {
+    function resolveLayoutSetting(raw as Object?, legacy as Object?) as Number {
+        if (raw == MODE_CHAT || raw == MODE_DASHBOARD || raw == MODE_ZOOM_DASH) {
+            return raw as Number;
+        }
+        if (legacy == 1 || (legacy instanceof String && legacy.toLower().equals("blank"))) {
+            return MODE_DASHBOARD;
+        }
+        return MODE_COMBINED;
+    }
+
+    // Height excludes any connection alert. Chat can use a single small tile.
+    function determineLayoutMode(fieldW as Number, fieldH as Number, screenH as Number, setting as Number) as LayoutMode {
+        if (setting == MODE_CHAT) {
+            return LAYOUT_CHAT;
+        }
         if (fieldH < MIN_GAUGE_HEIGHT_PX || fieldW < MIN_GAUGE_WIDTH_PX) {
             return LAYOUT_COMPACT;
         }
-        if (screenH > 0 && (fieldH * 4) >= (screenH * 3)) {
+        if (setting == MODE_ZOOM_DASH) {
+            return LAYOUT_ZOOM_DASH;
+        }
+        if (setting == MODE_COMBINED) {
+            return fieldH >= 200 ? LAYOUT_COMBINED : LAYOUT_HALF;
+        }
+        if (screenH > 0 && fieldH * 4 >= screenH * 3) {
             return LAYOUT_FULL;
         }
         return LAYOUT_HALF;
     }
 
-    //! Normalize bottomMode property value (0 = chat, 1 = blank/metrics; default chat).
-    function normalizeBottomMode(raw as Object?) as Number {
-        if (raw instanceof Number) {
-            return ((raw as Number) == BOTTOM_MODE_BLANK) ? BOTTOM_MODE_BLANK : BOTTOM_MODE_CHAT;
+    class ZoomDashPlan {
+        public var showRightCol as Boolean = true;
+        public var leftW as Number = 0;
+        public var rightW as Number = 0;
+        public var chartH as Number = 0;
+        public var gridRows as Number = 2;
+    }
+
+    //! Compute zoom-power dashboard partition and graceful degradation for narrow/short fields.
+    //! - Normal: left ~3/4 (power chart + 2x2 speed/dist/grade/lapNP), right ~1/4 (wind/HR/cadence).
+    //! - Narrow (< 210 px): drops right column so chart & 2x2 stay legible.
+    //! - Short (< 136 px): keeps only row 1 (speed + dist) in the grid.
+    function zoomDashLayout(w as Number, h as Number) as ZoomDashPlan {
+        var plan = new ZoomDashPlan();
+        if (w >= ZOOM_MIN_RIGHT_COL_W) {
+            plan.showRightCol = true;
+            var rw = (w * 26) / 100;
+            if (rw < 54) {
+                rw = 54;
+            }
+            plan.rightW = rw;
+            plan.leftW = w - rw;
+        } else {
+            plan.showRightCol = false;
+            plan.rightW = 0;
+            plan.leftW = w;
         }
-        if (raw instanceof String) {
-            if ((raw as String).toLower().equals("blank")) {
-                return BOTTOM_MODE_BLANK;
+        if (h >= ZOOM_MIN_TWO_ROW_H) {
+            plan.gridRows = 2;
+            plan.chartH = (h >= 160) ? (h / 2) : ((h * 46) / 100);
+        } else {
+            plan.gridRows = 1;
+            plan.chartH = (h * 56) / 100;
+        }
+        return plan;
+    }
+
+    function dashboardHeight(mode as LayoutMode, height as Number) as Number {
+        if (mode == LAYOUT_CHAT) { return 0; }
+        if (mode != LAYOUT_COMBINED) { return height; }
+        var half = height / 2;
+        return half < 120 ? 120 : half;
+    }
+
+    const CHAT_PADDING = 3;
+    const CHAT_INSET = 12;
+
+    // Indices into the view's measured text fonts, LARGE through XTINY.
+    const CHAT_TINY = 3;
+    const CHAT_XTINY = 4;
+
+    class ChatLayout {
+        var rows as Number = 0;
+        var body as Number = CHAT_XTINY;
+        var meta as Number = CHAT_XTINY;
+        var overhead as Number = 0;
+    }
+
+    // Height already excludes the dashboard, alert and legacy refresh banner.
+    // Reserve a header and one TINY or larger body line per message before wrapping.
+    function chatLayout(w as Number, h as Number, chatOnly as Boolean, available as Number,
+                        heights as Array<Number>, widths as Array<Number>) as ChatLayout {
+        var plan = new ChatLayout();
+        if (available <= 0 || h < heights[CHAT_XTINY]) { return plan; }
+        var target = chatOnly ? (w >= 282 ? 6 : 4) : (w >= 282 ? 4 : 3);
+        var capacity = h / (heights[CHAT_XTINY] + heights[CHAT_TINY] + CHAT_PADDING);
+        plan.rows = capacity < target ? capacity : target;
+        if (plan.rows > available) { plan.rows = available; }
+        // A small tile may only fit the newest body, without a header.
+        if (plan.rows == 0) { plan.rows = 1; }
+        var slot = h / plan.rows;
+        if (capacity > 0) { plan.overhead = heights[CHAT_XTINY] + CHAT_PADDING; }
+        for (var i = 0; i < CHAT_XTINY; i++) {
+            if (heights[i] + plan.overhead <= slot && widths[i] * 8 <= w - CHAT_INSET) {
+                plan.body = i;
+                break;
             }
         }
-        return BOTTOM_MODE_CHAT;
+        if (plan.overhead > 0 && heights[CHAT_TINY] + CHAT_PADDING + heights[plan.body] <= slot) {
+            plan.meta = CHAT_TINY;
+            plan.overhead = heights[CHAT_TINY] + CHAT_PADDING;
+        }
+        return plan;
+    }
+
+    function chatLineLimit(extra as Number, line as Number, newest as Boolean) as Number {
+        if (newest && extra >= 2 * line) { return 3; }
+        return extra >= line ? 2 : 1;
     }
 
     //! Normalize optional FTP setting (0 = unset -> null; accepts 1..600 W).
@@ -321,6 +421,144 @@ module CgelDashLogic {
             }
         }
         return 1.0f;
+    }
+
+    //! Auto-zoomed Y-axis range across zones actually present in the 90s power window.
+    class ZoomRange {
+        public var hasSamples as Boolean = false;
+        public var hasZones as Boolean = false;
+        public var minZone as Number? = null;
+        public var maxZone as Number? = null;
+        public var minWatts as Float = 0.0f;
+        public var maxWatts as Float = 100.0f;
+    }
+
+    class ZoomedPowerTrace {
+        public var range as ZoomRange;
+        public var fractions as Array<Float?>;
+        public var zones as Array<Number?>;
+
+        public function initialize(
+            range as ZoomRange,
+            fractions as Array<Float?>,
+            zones as Array<Number?>
+        ) {
+            self.range = range;
+            self.fractions = fractions;
+            self.zones = zones;
+        }
+    }
+
+    //! Finalize a ZoomRange from scanned window bounds (shared by computeZoomedPowerTrace and zero-alloc view rendering).
+    function buildZoomRange(
+        ftpW as Number?,
+        hasAny as Boolean,
+        minZ as Number,
+        maxZ as Number,
+        maxSampleW as Number
+    ) as ZoomRange {
+        var r = new ZoomRange();
+        var validFtp = (ftpW != null && (ftpW as Number) > 0);
+        r.hasZones = validFtp;
+        if (!hasAny) {
+            r.hasSamples = false;
+            return r;
+        }
+        r.hasSamples = true;
+        if (validFtp && minZ >= 1 && maxZ >= minZ && maxZ <= 7) {
+            var f = (ftpW as Number).toFloat();
+            r.minZone = minZ;
+            r.maxZone = maxZ;
+            r.minWatts = f * ZONE_RATIO_BOUNDS[minZ - 1];
+            r.maxWatts = f * ZONE_RATIO_BOUNDS[maxZ];
+        } else {
+            r.hasZones = false;
+            r.minWatts = 0.0f;
+            var linMax = maxSampleW.toFloat() * 1.15f;
+            r.maxWatts = (linMax > 100.0f) ? linMax : 100.0f;
+        }
+        return r;
+    }
+
+    //! Map one sample to normalized Y fraction [0.0..1.0] within an auto-zoomed ZoomRange.
+    //! Each displayed zone in [minZone..maxZone] occupies equal vertical height.
+    //! Returns null for missing/invalid watts or an empty range.
+    function zoomedFraction(watts as Number?, ftpW as Number?, range as ZoomRange) as Float? {
+        if (watts == null || watts < 0 || !range.hasSamples) {
+            return null;
+        }
+        if (range.hasZones && ftpW != null && (ftpW as Number) > 0 && range.minZone != null && range.maxZone != null) {
+            var ratio = watts.toFloat() / (ftpW as Number).toFloat();
+            var zi = 7;
+            if (ratio < 0.55f) { zi = 1; }
+            else if (ratio < 0.75f) { zi = 2; }
+            else if (ratio < 0.90f) { zi = 3; }
+            else if (ratio < 1.05f) { zi = 4; }
+            else if (ratio < 1.20f) { zi = 5; }
+            else if (ratio < 1.50f) { zi = 6; }
+            var r0 = ZONE_RATIO_BOUNDS[zi - 1];
+            var within = (ratio - r0) / (ZONE_RATIO_BOUNDS[zi] - r0);
+            if (within < 0.0f) { within = 0.0f; }
+            else if (within > 1.0f) { within = 1.0f; }
+            var frac = ((zi - (range.minZone as Number)).toFloat() + within) / ((range.maxZone as Number) - (range.minZone as Number) + 1).toFloat();
+            if (frac < 0.0f) { return 0.0f; }
+            if (frac > 1.0f) { return 1.0f; }
+            return frac;
+        }
+        var maxW = range.maxWatts;
+        if (maxW <= 0.0f) { return 0.0f; }
+        var f = watts.toFloat() / maxW;
+        if (f < 0.0f) { return 0.0f; }
+        if (f > 1.0f) { return 1.0f; }
+        return f;
+    }
+
+    //! Pure auto-zoom calculation for a 90s power sequence + optional FTP.
+    //! Returns the zoomed Y range (in zones & watts) and normalized Y position [0..1] for each sample.
+    function computeZoomedPowerTrace(samples as Array<Number?>, ftpW as Number?) as ZoomedPowerTrace {
+        var n = samples.size();
+        var validFtp = (ftpW != null && (ftpW as Number) > 0);
+        var hasAny = false;
+        var minZ = 8;
+        var maxZ = 0;
+        var maxS = 0;
+        for (var i = 0; i < n; i++) {
+            var v = samples[i];
+            if (v == null || (v as Number) < 0) {
+                continue;
+            }
+            var wv = v as Number;
+            hasAny = true;
+            if (wv > maxS) {
+                maxS = wv;
+            }
+            if (validFtp) {
+                var z = powerZone(wv, ftpW);
+                if (z != null) {
+                    var zi = z as Number;
+                    if (zi < minZ) {
+                        minZ = zi;
+                    }
+                    if (zi > maxZ) {
+                        maxZ = zi;
+                    }
+                }
+            }
+        }
+        var range = buildZoomRange(ftpW, hasAny, (hasAny && validFtp) ? minZ : 0, maxZ, maxS);
+        var fractions = new Array<Float?>[n];
+        var zones = new Array<Number?>[n];
+        for (var j = 0; j < n; j++) {
+            var vj = samples[j];
+            if (vj == null || (vj as Number) < 0) {
+                fractions[j] = null;
+                zones[j] = null;
+            } else {
+                fractions[j] = zoomedFraction(vj, ftpW, range);
+                zones[j] = range.hasZones ? powerZone(vj, ftpW) : null;
+            }
+        }
+        return new ZoomedPowerTrace(range, fractions, zones);
     }
 
     // ───────────────────────── Signal-Loss Alert Banner ─────────────────────────

@@ -3,7 +3,6 @@ package com.cgel.karoo.core
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -104,55 +103,9 @@ class DashContractTest {
     }
 
     @Test
-    fun encodesQuickChatRequestAndPaths() {
-        val encoded = ContractJson.encodeToString(SendQuickChatRequest.serializer(), SendQuickChatRequest("left"))
-        assertEquals("""{"quickId":"left"}""", encoded)
-        val encodedCustom = ContractJson.encodeToString(SendCustomChatRequest.serializer(), SendCustomChatRequest("前面有狗"))
-        assertEquals("""{"text":"前面有狗"}""", encodedCustom)
+    fun buildsRiderDashPaths() {
         assertEquals("/api/events/ev1/dash", ApiPaths.riderDash("ev1"))
         assertEquals("/api/events/ev1/dash?afterChatId=c%2F9", ApiPaths.riderDash("ev1", "c/9"))
-        assertEquals("/api/events/ev1/chat", ApiPaths.eventChat("ev1"))
-        assertEquals("ok", QuickChat.fromBonusActionId("quick-ok"))
-        assertEquals("收到", QuickChat.textOf("ok"))
-        assertEquals("turn_wait", QuickChat.fromBonusActionId("quick-turn_wait"))
-        assertEquals("left", QuickChat.fromBonusActionId("quick-left"))
-        assertEquals("right", QuickChat.fromBonusActionId("quick-right"))
-        assertEquals("look", QuickChat.fromBonusActionId("quick-look"))
-        assertEquals("pull", QuickChat.fromBonusActionId("quick-pull"))
-        assertNull(QuickChat.fromBonusActionId("open-rider-map"))
-        assertNull(QuickChat.fromBonusActionId("quick-unknown"))
-        assertNull(QuickChat.fromBonusActionId("quick-custom-1"))
-
-        assertEquals(1, QuickChat.customSlotFromBonusActionId("quick-custom-1"))
-        assertEquals(2, QuickChat.customSlotFromBonusActionId("quick-custom-2"))
-        assertEquals(3, QuickChat.customSlotFromBonusActionId("quick-custom-3"))
-        assertNull(QuickChat.customSlotFromBonusActionId("quick-custom-0"))
-        assertNull(QuickChat.customSlotFromBonusActionId("quick-custom-4"))
-        assertNull(QuickChat.customSlotFromBonusActionId("quick-custom-abc"))
-        assertNull(QuickChat.customSlotFromBonusActionId("quick-left"))
-    }
-
-    @Test
-    fun normalizesCustomQuickChatText() {
-        assertNull(QuickChat.normalizeCustomText(null))
-        assertNull(QuickChat.normalizeCustomText(""))
-        assertNull(QuickChat.normalizeCustomText("   \t\n  "))
-        assertEquals("前面有坑", QuickChat.normalizeCustomText("  前面有坑 \n"))
-
-        val exact30 = "a".repeat(30)
-        assertEquals(exact30, QuickChat.normalizeCustomText(exact30))
-        val over30 = "  " + "b".repeat(35) + "  "
-        assertEquals("b".repeat(30), QuickChat.normalizeCustomText(over30))
-
-        val cjkOver30 = "一二三四五六七八九十".repeat(4)
-        assertEquals("一二三四五六七八九十".repeat(3), QuickChat.normalizeCustomText(cjkOver30))
-
-        // 截斷點剛好落在代理對中間時不留下半個字元
-        val withEmojiAt30 = "a".repeat(29) + "\uD83D\uDEB4" + "xyz"
-        assertEquals("a".repeat(29), QuickChat.normalizeCustomText(withEmojiAt30))
-
-        // 截斷後尾巴若有空白要一併去掉
-        assertEquals("a".repeat(28), QuickChat.normalizeCustomText("a".repeat(28) + "   bbb"))
     }
 }
 
@@ -320,7 +273,7 @@ class DashPollerTest {
         assertEquals(listOf("old1", "o1", "m_mech"), poller.chatHistory.value.map { it.message.id })
         assertTrue(poller.chatHistory.value[1].isHighlighted(clock.now))
         assertTrue(poller.chatHistory.value[2].isHighlighted(clock.now))
-        assertEquals(QuickChat.MECHANICAL, poller.chatHistory.value[2].message.quickId)
+        assertEquals(DashChatMessage.MECHANICAL_QUICK_ID, poller.chatHistory.value[2].message.quickId)
 
         // Poll 3: 重複 o1 不會重複加入，且 30 秒後高亮消失
         clock.advance(30_000)
@@ -335,152 +288,91 @@ class DashPollerTest {
         assertEquals(listOf("old1", "o1", "m_mech"), poller.chatHistory.value.map { it.message.id })
         assertFalse(poller.chatHistory.value[1].isHighlighted(clock.now))
         assertFalse(poller.chatHistory.value[2].isHighlighted(clock.now))
-
-        // 快速發話確認提示縮短至 1500 ms
-        assertEquals(1_500L, QuickChatSender.CONFIRM_ALERT_DISMISS_MS)
-    }
-}
-
-class QuickChatSenderTest {
-    private val clock = FakeClock(1_763_190_000_000L)
-    private val server = FakeServer(clock)
-    private val session = RideSessionController(InMemoryPairingStore(), { ApiClient(it, server) }, clock.fn)
-    private val poller = DashPoller(session, clock.fn)
-    private val sender = QuickChatSender(session, poller, clock.fn)
-
-    @Test
-    fun rejectsWhenNotPairedOrEndedOrBeforeWindow() = runTest {
-        assertIs<QuickChatResult.NoActiveRide>(sender.send(QuickChat.LEFT))
-        assertTrue(server.requests.isEmpty())
-
-        // Paired to future event (before 30 min window)
-        server.event = Fixtures.event(clock.now, startsAt = clock.now + 2 * Fixtures.HOUR, endsAt = clock.now + 5 * Fixtures.HOUR)
-        session.pair(Fixtures.URL, Fixtures.CODE)
-        val before = server.requests.size
-        assertIs<QuickChatResult.NoActiveRide>(sender.send(QuickChat.LEFT))
-        assertEquals(before, server.requests.size)
-
-        // Ended event
-        session.end(EndReason.SERVER)
-        assertIs<QuickChatResult.NoActiveRide>(sender.send(QuickChat.LEFT))
-        assertEquals(before, server.requests.size)
     }
 
     @Test
-    fun sendsQuickChatAndHandlesAllErrorsWithoutRetrying() = runTest {
-        session.pair(Fixtures.URL, Fixtures.CODE)
-        session.setRecording(true)
+    fun tracksConsecutiveFailuresRetainsChatAndRecoversOnNextSuccess() = runTest {
+        enterUploading()
+        assertFalse(poller.hasSyncedOnce.value)
+        assertEquals(0, poller.consecutiveFailures.value)
 
-        // Success
-        server.respond("POST /api/events/ev1/chat") {
-            HttpResult.Response(
-                201,
-                """{"id":"chat-99","eventId":"ev1","sentAt":${clock.now},"kind":"rider","riderId":"rd1","clientId":null,"nickname":"阿明","text":"左轉","quickId":"left"}""".toByteArray(),
-            )
-        }
-        val ok = assertIs<QuickChatResult.Sent>(sender.send(QuickChat.LEFT))
-        assertEquals("左轉", ok.message.text)
-        val req = server.requests.last()
-        assertEquals("POST", req.method)
-        assertEquals("/api/events/ev1/chat", req.path)
-        assertEquals("""{"quickId":"left"}""", req.body)
-        assertEquals("Bearer ${Fixtures.TOKEN}", req.headers["Authorization"])
-
-        // 409 chat_closed (sent exactly once)
-        val n1 = server.requests.size
-        server.respond("POST /api/events/ev1/chat") { FakeServer.err(409, ErrorCodes.CHAT_CLOSED) }
-        val closed = assertIs<QuickChatResult.Failed>(sender.send(QuickChat.RIGHT))
-        assertEquals(QuickChatFailure.CLOSED, closed.failure)
-        assertEquals("聊天未開放", closed.userMessage)
-        assertEquals(n1 + 1, server.requests.size)
-
-        // 429 chat_too_fast (sent exactly once)
-        val n2 = server.requests.size
-        server.respond("POST /api/events/ev1/chat") { FakeServer.err(429, ErrorCodes.CHAT_TOO_FAST) }
-        val fast = assertIs<QuickChatResult.Failed>(sender.send(QuickChat.PULL))
-        assertEquals(QuickChatFailure.TOO_FAST, fast.failure)
-        assertEquals("太快了", fast.userMessage)
-        assertEquals(n2 + 1, server.requests.size)
-
-        // 403 chat_muted (sent exactly once)
-        val n3 = server.requests.size
-        server.respond("POST /api/events/ev1/chat") { FakeServer.err(403, ErrorCodes.CHAT_MUTED) }
-        val muted = assertIs<QuickChatResult.Failed>(sender.send(QuickChat.LOOK))
-        assertEquals(QuickChatFailure.MUTED, muted.failure)
-        assertEquals("被禁言", muted.userMessage)
-        assertEquals(n3 + 1, server.requests.size)
-
-        // Network error (sent exactly once, no retry)
-        val n4 = server.requests.size
+        // 第一次就離線（無網路）
         server.offline = true
-        val net = assertIs<QuickChatResult.Failed>(sender.send(QuickChat.TURN_WAIT))
-        assertEquals(QuickChatFailure.NETWORK, net.failure)
-        assertEquals("沒有網路", net.userMessage)
-        assertEquals(n4 + 1, server.requests.size)
-    }
+        assertTrue(poller.pollOnce())
+        assertFalse(poller.hasSyncedOnce.value)
+        assertEquals(1, poller.consecutiveFailures.value)
+        assertNotNull(poller.lastError.value)
+        assertIs<ChatViewState.OfflineEmpty>(
+            ChatStatus.resolve(
+                sessionState = session.state.value,
+                chatHistory = poller.chatHistory.value,
+                hasSyncedOnce = poller.hasSyncedOnce.value,
+                lastSyncedAtMs = poller.latest.value?.fetchedAt,
+                consecutiveFailures = poller.consecutiveFailures.value,
+            ),
+        )
 
-    @Test
-    fun sendsOkQuickChat() = runTest {
-        session.pair(Fixtures.URL, Fixtures.CODE)
-        session.setRecording(true)
-
-        server.respond("POST /api/events/ev1/chat") {
-            HttpResult.Response(
-                201,
-                """{"id":"chat-ok","eventId":"ev1","sentAt":${clock.now},"kind":"rider","riderId":"rd1","clientId":null,"nickname":"阿明","text":"收到","quickId":"ok"}""".toByteArray(),
+        // 恢復連線並收到訊息
+        server.offline = false
+        server.respond("GET /api/events/ev1/dash") {
+            FakeServer.ok(
+                dashJson(
+                    chatJson = """[{"id":"c1","sentAt":${clock.now},"kind":"rider","nickname":"小華","text":"已出發","quickId":null}]""",
+                ),
             )
         }
-        val ok = assertIs<QuickChatResult.Sent>(sender.send(quickId = QuickChat.OK))
-        assertEquals("收到", ok.message.text)
-        assertEquals("""{"quickId":"ok"}""", server.requests.last().body)
-    }
+        assertTrue(poller.pollOnce())
+        assertTrue(poller.hasSyncedOnce.value)
+        assertEquals(0, poller.consecutiveFailures.value)
+        assertNull(poller.lastError.value)
+        val okState = assertIs<ChatViewState.Messages>(
+            ChatStatus.resolve(
+                sessionState = session.state.value,
+                chatHistory = poller.chatHistory.value,
+                hasSyncedOnce = poller.hasSyncedOnce.value,
+                lastSyncedAtMs = poller.latest.value?.fetchedAt,
+                consecutiveFailures = poller.consecutiveFailures.value,
+            ),
+        )
+        assertNull(okState.offlineBanner)
+        assertEquals(1, okState.items.size)
 
-    @Test
-    fun sendsCustomTextTrimmedAndTruncatedAndSkipsUnsetOrBlank() = runTest {
-        session.pair(Fixtures.URL, Fixtures.CODE)
-        session.setRecording(true)
+        // 中途又斷線（連續 2 次失敗：網路錯 + 503）：保留舊訊息並帶上離線條
+        clock.advance(15_000)
+        server.offline = true
+        assertTrue(poller.pollOnce())
+        assertEquals(1, poller.consecutiveFailures.value)
+        server.offline = false
+        server.respond("GET /api/events/ev1/dash") { FakeServer.err(503, "unavailable") }
+        assertTrue(poller.pollOnce())
+        assertEquals(2, poller.consecutiveFailures.value)
+        assertEquals(1, poller.chatHistory.value.size)
+        val staleState = assertIs<ChatViewState.Messages>(
+            ChatStatus.resolve(
+                sessionState = session.state.value,
+                chatHistory = poller.chatHistory.value,
+                hasSyncedOnce = poller.hasSyncedOnce.value,
+                lastSyncedAtMs = poller.latest.value?.fetchedAt,
+                consecutiveFailures = poller.consecutiveFailures.value,
+                formatTimeHm = { "09:15" },
+            ),
+        )
+        assertEquals("離線中．上次更新 09:15", staleState.offlineBanner)
 
-        // 未設定（null）與只有空白：不發請求
-        val before = server.requests.size
-        assertIs<QuickChatResult.NotConfigured>(sender.send(text = null))
-        assertIs<QuickChatResult.NotConfigured>(sender.send(quickId = null, text = null))
-        assertIs<QuickChatResult.NotConfigured>(sender.send(text = "   \t\n  "))
-        assertEquals(before, server.requests.size)
-
-        // quickId 與 text 不能同時給
-        assertFailsWith<IllegalArgumentException> {
-            sender.send(quickId = QuickChat.OK, text = "自訂")
-        }
-        assertEquals(before, server.requests.size)
-
-        // 正常自訂文字：去掉前後空白後以 {"text":...} 送出
-        server.respond("POST /api/events/ev1/chat") {
-            HttpResult.Response(
-                201,
-                """{"id":"chat-c1","eventId":"ev1","sentAt":${clock.now},"kind":"rider","riderId":"rd1","clientId":null,"nickname":"阿明","text":"前面有積水","quickId":null}""".toByteArray(),
-            )
-        }
-        val sent = assertIs<QuickChatResult.Sent>(sender.send(text = "  前面有積水 \n"))
-        assertEquals("前面有積水", sent.message.text)
-        assertEquals("""{"text":"前面有積水"}""", server.requests.last().body)
-
-        // 超過 30 字會截斷至 30 字再送出
-        val longText = "一二三四五六七八九十".repeat(4)
-        val expected30 = "一二三四五六七八九十".repeat(3)
-        server.respond("POST /api/events/ev1/chat") {
-            HttpResult.Response(
-                201,
-                """{"id":"chat-c2","eventId":"ev1","sentAt":${clock.now},"kind":"rider","riderId":"rd1","clientId":null,"nickname":"阿明","text":"$expected30","quickId":null}""".toByteArray(),
-            )
-        }
-        val sentLong = assertIs<QuickChatResult.Sent>(sender.send(text = longText))
-        assertEquals(expected30, sentLong.message.text)
-        assertEquals("""{"text":"$expected30"}""", server.requests.last().body)
-
-        // 活動結束時自訂文字也會回 NoActiveRide，不發請求
-        session.end(EndReason.SERVER)
-        val nEnd = server.requests.size
-        assertIs<QuickChatResult.NoActiveRide>(sender.send(text = "結束測試"))
-        assertEquals(nEnd, server.requests.size)
+        // 再次恢復連線：離線條自動消失
+        clock.advance(15_000)
+        server.respond("GET /api/events/ev1/dash") { FakeServer.ok(dashJson(chatJson = "[]")) }
+        assertTrue(poller.pollOnce())
+        assertEquals(0, poller.consecutiveFailures.value)
+        val backOnline = assertIs<ChatViewState.Messages>(
+            ChatStatus.resolve(
+                sessionState = session.state.value,
+                chatHistory = poller.chatHistory.value,
+                hasSyncedOnce = poller.hasSyncedOnce.value,
+                lastSyncedAtMs = poller.latest.value?.fetchedAt,
+                consecutiveFailures = poller.consecutiveFailures.value,
+            ),
+        )
+        assertNull(backOnline.offlineBanner)
     }
 }

@@ -67,7 +67,7 @@ function segmentIntersectParam2D(
 }
 
 /** 2D 點 P 到線段 AB 的最短距離平方 */
-function distSqPointToSegment2D(
+export function distSqPointToSegment2D(
   px: number,
   pz: number,
   ax: number,
@@ -86,7 +86,7 @@ function distSqPointToSegment2D(
 }
 
 /** 2D 線段 AB 與線段 CD 的最短距離 */
-function distSegmentToSegment2D(
+export function distSegmentToSegment2D(
   ax: number,
   az: number,
   bx: number,
@@ -300,4 +300,20 @@ export function computeBuildingBounds3D(
     baseY: minGround - 1,
     topY: maxGround + building.heightM,
   };
+}
+
+/** 素材的旋轉矩形與 OSM 外框可能彼此包含，或僅有邊相交。 */
+export function footprintsOverlap(a: WorldBuilding, b: WorldBuilding): boolean {
+  if (a.maxX < b.minX || a.minX > b.maxX || a.maxZ < b.minZ || a.minZ > b.maxZ) return false;
+  const p = a.ring;
+  const q = b.ring;
+  if (pointInPolygonXZ(p[0]!, p[1]!, q) || pointInPolygonXZ(q[0]!, q[1]!, p)) return true;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    for (let k = 0, l = q.length - 2; k < q.length; l = k, k += 2) {
+      if (segmentIntersectParam2D(
+        p[j]!, p[j + 1]!, p[i]!, p[i + 1]!, q[l]!, q[l + 1]!, q[k]!, q[k + 1]!,
+      ) !== null) return true;
+    }
+  }
+  return false;
 }

@@ -84,4 +84,5 @@ export async function ride(o: RideOptions) {
     o.log(`已送達 ${stats.sent} 筆、被拒 ${stats.rejected} 筆、補傳 ${stats.replayed} 筆、平均回應延遲 ${avg} ms、未送 ${link.pending} 筆、暫存淘汰 ${link.dropped} 筆`);
     link.stop();
   }
+  return endsAt;
 }

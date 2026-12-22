@@ -126,21 +126,33 @@ class RiderMapActivity : Activity() {
         val state = g.session.state.value
         if (state !is SessionState.Waiting && state !is SessionState.Uploading) return
         val snap = g.poller.latest.value
+        val offline = g.poller.lastError.value != null || (state is SessionState.Uploading && state.offline)
         val nextText = if (snap == null) {
-            g.poller.lastError.value?.let { "連不上伺服器：$it" } ?: "載入中…"
+            if (offline) {
+                "目前無法連線，請確認手機的 Hammerhead App 連線"
+            } else {
+                "載入中…"
+            }
         } else {
-            val stale = g.poller.lastError.value != null
             val followedId = (map.mode as? RiderMapView.Mode.FOLLOW_RIDER)?.riderId
             val followedText = followedId?.let { id ->
                 val selfId = (state as? SessionState.Active)?.pairing?.rider?.id
-                formatFollowedRiderInfo(snap.snapshot, id, selfId, stale = stale)
+                formatFollowedRiderInfo(snap.snapshot, id, selfId, stale = offline)
             }
             followedText ?: run {
                 val online = snap.snapshot.states.count { it.online }
                 val total = snap.snapshot.states.size
                 val age = ((System.currentTimeMillis() - snap.fetchedAt) / 1000).coerceAtLeast(0)
-                val staleSuffix = if (stale) "・連線中斷" else ""
-                "$online/$total 位在線・${age} 秒前更新$staleSuffix"
+                val routeFailed = !offline &&
+                    (state as? SessionState.Active)?.pairing?.event?.routeId != null &&
+                    g.routeLoader.route.value == null &&
+                    g.routeLoader.lastError.value != null
+                val suffix = when {
+                    offline -> "・連線中斷"
+                    routeFailed -> "・路線載入失敗"
+                    else -> ""
+                }
+                "$online/$total 位在線・${age} 秒前更新$suffix"
             }
         }
         if (info.text != nextText) info.text = nextText

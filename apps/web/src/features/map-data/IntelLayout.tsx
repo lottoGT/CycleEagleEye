@@ -1,8 +1,9 @@
 /**
  * 戰情儀表板共用版面骨架（路線預覽與觀戰室共用）：
+ * - 電腦寬螢幕戰情室（>= 1200 px 橫式，觀戰室選用）：左欄（名次／道路情報）+ 中央 3D 地圖 + 右欄（CCTV／天氣）+ 下方固定聊天欄
  * - 桌面版（>= 1100 px）：左側 3D 地圖 + 可拖拉分隔線（360–760 px，預設 38%）+ 右側可收起情報欄
  * - 窄螢幕／手機版（< 1100 px）：上下分割（地圖舞台 + 三段式拖拉把手 + 下半部分頁面板）
- * - 地圖 `mapStage` 永遠維持在同一個掛載位置，切換寬度、收合或斷點時絕不重建 GodEyeViewer。
+ * - 地圖 `mapStage` 永遠維持在 `.id-workspace` 的第 1 個子節點，切換寬度、收合或斷點時絕不重建 GodEyeViewer。
  */
 import {
   useCallback,
@@ -366,11 +367,22 @@ function StackedSplitHandle({
   );
 }
 
+export interface IntelWarRoomSlots {
+  leftContent: ReactNode;
+  rightContent: ReactNode;
+  rightToolbarTitle?: string;
+  chatDock: ReactNode;
+}
+
 export interface IntelDashboardShellProps {
   rootClassName?: string;
   rootRef?: RefObject<HTMLDivElement | null>;
   dataAttrs?: Record<string, string | undefined>;
   layoutMode: IntelLayoutMode;
+  /** 選填：電腦寬螢幕戰情室插槽；搭配 layoutMode='war-room' 啟用三欄＋下方固定聊天室 */
+  warRoom?: IntelWarRoomSlots;
+  /** 外部拖拉中（例如戰情室下方聊天欄拉高）時同步標記 data-dragging，避免地圖吃掉 pointermove */
+  externalDragging?: boolean;
   sidebarTitle?: string;
   sidebarWidth: number;
   onChangeSidebarWidth: (widthPx: number) => void;
@@ -384,6 +396,13 @@ export interface IntelDashboardShellProps {
   /** 選填：上下分割的自由比例（0.15..0.85）；省略時由殼層自行讀寫 localStorage */
   stackedRatio?: number | null;
   onChangeStackedRatio?: (ratio: number | null) => void;
+  /** 選填：手機全地圖模式下在底部把手旁顯示一鍵開聊天室入口 */
+  mobileChatQuickOpen?: {
+    unreadCount: number;
+    messageCount: number;
+    flashActive?: boolean;
+    onOpenChat: () => void;
+  };
   activeMobileTab: IntelPanelId;
   onChangeMobileTab: (tab: IntelPanelId) => void;
   tabs: readonly IntelTabItem[];
@@ -398,6 +417,8 @@ export function IntelDashboardShell({
   rootRef: externalRootRef,
   dataAttrs,
   layoutMode,
+  warRoom,
+  externalDragging = false,
   sidebarTitle = '戰情情報欄',
   sidebarWidth,
   onChangeSidebarWidth,
@@ -410,6 +431,7 @@ export function IntelDashboardShell({
   onChangeStackedSplit,
   stackedRatio: controlledStackedRatio,
   onChangeStackedRatio,
+  mobileChatQuickOpen,
   activeMobileTab,
   onChangeMobileTab,
   tabs,
@@ -474,33 +496,36 @@ export function IntelDashboardShell({
     }
   };
 
+  const effectiveMode: IntelLayoutMode =
+    layoutMode === 'war-room' && warRoom ? 'war-room' : layoutMode === 'war-room' ? 'desktop' : layoutMode;
   const activeStackedRatio = dragStackedRatio ?? customStackedRatio;
   const stackedStyle =
-    layoutMode === 'stacked' && activeStackedRatio !== null
+    effectiveMode === 'stacked' && activeStackedRatio !== null
       ? ({ '--id-stacked-map-pct': `${(activeStackedRatio * 100).toFixed(1)}%` } as React.CSSProperties)
       : undefined;
 
   const isQuarterCompact =
-    compactQuarter && layoutMode === 'stacked' && activeStackedRatio === null && stackedSplit === 'quarter';
+    compactQuarter && effectiveMode === 'stacked' && activeStackedRatio === null && stackedSplit === 'quarter';
   const resolvedStackedSplitAttr =
-    layoutMode === 'stacked' ? (activeStackedRatio !== null ? 'custom' : stackedSplit) : undefined;
+    effectiveMode === 'stacked' ? (activeStackedRatio !== null ? 'custom' : stackedSplit) : undefined;
   const showCollapsedStrip = activeStackedRatio === null && stackedSplit === 'map-full';
+  const supportsSidebarCollapse = effectiveMode === 'desktop' || effectiveMode === 'war-room';
 
   return (
     <div
       ref={rootRef}
       className={`ge-root id-root${isQuarterCompact ? ' id-quarter-compact' : ''} ${rootClassName}`.trim()}
-      data-intel-mode={layoutMode}
-      data-sidebar-collapsed={layoutMode === 'desktop' && sidebarCollapsed ? 'true' : undefined}
+      data-intel-mode={effectiveMode}
+      data-sidebar-collapsed={supportsSidebarCollapse && sidebarCollapsed ? 'true' : undefined}
       data-stacked-split={resolvedStackedSplitAttr}
-      data-dragging={draggingDesktop || dragStackedRatio !== null ? 'true' : undefined}
+      data-dragging={draggingDesktop || dragStackedRatio !== null || externalDragging ? 'true' : undefined}
       style={stackedStyle}
       {...dataAttrs}
     >
       <div className="id-workspace" ref={splitAreaRef}>
         <div className="id-map-stage">
           {mapStage}
-          {layoutMode === 'desktop' && sidebarCollapsed ? (
+          {supportsSidebarCollapse && sidebarCollapsed ? (
             <button
               type="button"
               className="id-sidebar-reopen"
@@ -513,7 +538,33 @@ export function IntelDashboardShell({
           ) : null}
         </div>
 
-        {layoutMode === 'desktop' && !sidebarCollapsed ? (
+        {effectiveMode === 'war-room' && warRoom ? (
+          <>
+            <aside className="id-war-rail id-war-left" aria-label="名次與道路情報">
+              {warRoom.leftContent}
+            </aside>
+            <aside className="id-war-rail id-war-right" aria-label="CCTV 與沿線資訊">
+              <header className="id-war-rail-top">
+                <div className="id-sidebar-title-wrap">
+                  <span className="id-sidebar-bar" aria-hidden="true" />
+                  <strong className="id-sidebar-heading">{warRoom.rightToolbarTitle ?? sidebarTitle}</strong>
+                </div>
+                <button
+                  type="button"
+                  className="id-collapse-btn"
+                  aria-expanded={!sidebarCollapsed}
+                  onClick={onToggleSidebarCollapsed}
+                  title="收起情報欄，顯示全地圖"
+                >
+                  收起情報欄 / 全地圖
+                </button>
+              </header>
+              <div className="id-war-rail-body">{warRoom.rightContent}</div>
+            </aside>
+          </>
+        ) : null}
+
+        {effectiveMode === 'desktop' && !sidebarCollapsed ? (
           <div
             role="separator"
             tabIndex={0}
@@ -554,7 +605,7 @@ export function IntelDashboardShell({
           </div>
         ) : null}
 
-        {layoutMode === 'desktop' && !sidebarCollapsed ? (
+        {effectiveMode === 'desktop' && !sidebarCollapsed ? (
           <aside
             className="id-sidebar"
             style={{ width: `${sidebarWidth}px` }}
@@ -580,19 +631,55 @@ export function IntelDashboardShell({
           </aside>
         ) : null}
 
-        {layoutMode === 'stacked' ? (
+        {effectiveMode === 'stacked' ? (
           <>
-            <StackedSplitHandle
-              splitAreaRef={splitAreaRef}
-              mobileSpectator={mobileSpectator}
-              split={stackedSplit}
-              customRatio={customStackedRatio}
-              displayRatio={activeStackedRatio}
-              compactQuarter={compactQuarter}
-              onChangeSplit={handleChangeStackedSplit}
-              onDragRatio={setDragStackedRatio}
-              onCommitRatio={commitStackedRatio}
-            />
+            {mobileSpectator && showCollapsedStrip && mobileChatQuickOpen ? (
+              <div className="id-mobile-handle-bar">
+                <StackedSplitHandle
+                  splitAreaRef={splitAreaRef}
+                  mobileSpectator={mobileSpectator}
+                  split={stackedSplit}
+                  customRatio={customStackedRatio}
+                  displayRatio={activeStackedRatio}
+                  compactQuarter={compactQuarter}
+                  onChangeSplit={handleChangeStackedSplit}
+                  onDragRatio={setDragStackedRatio}
+                  onCommitRatio={commitStackedRatio}
+                />
+                <button
+                  type="button"
+                  className="id-mobile-chat-cta"
+                  data-flash={mobileChatQuickOpen.flashActive ? 'true' : undefined}
+                  data-has-unread={mobileChatQuickOpen.unreadCount > 0 ? 'true' : undefined}
+                  onClick={mobileChatQuickOpen.onOpenChat}
+                  aria-label={
+                    mobileChatQuickOpen.unreadCount > 0
+                      ? `開啟聊天室，有 ${mobileChatQuickOpen.unreadCount} 則新訊息`
+                      : '開啟聊天室'
+                  }
+                >
+                  <span aria-hidden="true">💬</span>
+                  <span>聊天</span>
+                  {mobileChatQuickOpen.unreadCount > 0 ? (
+                    <span className="id-mobile-chat-cta-badge">+{mobileChatQuickOpen.unreadCount}</span>
+                  ) : mobileChatQuickOpen.messageCount > 0 ? (
+                    <span className="id-mobile-chat-cta-count">{mobileChatQuickOpen.messageCount}</span>
+                  ) : null}
+                </button>
+              </div>
+            ) : (
+              <StackedSplitHandle
+                splitAreaRef={splitAreaRef}
+                mobileSpectator={mobileSpectator}
+                split={stackedSplit}
+                customRatio={customStackedRatio}
+                displayRatio={activeStackedRatio}
+                compactQuarter={compactQuarter}
+                onChangeSplit={handleChangeStackedSplit}
+                onDragRatio={setDragStackedRatio}
+                onCommitRatio={commitStackedRatio}
+              />
+            )}
             <section className="id-stacked-pane" aria-label={sidebarTitle}>
               {showCollapsedStrip ? (
                 <div className="id-stacked-strip">
@@ -639,6 +726,7 @@ export function IntelDashboardShell({
         ) : null}
       </div>
 
+      {effectiveMode === 'war-room' && warRoom ? warRoom.chatDock : null}
       {footerBar ? <div className="id-footer-bar">{footerBar}</div> : null}
     </div>
   );

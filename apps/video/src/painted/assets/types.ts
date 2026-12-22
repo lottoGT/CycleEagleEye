@@ -28,6 +28,10 @@ export interface AssetLicense {
 export interface AssetRenderProps {
   frame: number;
   fps: number;
+  /** 場景另外按座標配置室外機。 */
+  externalUnits?: boolean;
+  /** 沿街透天用，取代屋突或斜瓦頂。 */
+  roof?: { x: number; y: number; z: number; width: number; depth: number } | null;
   /** 固定種子，用來產生同一種素材的變化（顏色、細節） */
   seed: number;
   /**

@@ -18,34 +18,19 @@
         description="@string/field_dash_chat_desc"
         graphical="true"
         icon="@drawable/ic_extension" />
+    <DataType
+        typeId="dash-split"
+        displayName="@string/field_dash_split"
+        description="@string/field_dash_split_desc"
+        graphical="true"
+        icon="@drawable/ic_extension" />
+    <DataType
+        typeId="dash-zoom"
+        displayName="@string/field_dash_zoom"
+        description="@string/field_dash_zoom_desc"
+        graphical="true"
+        icon="@drawable/ic_extension" />
     <BonusAction
         actionId="open-rider-map"
         displayName="@string/action_open_map" />
-    <BonusAction
-        actionId="quick-ok"
-        displayName="@string/action_quick_ok" />
-    <BonusAction
-        actionId="quick-turn_wait"
-        displayName="@string/action_quick_turn_wait" />
-    <BonusAction
-        actionId="quick-left"
-        displayName="@string/action_quick_left" />
-    <BonusAction
-        actionId="quick-right"
-        displayName="@string/action_quick_right" />
-    <BonusAction
-        actionId="quick-look"
-        displayName="@string/action_quick_look" />
-    <BonusAction
-        actionId="quick-pull"
-        displayName="@string/action_quick_pull" />
-    <BonusAction
-        actionId="quick-custom-1"
-        displayName="@string/action_quick_custom_1" />
-    <BonusAction
-        actionId="quick-custom-2"
-        displayName="@string/action_quick_custom_2" />
-    <BonusAction
-        actionId="quick-custom-3"
-        displayName="@string/action_quick_custom_3" />
 </ExtensionInfo>

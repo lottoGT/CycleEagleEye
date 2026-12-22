@@ -44,7 +44,7 @@ import { registerDesktopIpc, revealEnvLocation, type PortConflictPage } from './
 import {
   applyMainNavigationDecision,
   applyStravaOAuthNavigationDecision,
-  classifyNavigationUrl,
+  classifyWindowOpenUrl,
   isAllowedLocalOrigin,
 } from './navigation.js';
 import { detectExistingServer } from './probe.js';
@@ -241,7 +241,7 @@ function guardWebContents(wc: WebContents): void {
     }
   });
   wc.setWindowOpenHandler(({ url }) => {
-    const decision = classifyNavigationUrl(url, currentPort);
+    const decision = classifyWindowOpenUrl(url, currentPort);
     if (decision === 'allow-internal') {
       return {
         action: 'allow',
@@ -251,7 +251,7 @@ function guardWebContents(wc: WebContents): void {
       };
     }
     if (decision === 'open-strava-oauth') openStravaOAuthWindow(url);
-    else if (decision === 'open-external') void shell.openExternal(url);
+    else if (decision === 'open-external') void shell.openExternal(url).catch(() => {});
     return { action: 'deny' };
   });
   wc.on('did-create-window', (child) => guardWebContents(child.webContents));

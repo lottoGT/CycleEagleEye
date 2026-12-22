@@ -83,6 +83,7 @@ sealed class SessionState {
         val offline: Boolean,
         val lastAcceptedAt: Long?,
         val dropped: Long,
+        val offlineSince: Long? = null,
     ) : Active()
 
     /** 伺服器拒絕這個 token（被主辦人移除或配對失效），需要重新配對 */
@@ -156,6 +157,7 @@ class RideSessionController(
     private var notLiveUntil = 0L
     private var lastAcceptedAt: Long? = null
     private var offline = false
+    private var offlineSinceAt: Long? = null
 
     /** serverTime - 本機時間；只用來「提早」判定結束，不會延後 */
     @Volatile private var serverAheadMs = 0L
@@ -361,6 +363,7 @@ class RideSessionController(
                     nextAttemptAt = 0
                     notLiveUntil = 0
                     offline = false
+                    offlineSinceAt = null
                     store.save(nextPairing)
                     _state.value = SessionState.Waiting(nextPairing, WaitReason.NOT_RECORDING, 0)
                     evaluateEnd(nextPairing)
@@ -432,6 +435,7 @@ class RideSessionController(
                     buffer.removeSent(batch)
                     backoff.reset()
                     offline = false
+                    offlineSinceAt = null
                     lastAcceptedAt = clock()
                     if (r.value.status == EventStatus.ENDED) {
                         end(EndReason.SERVER)
@@ -443,8 +447,10 @@ class RideSessionController(
                     return
                 }
                 is ApiResult.NetworkError -> {
+                    val now = clock()
                     offline = true
-                    nextAttemptAt = clock() + backoff.nextDelayMs()
+                    offlineSinceAt = now
+                    nextAttemptAt = now + backoff.nextDelayMs()
                     return
                 }
             }
@@ -461,6 +467,7 @@ class RideSessionController(
                 notLiveUntil = clock() + config.notLiveRetryMs
                 backoff.reset()
                 offline = false
+                offlineSinceAt = null
                 evaluateLocked(clock())
             }
             r.status == 401 || r.status == 403 || r.status == 404 -> onAuthRejected(r.message)
@@ -468,11 +475,14 @@ class RideSessionController(
                 // 這批本身有問題（例如契約不符），丟掉避免卡住後面的資料
                 buffer.removeSent(batch)
                 offline = false
+                offlineSinceAt = null
             }
             else -> {
                 // 5xx 或代理錯誤：保留，退避重試
+                val now = clock()
                 offline = true
-                nextAttemptAt = clock() + backoff.nextDelayMs()
+                offlineSinceAt = now
+                nextAttemptAt = now + backoff.nextDelayMs()
             }
         }
     }
@@ -595,7 +605,7 @@ class RideSessionController(
     }
 
     private fun uploadingState(p: Pairing) =
-        SessionState.Uploading(p, buffer.size, offline, lastAcceptedAt, buffer.dropped)
+        SessionState.Uploading(p, buffer.size, offline, lastAcceptedAt, buffer.dropped, offlineSinceAt)
 
     private fun stopCollecting(clearBuffer: Boolean = true) {
         _collectSensors.value = false
@@ -624,6 +634,7 @@ class RideSessionController(
         notLiveUntil = 0
         lastAcceptedAt = null
         offline = false
+        offlineSinceAt = null
         serverAheadMs = 0
     }
 

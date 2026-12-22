@@ -14,11 +14,17 @@ describe('KarooGuide', () => {
     expect(html).not.toContain('<details class="rd-details rd-karoo-install" open');
     expect(html).toContain('分享到 Hammerhead 安裝');
 
-    expect(html).toContain('第 2 步：在車錶打開「擴充功能 → 約騎觀戰」');
+    expect(html).toContain('第 2 步：在車錶打開「擴充功能 → CycleEagleEye」');
     expect(html).toContain('第 3 步：輸入配對碼');
     expect(html).toContain('<strong class="tg-code">482913</strong>');
     expect(html).toContain('配對新活動');
     expect(html).toContain('完成：確認已配對');
+    expect(html).toContain('建議在騎乘設定檔新增一頁，放一格「儀表板＋聊天」');
+    expect(html).toContain('約騎儀表板（縮放功率）');
+    expect(html).toContain('建議放在地圖頁上半部、大約半個畫面高');
+    expect(html).not.toContain('快速回話');
+    expect(html).not.toContain('AXS');
+    expect(html).not.toContain('Configure Controls');
 
     for (const img of Object.values(KAROO_GUIDE_IMAGES)) {
       expect(html).toContain(`src="${img.src}"`);
@@ -31,7 +37,7 @@ describe('KarooGuide', () => {
     const html = renderToStaticMarkup(<KarooPairingSteps pairingCode="654321" apkAvailable={false} />);
 
     expect(html).not.toContain('分享到 Hammerhead 安裝');
-    expect(html).toContain('第 1 步：在車錶打開「擴充功能 → 約騎觀戰」');
+    expect(html).toContain('第 1 步：在車錶打開「擴充功能 → CycleEagleEye」');
     expect(html).toContain('第 2 步：輸入配對碼');
     expect(html).toContain('<strong class="tg-code">654321</strong>');
     expect(html).toContain('完成：確認已配對');

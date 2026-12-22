@@ -4,7 +4,7 @@ import type { RecapMapLabel } from '@cgel/shared';
  * 所有動畫嚴格由 frame 決定，共用 T-25-09 的 Kuwahara 油彩後製濾鏡。
  */
 import { useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import { PainterlyPostProcess } from '../toon/PainterlyPostProcess.js';
 import { createRng } from '../toon/prng.js';
@@ -15,8 +15,14 @@ import { PAINTED_ROAD_HALF_WIDTH_M, PAINTED_ROUTE_TANGENT_WINDOW_M } from './con
 import type { PaintedCameraFrame } from './paintedDirector.js';
 import type { MapWorldIndex } from '../map3d/world.js';
 import { evaluateMap3dRidersAtVideoMs, type EvaluateMap3dRidersOptions } from '../map3d/riderStates.js';
+import { PaintedCheerCrowds } from './PaintedCheerCrowds.js';
+import { PaintedCoastalFeatures } from './PaintedCoastalFeatures.js';
 import { PaintedEnvironment } from './PaintedEnvironment.js';
+import { buildRoadsidePlan } from './roadsideAssets.js';
 import { PaintedMapLayer } from './PaintedMapLayer.js';
+import { PaintedMountainFeatures } from './PaintedMountainFeatures.js';
+import { trackingCorridor } from './closeups.js';
+import { alignPaintedRiders } from './riderMotion.js';
 import { PaintedRider } from './PaintedRider.js';
 import { PaintedTerrain } from './PaintedTerrain.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
@@ -30,18 +36,14 @@ function DeterministicCamera({ pose }: { pose: PaintedCameraFrame }) {
   camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
   camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
   if (camera instanceof THREE.PerspectiveCamera) {
-    if (Math.abs(camera.fov - pose.fov) > 1e-4) {
+    const far = Math.max(35000, pose.heightM * 2);
+    if (Math.abs(camera.fov - pose.fov) > 1e-4 || camera.far !== far) {
+      camera.far = far;
       camera.fov = pose.fov;
       camera.updateProjectionMatrix();
     }
   }
   camera.updateMatrixWorld();
-
-  useEffect(() => {
-    camera.near = 0.6;
-    camera.far = 35000;
-    camera.updateProjectionMatrix();
-  }, [camera]);
 
   return null;
 }
@@ -170,6 +172,8 @@ export function PaintedScene3D({
   riderEvalOpts,
 }: PaintedScene3DProps) {
   const palette = getWeatherPalette(weather);
+  const roadside = useMemo(() => buildRoadsidePlan(adapted), [adapted]);
+  const inShot = useMemo(() => trackingCorridor(cameraTrack), [cameraTrack]);
   const clampedFrame = Math.max(0, Math.min(cameraTrack.length - 1, frame));
   const cameraPose = cameraTrack[clampedFrame]!;
 
@@ -188,8 +192,10 @@ export function PaintedScene3D({
   const videoMs = (clampedFrame / fps) * 1000;
 
   const riders = useMemo(
-    () => evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, cameraPose.introRiderAlpha, riderEvalOpts),
-    [adapted, timeline, videoMs, cameraPose.introRiderAlpha, riderEvalOpts],
+    () => cameraPose.trackingRiders ?? alignPaintedRiders(adapted,
+      evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, cameraPose.introRiderAlpha, riderEvalOpts),
+      riderEvalOpts?.localTrailsById),
+    [adapted, timeline, videoMs, cameraPose, riderEvalOpts],
   );
 
   const finishLocalSec =
@@ -234,11 +240,17 @@ export function PaintedScene3D({
         cameraPosition={cameraPose.position}
         cameraTarget={cameraPose.target}
         introCloudOpacity={introCloudOpacity}
+        overview={cameraPose.overview}
+        occupied={roadside.occupied}
+        inShot={inShot}
         randomTrees={!mapIndex}
       />
       <PaintedTerrain adapted={adapted} weather={weather} sunDirection={PAINTED_SUN_DIRECTION} />
-      {mapIndex && (
+      {(mapIndex || adapted.features.length > 0 || adapted.zones.length > 0) && (
         <PaintedMapLayer
+          roadside={roadside}
+          timeline={timeline}
+          fps={fps}
           index={mapIndex}
           labels={mapLabels}
           adapted={adapted}
@@ -250,6 +262,22 @@ export function PaintedScene3D({
         />
       )}
       <FinishLineArch adapted={adapted} />
+      <PaintedCheerCrowds
+        subjectPosition={subjectPosition}
+        adapted={adapted}
+        frame={clampedFrame}
+        fps={fps}
+        cameraPosition={cameraPose.position}
+        weather={weather}
+      />
+      <PaintedCoastalFeatures
+        adapted={adapted}
+        frame={clampedFrame}
+        fps={fps}
+        weather={weather}
+        sunDirection={PAINTED_SUN_DIRECTION}
+      />
+      <PaintedMountainFeatures inShot={inShot} adapted={adapted} weather={weather} />
       {finishLocalSec >= 0 && <FinishCelebration3D adapted={adapted} localTimeSec={finishLocalSec} />}
 
       {riders.map((pose) => (

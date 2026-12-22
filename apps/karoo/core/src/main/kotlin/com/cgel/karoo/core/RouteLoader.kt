@@ -37,17 +37,22 @@ class RouteLoader(
     private val _route = MutableStateFlow<RouteShape?>(null)
     val route: StateFlow<RouteShape?> = _route.asStateFlow()
 
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
     /** 回傳是否真的發出請求 */
     suspend fun ensureLoaded(): Boolean = mutex.withLock {
         val state = session.state.value
         if (state !is SessionState.Waiting && state !is SessionState.Uploading) {
             _route.value = null
+            _lastError.value = null
             return@withLock false
         }
         val p = state.pairing
         if (_route.value?.eventId == p.eventId) return@withLock false
         if (p.event.routeId == null) {
             _route.value = RouteShape(p.eventId, null, emptyList())
+            _lastError.value = null
             return@withLock false
         }
         var r = apiFor(p.serverUrl).eventRoute(p.eventId, p.riderToken, primaryMaxPoints)
@@ -61,19 +66,24 @@ class RouteLoader(
                 val pts = route?.points?.map { it.lat to it.lng }.orEmpty()
                 val totalDistanceM = route?.points?.lastOrNull()?.distM?.takeIf { it.isFinite() && it > 0.0 }
                 log("route loaded: ${pts.size} points, totalDistanceM=$totalDistanceM")
+                _lastError.value = null
                 _route.value = RouteShape(p.eventId, route?.name, thin(pts, maxPoints), totalDistanceM)
             }
             is ApiResult.HttpError -> {
+                _lastError.value = r.message
                 if (r.status == 401 || r.status == 403) session.onAuthRejected(r.message)
                 if (r.code == ErrorCodes.RIDE_ENDED) session.end(EndReason.SERVER)
             }
-            is ApiResult.NetworkError -> Unit
+            is ApiResult.NetworkError -> {
+                _lastError.value = r.message
+            }
         }
         true
     }
 
     fun clear() {
         _route.value = null
+        _lastError.value = null
     }
 
     companion object {

@@ -17,6 +17,8 @@ export type ChatWsEvent =
 export interface UseEventChatOptions {
   eventId: string;
   cred: ChatCredential;
+  /** 選填：送出訊息時改用不同憑證（例如觀眾連結已登入主辦人，以 host cookie 發言）；省略時沿用 cred */
+  sendCred?: ChatCredential;
   /** 訂閱外部 WebSocket（例如 SpectatorLink.subscribeChat） */
   subscribeWs?: (listener: (ev: ChatWsEvent) => void) => () => void;
   /** WebSocket 每次（重新）連上並收到快照時遞增；>= 2 代表斷線重連，會重讀歷史補漏 */
@@ -37,6 +39,7 @@ export interface EventChatModel {
 export function useEventChat({
   eventId,
   cred,
+  sendCred,
   subscribeWs,
   reconnectSeq = 0,
   onLiveMessage,
@@ -59,6 +62,11 @@ export function useEventChat({
   }>({ active: false, added: [], deleted: new Set() });
 
   const credKey = cred.kind === 'host' ? 'host' : `${cred.kind}:${cred.token}`;
+  const effectiveSendCred = sendCred ?? cred;
+  const sendCredRef = useRef(effectiveSendCred);
+  sendCredRef.current = effectiveSendCred;
+  const sendCredKey =
+    effectiveSendCred.kind === 'host' ? 'host' : `${effectiveSendCred.kind}:${effectiveSendCred.token}`;
   const lastReconnectRef = useRef(reconnectSeq);
 
   // 換活動時清空狀態
@@ -146,7 +154,7 @@ export function useEventChat({
 
   const send = useCallback(
     async (payload: SendChatRequest): Promise<ChatMessage> => {
-      const created = await sendChatMessage(eventId, cred, payload);
+      const created = await sendChatMessage(eventId, sendCredRef.current, payload);
       seenIdsRef.current.add(created.id);
       if (fetchBufferRef.current.active) {
         fetchBufferRef.current.added.push(created);
@@ -154,7 +162,7 @@ export function useEventChat({
       setMessages((prev) => appendChatMessage(prev, created));
       return created;
     },
-    [eventId, credKey],
+    [eventId, sendCredKey],
   );
 
   const removeLocal = useCallback((messageId: string) => {

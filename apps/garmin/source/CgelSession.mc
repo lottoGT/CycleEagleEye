@@ -161,20 +161,20 @@ class CgelSession {
 
     //! Sync settings from Garmin Connect App (called on startup and onSettingsChanged).
     public function syncSettings(rawServerUrl as String?, rawPairingCode as String?) as Void {
-        var normalizedUrl = CgelLogic.normalizeServerUrl(rawServerUrl);
+        var resolved = CgelLogic.resolveSettings(rawServerUrl, rawPairingCode);
+        var normalizedUrl = resolved.serverUrl;
+        var normalizedCode = resolved.pairingCode;
         _configuredServerUrl = normalizedUrl;
 
-        var trimmedCode = CgelLogic.trimString(rawPairingCode);
-        if (trimmedCode.length() == 0) {
-            _pairError = false;
+        if (resolved.hasInvalidInput) {
+            // Non-empty but invalid pairing code or setup code: show error, keep previous pairing.
+            _pairError = true;
             notifyChanged();
             return;
         }
 
-        var normalizedCode = CgelLogic.normalizePairingCode(trimmedCode);
         if (normalizedCode == null) {
-            // Non-empty but not a valid 6-digit code: show error, keep previous pairing.
-            _pairError = true;
+            _pairError = false;
             notifyChanged();
             return;
         }

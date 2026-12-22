@@ -255,7 +255,7 @@ async function seedDemoData() {
   if (!joinRes.ok) throw new Error(`加入車手失敗：${joinRes.status} ${await joinRes.text()}`);
   const joined = await joinRes.json();
 
-  // 7. 聊天：主辦人公告、親友留言加油、車手用快速回話（車手的話才會變成彈幕）
+  // 7. 聊天：主辦人公告、親友留言加油、車手用手機網頁快速聊天（車手的話才會變成彈幕）
   await fetch(`${SERVER_URL}/api/events/${event.id}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Cookie: cookie },

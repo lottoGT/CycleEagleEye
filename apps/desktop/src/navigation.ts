@@ -18,6 +18,9 @@ const THIRD_PARTY_LOGIN_HOSTS = new Set([
   'appleid.apple.com',
 ]);
 
+/** 對外分享連結的路徑前綴（車手邀請、觀戰、補給車） */
+const SHARE_LINK_PATH_PREFIXES = ['/join', '/watch', '/support'] as const;
+
 function isDefaultHttpsPort(parsed: URL): boolean {
   return parsed.protocol === 'https:' && (parsed.port === '' || parsed.port === '443');
 }
@@ -32,6 +35,14 @@ function isStravaOrigin(parsed: URL): boolean {
 
 function isPathPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/**
+ * 判斷路徑是否為對外分享連結頁（車手 /join/*、觀戰 /watch/*、補給車 /support）。
+ * 主辦後台（如 /host/events/:id/replay）與路線頁不在其中。
+ */
+export function isShareLinkPath(pathname: string): boolean {
+  return SHARE_LINK_PATH_PREFIXES.some((prefix) => isPathPrefix(pathname, prefix));
 }
 
 /**
@@ -131,6 +142,33 @@ export function classifyNavigationUrl(
     return 'open-external';
   }
   return 'block';
+}
+
+/**
+ * 決定主視窗 setWindowOpenHandler（target="_blank"／window.open）的開窗行為：
+ * - 本機伺服器的對外分享連結（/join/*、/watch/*、/support）交由系統預設瀏覽器開啟，不在 App 內開新視窗
+ * - 其餘本機頁面（例如 /host/events/:id/replay、/routes/*）維持在 App 內開新視窗
+ * - 外部 https://（含 Tailscale Funnel 對外分享連結）交由系統預設瀏覽器開啟
+ * - Strava OAuth 授權入口改開專用授權視窗；其餘協議與非本機 http:// 一律封鎖
+ */
+export function classifyWindowOpenUrl(
+  rawUrl: string,
+  port: number,
+  allowedInternalFileUrls: readonly string[] = [],
+): NavigationDecision {
+  if (isAllowedLocalOrigin(rawUrl, port)) {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return 'block';
+    }
+    if (isShareLinkPath(parsed.pathname)) {
+      return 'open-external';
+    }
+    return 'allow-internal';
+  }
+  return classifyNavigationUrl(rawUrl, port, allowedInternalFileUrls);
 }
 
 /**

@@ -7,24 +7,21 @@ import com.cgel.karoo.BuildConfig
 import com.cgel.karoo.R
 import com.cgel.karoo.core.Poi
 import com.cgel.karoo.core.Polyline
-import com.cgel.karoo.core.QuickChat
 import com.cgel.karoo.core.RiderMarker
-import com.cgel.karoo.core.RiderMarkers
 import com.cgel.karoo.core.markerInitial
 import com.cgel.karoo.core.poiIconKey
 import com.cgel.karoo.core.poiSymbolId
+import com.cgel.karoo.core.riderSymbolId
+import com.cgel.karoo.data.ShownSymbolsStore
 import com.cgel.karoo.graph
 import com.cgel.karoo.ui.RiderMapActivity
 import io.hammerhead.karooext.extension.DataTypeImpl
 import io.hammerhead.karooext.extension.KarooExtension
 import io.hammerhead.karooext.internal.Emitter
 import io.hammerhead.karooext.models.HidePolyline
-import io.hammerhead.karooext.models.HideSymbols
 import io.hammerhead.karooext.models.MapEffect
 import io.hammerhead.karooext.models.ShowPolyline
-import io.hammerhead.karooext.models.ShowSymbols
 import io.hammerhead.karooext.models.Symbol
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -32,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap
  * Karoo 擴充進入點。上傳與狀態都在 [AppGraph]，這裡只負責：
  * - 讓 Karoo 系統綁定時把程序帶起來（Application.onCreate 會啟動上傳迴圈）
  * - 地圖圖層：活動路線，以及其他車友（顏色 + 名字首字）
- * - 資料欄位：約騎儀表板（dash-combined）、約騎聊天（dash-chat）
- * - 控制器按鍵動作：打開車友地圖畫面與快速發話
+ * - 資料欄位：約騎儀表板（dash-combined）、約騎聊天（dash-chat）、儀表板＋聊天（dash-split）、約騎儀表板（縮放功率）（dash-zoom）
+ * - 控制器按鍵動作：打開車友地圖畫面
  */
 class CgelExtension : KarooExtension("cgel", BuildConfig.VERSION_NAME) {
 
@@ -41,57 +38,66 @@ class CgelExtension : KarooExtension("cgel", BuildConfig.VERSION_NAME) {
         listOf(
             CombinedDashDataType(extension, graph),
             DashChatDataType(extension, graph),
+            DashSplitDataType(extension, graph),
+            ZoomDashDataType(extension, graph),
         )
     }
 
     override fun startMap(emitter: Emitter<MapEffect>) {
         val g = graph
         val release = g.acquireMap()
-        Log.i(AppGraph.TAG, "map layer started")
-        val ridersJob = g.scope.launch {
-            var shown = emptySet<String>()
-            g.poller.latest.collect { fetched ->
-                val selfId = g.session.pairing?.rider?.id
-                // 自己的位置 Karoo 本來就畫了，不重複
-                val markers = fetched?.let { RiderMarkers.from(it.snapshot, selfId) }
-                    ?.filterNot { it.isSelf }
-                    .orEmpty()
-                val symbols = markers.map(::toSymbol)
-                val ids = symbols.mapTo(HashSet()) { it.id }
-                val gone = shown - ids
-                if (gone.isNotEmpty()) emitter.onNext(HideSymbols(gone.toList()))
-                if (symbols.isNotEmpty()) emitter.onNext(ShowSymbols(symbols))
-                shown = ids
+        val emit: (MapEffect) -> Unit = { effect ->
+            synchronized(emitter) {
+                emitter.onNext(effect)
             }
         }
+        Log.i(AppGraph.TAG, "map layer started (showPois=${g.showPois.value})")
+        val ridersJob = g.scope.launch {
+            collectRiderSymbols(
+                snapshots = g.poller.latest,
+                selfRiderId = { g.session.pairing?.rider?.id },
+                initialShown = g.shownSymbols.loadIds(ShownSymbolsStore.LAYER_RIDERS),
+                onShownChanged = { g.shownSymbols.saveIds(ShownSymbolsStore.LAYER_RIDERS, it) },
+                toSymbol = ::toSymbol,
+                send = emit,
+            )
+        }
         val supportJob = g.scope.launch {
-            g.poller.latest.collectSupportSymbols { emitter.onNext(it) }
+            g.poller.latest.collectSupportSymbols(
+                initialShown = g.shownSymbols.loadIds(ShownSymbolsStore.LAYER_SUPPORT),
+                onShownChanged = { g.shownSymbols.saveIds(ShownSymbolsStore.LAYER_SUPPORT, it) },
+                send = emit,
+            )
         }
         val routeJob = g.scope.launch {
-            var drawn = false
+            var drawn = g.shownSymbols.isRouteDrawn()
             g.routeLoader.route.collect { shape ->
                 val pts = shape?.points.orEmpty()
                 if (pts.size >= 2) {
-                    emitter.onNext(ShowPolyline(ROUTE_ID, Polyline.encode(pts), getColor(R.color.route_line), ROUTE_WIDTH))
-                    drawn = true
+                    emit(ShowPolyline(ROUTE_ID, Polyline.encode(pts), getColor(R.color.route_line), ROUTE_WIDTH))
+                    if (!drawn) {
+                        drawn = true
+                        g.shownSymbols.setRouteDrawn(true)
+                    }
                 } else if (drawn) {
-                    emitter.onNext(HidePolyline(ROUTE_ID))
+                    emit(HidePolyline(ROUTE_ID))
                     drawn = false
+                    g.shownSymbols.setRouteDrawn(false)
                 }
             }
         }
-        // 沿線地點：與 ridersJob 分開，只在清單或開關改變時送一次，騎乘中不重複發
+        // 沿線地點：與 ridersJob 分開，只在清單或開關改變時送一次，騎乘中不重複發；
+        // 關閉或重啟時除了已知 shownPois，也對目前地點清單全部 id 發 HideSymbols。
         val poisJob = g.scope.launch {
-            var shownPois = emptySet<String>()
-            combine(g.poiLoader.pois, g.showPois) { pois, on -> pois to on }
-                .collect { (pois, on) ->
-                    val symbols = if (on) pois.orEmpty().map(::toPoiSymbol) else emptyList()
-                    val ids = symbols.mapTo(HashSet()) { it.id }
-                    val gone = shownPois - ids
-                    if (gone.isNotEmpty()) emitter.onNext(HideSymbols(gone.toList()))
-                    if (symbols.isNotEmpty()) emitter.onNext(ShowSymbols(symbols))
-                    shownPois = ids
-                }
+            collectPoiSymbols(
+                poisFlow = g.poiLoader.pois,
+                showPoisFlow = g.showPois,
+                initialShown = g.shownSymbols.loadIds(ShownSymbolsStore.LAYER_POIS),
+                onShownChanged = { g.shownSymbols.saveIds(ShownSymbolsStore.LAYER_POIS, it) },
+                toSymbol = ::toPoiSymbol,
+                log = { Log.i(AppGraph.TAG, it) },
+                send = emit,
+            )
         }
         emitter.setCancellable {
             Log.i(AppGraph.TAG, "map layer stopped")
@@ -112,36 +118,15 @@ class CgelExtension : KarooExtension("cgel", BuildConfig.VERSION_NAME) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 )
             }.onFailure { Log.w(AppGraph.TAG, "cannot open map from bonus action", it) }
-            return
-        }
-        val customSlot = QuickChat.customSlotFromBonusActionId(actionId)
-        if (customSlot != null) {
-            graph.triggerCustomQuickChat(customSlot)
-            return
-        }
-        val quickId = QuickChat.fromBonusActionId(actionId)
-        if (quickId != null) {
-            graph.triggerQuickChat(quickId)
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // 僅 debug 版允許透過 adb 觸發 BonusAction 或切換預覽心率做實機驗證
-        if (BuildConfig.DEBUG) {
-            when (intent?.action) {
-                DEBUG_ACTION_BONUS -> {
-                    val actionId = intent.getStringExtra(EXTRA_ACTION_ID)
-                    if (!actionId.isNullOrBlank()) {
-                        Log.i(AppGraph.TAG, "debug trigger bonus action: $actionId")
-                        onBonusAction(actionId)
-                    }
-                }
-                DEBUG_ACTION_PREVIEW_HR -> {
-                    val bpm = intent.getIntExtra(EXTRA_HR_BPM, -1)
-                    graph.debugPreviewHrBpm = bpm.takeIf { it in 20..250 }
-                    Log.i(AppGraph.TAG, "debug preview hrBpm=${graph.debugPreviewHrBpm}")
-                }
-            }
+        // 僅 debug 版允許透過 adb 切換預覽心率做實機驗證
+        if (BuildConfig.DEBUG && intent?.action == DEBUG_ACTION_PREVIEW_HR) {
+            val bpm = intent.getIntExtra(EXTRA_HR_BPM, -1)
+            graph.debugPreviewHrBpm = bpm.takeIf { it in 20..250 }
+            Log.i(AppGraph.TAG, "debug preview hrBpm=${graph.debugPreviewHrBpm}")
         }
         return START_NOT_STICKY
     }
@@ -187,12 +172,13 @@ class CgelExtension : KarooExtension("cgel", BuildConfig.VERSION_NAME) {
     private fun toSymbol(m: RiderMarker): Symbol.Icon {
         val initial = markerInitial(m.name)
         val letterRes = initial?.let { letterIcon(m.paletteIndex, it, m.online) } ?: 0
+        val id = riderSymbolId(m.riderId)
         return if (letterRes != 0) {
             // 有字的圖示不旋轉（字轉了看不懂），所以不顯示方向
-            Symbol.Icon(id = "rider-${m.riderId}", lat = m.lat, lng = m.lng, iconRes = letterRes, orientation = 0f)
+            Symbol.Icon(id = id, lat = m.lat, lng = m.lng, iconRes = letterRes, orientation = 0f)
         } else {
             Symbol.Icon(
-                id = "rider-${m.riderId}",
+                id = id,
                 lat = m.lat,
                 lng = m.lng,
                 iconRes = (if (m.online) ONLINE_ICONS else OFFLINE_ICONS)[m.paletteIndex],
@@ -203,8 +189,6 @@ class CgelExtension : KarooExtension("cgel", BuildConfig.VERSION_NAME) {
 
     companion object {
         const val ACTION_OPEN_MAP = "open-rider-map"
-        const val DEBUG_ACTION_BONUS = "com.cgel.karoo.DEBUG_BONUS_ACTION"
-        const val EXTRA_ACTION_ID = "actionId"
         const val DEBUG_ACTION_PREVIEW_HR = "com.cgel.karoo.DEBUG_PREVIEW_HR"
         const val EXTRA_HR_BPM = "hrBpm"
         private const val ROUTE_ID = "event-route"

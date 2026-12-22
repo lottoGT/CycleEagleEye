@@ -7,13 +7,10 @@ import Toybox.System;
 import Toybox.UserProfile;
 import Toybox.WatchUi;
 
-//! Adaptive Garmin Edge DataField dashboard (aligned with Karoo 90s ECG power trace design):
-//! - Full page (h >= 75% screen): header (3s power + single-line zone/range chip) + 90s power trace + 2x2 tiles + bottom bar (lap NP/time, distance, 24h clock or chat) + optional signal-loss alert
-//! - Half page (120 <= h < 75% screen): compact header + 90s power trace + 2 metric rows (speed/cadence/HR, wind/grade/dist/lap NP+time) + optional alert
-//! - Compact (h < 120 or w < 160): 3s power + zone color accent
+//! Field size and user preference affect rendering only.
 class GodEyeRiderView extends WatchUi.DataField {
     private var _session as CgelSession;
-    private var _bottomMode as Number;
+    private var _layoutMode as Number;
     private var _screenH as Number;
     private var _powerMetrics as CgelPowerMetrics;
     private var _gradeEstimator as CgelGradeEstimator;
@@ -42,13 +39,17 @@ class GodEyeRiderView extends WatchUi.DataField {
     private var _frameFtpW as Number?;
     private var _frameBorderW as Number = 1;
     private var _frameLblFont as Graphics.FontType = Graphics.FONT_XTINY;
+    private var _chatMetaFont as Graphics.FontType = Graphics.FONT_XTINY;
     private var _frameWind as CgelDashLogic.RelativeWindInfo?;
     // Chart geometry cached per-frame to keep Connect IQ VM call stack tiny
+    private var _cPlotX as Number = 0;
     private var _cPlotW as Number = 100;
     private var _cPlotTop as Number = 0;
     private var _cPlotBot as Number = 50;
     private var _cPlotH as Number = 50;
     private var _cLinMax as Float = 100.0f;
+    private var _zoomRange as CgelDashLogic.ZoomRange?;
+    private var _zoomEndSec as Long = 0l;
 
     // Pre-blended 7-zone background band tints (CIQ 3.x setColor has no alpha channel)
     private var _bandLightWeak as Array<Number> = [
@@ -84,18 +85,18 @@ class GodEyeRiderView extends WatchUi.DataField {
     private var _arrowXs as Array<Double> = [0.0d, -9.0d, -3.5d, -3.5d, 3.5d, 3.5d, 9.0d] as Array<Double>;
     private var _arrowYs as Array<Double> = [-14.5d, -1.0d, -1.0d, 13.5d, 13.5d, -1.0d, -1.0d] as Array<Double>;
 
-    public function initialize(session as CgelSession, bottomMode as Number) {
+    public function initialize(session as CgelSession, layoutMode as Number) {
         DataField.initialize();
         _session = session;
-        _bottomMode = bottomMode;
+        _layoutMode = layoutMode;
         _screenH = System.getDeviceSettings().screenHeight;
         _powerMetrics = new CgelPowerMetrics();
         _gradeEstimator = new CgelGradeEstimator();
         _profileFtpW = readUserProfileFtpW();
     }
 
-    public function setBottomMode(bottomMode as Number) as Void {
-        _bottomMode = bottomMode;
+    public function setLayoutMode(layoutMode as Number) as Void {
+        _layoutMode = layoutMode;
     }
 
     public function setSettingsFtpW(ftpW as Number?) as Void {
@@ -223,12 +224,6 @@ class GodEyeRiderView extends WatchUi.DataField {
             dc.setAntiAlias(true);
         }
 
-        var mode = CgelDashLogic.determineLayoutMode(w, h, screenH);
-        if (mode == CgelDashLogic.LAYOUT_COMPACT) {
-            drawCompact(dc, w, h);
-            return;
-        }
-
         var alert = CgelDashLogic.computeAlert(
             _session.getStatusKind(),
             _session.getLastUploadSuccessMs(),
@@ -236,39 +231,38 @@ class GodEyeRiderView extends WatchUi.DataField {
             _session.getConsecutiveFailures(),
             !_session.supportsDashboard()
         );
-        var alertFont = (w >= 400) ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
-        var alertH = (alert != null) ? (dc.getFontHeight(alertFont) + ((h >= 400) ? 8 : 4)) : 0;
+        var alertH = (alert != null) ? (dc.getFontHeight(_frameLblFont) + ((h >= 400) ? 8 : 4)) : 0;
         var availH = h - alertH;
-        var s1 = 0;
-        var s2 = 0;
-        var s3 = 0;
+        var mode = CgelDashLogic.determineLayoutMode(w, availH, screenH, _layoutMode);
+        var dashH = CgelDashLogic.dashboardHeight(mode, availH);
 
-        if (mode == CgelDashLogic.LAYOUT_HALF) {
-            s1 = (availH * 22) / 100;
-            s2 = (availH * 30) / 100;
-            s3 = (availH * 22) / 100;
-            drawHeader(dc, w, 0, s1, true);
-            drawPowerTraceChart(dc, w, s1, s2, nowTickMs, true);
-            drawHalfRow1(dc, w, s1 + s2, s3);
-            drawHalfRow2(dc, w, s1 + s2 + s3, availH - s1 - s2 - s3);
-            drawHalfRow2Wind(dc, w, s1 + s2 + s3, availH - s1 - s2 - s3);
-        } else {
-            s1 = (availH * 19) / 100;
-            s2 = (availH * 27) / 100;
-            s3 = (availH * 35) / 100;
+        if (mode == CgelDashLogic.LAYOUT_COMPACT) {
+            drawCompact(dc, w, dashH);
+        } else if (mode == CgelDashLogic.LAYOUT_ZOOM_DASH) {
+            renderZoomDash(dc, w, dashH, nowTickMs);
+            drawZoomWindOverlay(dc, w, dashH);
+        } else if (mode == CgelDashLogic.LAYOUT_HALF || mode == CgelDashLogic.LAYOUT_COMBINED) {
+            var head = dashH * 36 / 100;
+            drawPanelPower(dc, w * 36 / 100, head);
+            drawPowerTraceChart(dc, w, 0, head, nowTickMs, true);
+            drawFullSpeedHeader(dc, (w * 42 / 100) * 2, head, dashH - head);
+            drawPanel(dc, w, dashH, head);
+        } else if (mode == CgelDashLogic.LAYOUT_FULL) {
+            var s1 = (availH * 19) / 100;
+            var s2 = (availH * 27) / 100;
+            var s3 = (availH * 35) / 100;
             drawHeader(dc, w, 0, s1, false);
             drawPowerTraceChart(dc, w, s1, s2, nowTickMs, false);
             drawFullTiles(dc, w, s1 + s2, s3);
             drawFullSpeedHeader(dc, w, s1 + s2, s3);
-            if (_bottomMode == CgelDashLogic.BOTTOM_MODE_CHAT && _session.getDashState().getChatCount() > 0) {
-                drawChatArea(dc, w, s1 + s2 + s3, availH - s1 - s2 - s3, nowTickMs);
-            } else {
-                drawFullBottomBar(dc, w, s1 + s2 + s3, availH - s1 - s2 - s3);
-            }
+            drawFullBottomBar(dc, w, s1 + s2 + s3, availH - s1 - s2 - s3);
+        }
+        if (dashH < availH) {
+            drawChatArea(dc, w, dashH, availH - dashH, nowTickMs);
         }
 
         if (alert != null && alertH > 0) {
-            drawAlertStrip(dc, w, availH, alertH, alert, alertFont);
+            drawAlertStrip(dc, w, availH, alertH, alert, _frameLblFont);
         }
     }
 
@@ -285,6 +279,347 @@ class GodEyeRiderView extends WatchUi.DataField {
             }
         }
         return null;
+    }
+
+    // ───────────────────────── Zoom Power Dashboard (T-20261222-02) ─────────────────────────
+
+    private function renderZoomDash(dc as Dc, w as Number, h as Number, nowTickMs as Long) as Void {
+        var zp = CgelDashLogic.zoomDashLayout(w, h);
+        prepareZoomChart(dc, zp.leftW, zp.chartH, nowTickMs);
+        if (_zoomRange != null && (_zoomRange as CgelDashLogic.ZoomRange).hasSamples) {
+            drawZoomBands(dc, zp.leftW - _frameBorderW);
+            drawZoomBars(dc);
+            drawZoomPolyline(dc, zp.leftW);
+        } else {
+            drawZoomNoPower(dc, zp.leftW - _frameBorderW, zp.chartH);
+        }
+        drawZoomPowerOverlay(dc, zp.leftW - _frameBorderW, zp.chartH);
+
+        var colW = zp.leftW / 2;
+        var gridH = h - zp.chartH;
+        var rowH = (zp.gridRows == 2) ? (gridH / 2) : gridH;
+        drawZoomCell(dc, 0, colW, zp.chartH, rowH, "SPD", "km/h", CgelDashLogic.formatSpeedKph(_speedMps));
+        drawZoomCell(dc, colW + _frameBorderW, zp.leftW - colW - _frameBorderW, zp.chartH, rowH, "DIST", "km", CgelDashLogic.formatDistanceKm1(_elapsedDistM));
+        if (zp.gridRows == 2) {
+            var np = _powerMetrics.getLapNp();
+            drawZoomCell(dc, 0, colW, zp.chartH + rowH + _frameBorderW, gridH - rowH - _frameBorderW, "GRADE", "%", CgelDashLogic.formatGradeNum(_gradeEstimator.getGradePct()));
+            drawZoomCell(dc, colW + _frameBorderW, zp.leftW - colW - _frameBorderW, zp.chartH + rowH + _frameBorderW, gridH - rowH - _frameBorderW, (colW >= 96) ? "Lap NP" : "LapNP", "W", (np != null) ? (np as Number).toString() : "--");
+        }
+        if (zp.showRightCol) {
+            var h0 = (h * 36) / 100;
+            var h1 = (h - h0) / 2;
+            drawZoomRightStat(dc, zp.leftW + _frameBorderW, zp.rightW - _frameBorderW, h0, h1, "HR", (_hrBpm != null) ? (_hrBpm as Number).toString() : "--");
+            drawZoomRightStat(dc, zp.leftW + _frameBorderW, zp.rightW - _frameBorderW, h0 + h1, h - h0 - h1, "CAD", (_cadenceRpm != null) ? (_cadenceRpm as Number).toString() : "--");
+        }
+        drawZoomBorders(dc, w, h, zp);
+    }
+
+    private function prepareZoomChart(dc as Dc, chartW as Number, chartH as Number, nowTickMs as Long) as Void {
+        var trace = _powerMetrics.getTraceBuffer();
+        _zoomEndSec = trace.resolveEndSec(nowTickMs);
+        var hasAny = false;
+        var minZ = 8;
+        var maxZ = 0;
+        var maxS = 0;
+        for (var i = 0; i < trace.CAPACITY; i++) {
+            var v = trace.getSampleAt(_zoomEndSec, i);
+            if (v != null && (v as Number) >= 0) {
+                hasAny = true;
+                if ((v as Number) > maxS) { maxS = v as Number; }
+                var z = CgelDashLogic.powerZone(v, _frameFtpW);
+                if (z != null) {
+                    if ((z as Number) < minZ) { minZ = z as Number; }
+                    if ((z as Number) > maxZ) { maxZ = z as Number; }
+                }
+            }
+        }
+        var range = CgelDashLogic.buildZoomRange(_frameFtpW, hasAny, (minZ <= 7) ? minZ : 0, maxZ, maxS);
+        _zoomRange = range;
+
+        var rightEdge = chartW - _frameBorderW;
+        var lblFont = (chartW >= 300) ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
+        var gutterW = (range.hasZones && range.hasSamples) ? (dc.getTextWidthInPixels("Z7", lblFont) + ((chartW >= 300) ? 10 : 8)) : 2;
+        _cPlotX = 0;
+        _cPlotW = rightEdge - gutterW;
+        if (_cPlotW < 40) {
+            _cPlotW = rightEdge;
+        }
+        _cPlotTop = 2;
+        _cPlotBot = chartH - _frameBorderW - 1;
+        if (_cPlotBot < _cPlotTop + 16) {
+            _cPlotBot = _cPlotTop + 16;
+        }
+        _cPlotH = _cPlotBot - _cPlotTop;
+    }
+
+    private function drawZoomNoPower(dc as Dc, w as Number, h as Number) as Void {
+        var f = (w >= 300) ? Graphics.FONT_SMALL : Graphics.FONT_XTINY;
+        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, (h * 68) / 100, f, "No Power", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    private function drawZoomBands(dc as Dc, rightEdge as Number) as Void {
+        var range = _zoomRange;
+        var lblFont = (rightEdge >= 300) ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
+        if (range == null || !range.hasZones || range.minZone == null || range.maxZone == null) {
+            dc.setColor(_subFg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(rightEdge - 3, _cPlotTop + 1, lblFont, "No FTP", Graphics.TEXT_JUSTIFY_RIGHT);
+            return;
+        }
+        var minZ = range.minZone as Number;
+        var span = (range.maxZone as Number) - minZ + 1;
+        var curZone = CgelDashLogic.powerZone(_powerMetrics.getPower3s(), _frameFtpW);
+        var barW = (rightEdge >= 300) ? 5 : 3;
+        var lblH = dc.getFontHeight(lblFont);
+        var showAll = ((_cPlotH / span) >= lblH - 3);
+        var dashLen = (rightEdge >= 300) ? 6 : 4;
+        var step = dashLen + ((rightEdge >= 300) ? 5 : 3);
+
+        for (var idx = 0; idx < span; idx++) {
+            var z = minZ + idx;
+            var yTop = _cPlotBot - ((_cPlotH * (idx + 1)) / span);
+            var yBot = _cPlotBot - ((_cPlotH * idx) / span);
+            var useCur = (span == 1) || (curZone != null && z == (curZone as Number));
+            var bgCol = _isDark
+                ? (useCur ? _bandDarkCur[z - 1] : _bandDarkWeak[z - 1])
+                : (useCur ? _bandLightCur[z - 1] : _bandLightWeak[z - 1]);
+            dc.setColor(bgCol, bgCol);
+            dc.fillRectangle(0, yTop, rightEdge, yBot - yTop);
+
+            dc.setColor(CgelDashLogic.zoneColor(z), CgelDashLogic.zoneColor(z));
+            dc.fillRectangle(rightEdge - barW, yTop, barW, yBot - yTop);
+
+            if (idx < span - 1) {
+                dc.setColor(_dashedCol, Graphics.COLOR_TRANSPARENT);
+                dc.setPenWidth(1);
+                for (var x = 0; x < rightEdge - barW; x += step) {
+                    var xe = (x + dashLen > rightEdge - barW) ? (rightEdge - barW) : (x + dashLen);
+                    dc.drawLine(x, yTop, xe, yTop);
+                }
+            }
+
+            if (showAll || idx == 0 || idx == span - 1) {
+                var ly = (yTop + yBot) / 2;
+                if (ly < _cPlotTop + (lblH / 2)) {
+                    ly = _cPlotTop + (lblH / 2);
+                } else if (ly > _cPlotBot - (lblH / 2)) {
+                    ly = _cPlotBot - (lblH / 2);
+                }
+                dc.setColor(_axisCol, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(rightEdge - barW - 2, ly, lblFont, "Z" + z.toString(), Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+            }
+        }
+    }
+
+    private function drawZoomBars(dc as Dc) as Void {
+        var range = _zoomRange;
+        if (range == null) { return; }
+        var trace = _powerMetrics.getTraceBuffer();
+        var n = trace.CAPACITY;
+        for (var i = 0; i < n; i++) {
+            var v = trace.getSampleAt(_zoomEndSec, i);
+            if (v == null) { continue; }
+            var frac = CgelDashLogic.zoomedFraction(v, _frameFtpW, range);
+            if (frac == null) { continue; }
+            var barY = _cPlotBot - Math.round(_cPlotH.toFloat() * (frac as Float)).toNumber();
+            var barH = _cPlotBot - barY;
+            if (barH < 2) {
+                barH = 2;
+                barY = _cPlotBot - 2;
+            }
+            var bx = (i * _cPlotW) / n;
+            var bw = (((i + 1) * _cPlotW) / n) - bx;
+            if (bw < 1) { bw = 1; }
+            var bz = range.hasZones ? CgelDashLogic.powerZone(v, _frameFtpW) : null;
+            var bc = (bz != null) ? CgelDashLogic.zoneColor(bz as Number) : _fg;
+            dc.setColor(bc, bc);
+            dc.fillRectangle(_cPlotX + bx, barY, bw, barH);
+        }
+    }
+
+    private function drawZoomPolyline(dc as Dc, chartW as Number) as Void {
+        var range = _zoomRange;
+        if (range == null) { return; }
+        var trace = _powerMetrics.getTraceBuffer();
+        var n = trace.CAPACITY;
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        dc.setPenWidth((chartW >= 300) ? 2 : 1);
+        var hasPrev = false;
+        var prevX = 0;
+        var prevY = 0;
+        var v = null as Number?;
+        var f = null as Float?;
+        var cy = 0;
+        for (var j = 0; j < n; j++) {
+            v = trace.getSampleAt(_zoomEndSec, j);
+            if (v == null) {
+                hasPrev = false;
+                continue;
+            }
+            f = CgelDashLogic.zoomedFraction(v, _frameFtpW, range);
+            if (f == null) {
+                hasPrev = false;
+                continue;
+            }
+            var cx = _cPlotX + (((j * 2) + 1) * _cPlotW) / (n * 2);
+            cy = _cPlotBot - Math.round(_cPlotH.toFloat() * (f as Float)).toNumber();
+            if (hasPrev) {
+                dc.drawLine(prevX, prevY, cx, cy);
+            }
+            prevX = cx;
+            prevY = cy;
+            hasPrev = true;
+        }
+        dc.setPenWidth(1);
+
+        v = trace.getSampleAt(_zoomEndSec, n - 1);
+        if (v != null) {
+            f = CgelDashLogic.zoomedFraction(v, _frameFtpW, range);
+            if (f != null) {
+                prevX = (chartW >= 300) ? 4 : 3;
+                cy = _cPlotBot - Math.round(_cPlotH.toFloat() * (f as Float)).toNumber();
+                if (cy < _cPlotTop + prevX) { cy = _cPlotTop + prevX; }
+                else if (cy > _cPlotBot - prevX) { cy = _cPlotBot - prevX; }
+                var dz = range.hasZones ? CgelDashLogic.powerZone(v, _frameFtpW) : null;
+                dc.setColor((dz != null) ? CgelDashLogic.zoneColor(dz as Number) : _fg, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(_cPlotX + _cPlotW - prevX - 1, cy, prevX);
+                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+                dc.drawCircle(_cPlotX + _cPlotW - prevX - 1, cy, prevX);
+            }
+        }
+    }
+
+    private function drawZoomPowerOverlay(dc as Dc, chartW as Number, chartH as Number) as Void {
+        var p3 = _powerMetrics.getPower3s();
+        var pStr = (p3 != null) ? (p3 as Number).toString() : "--";
+        var zone = CgelDashLogic.powerZone(p3, _frameFtpW);
+        var uFont = (chartW >= 300) ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
+        var uW = dc.getTextWidthInPixels("W", uFont);
+        var accentW = (zone != null) ? ((chartW >= 300) ? 5 : 4) : 0;
+        var padX = (chartW >= 300) ? 6 : 3;
+        var padY = (chartW >= 300) ? 3 : 2;
+        var maxNumW = ((chartW * 46) / 100) - accentW - (padX * 2) - uW - 2;
+        if (maxNumW < 28) { maxNumW = 28; }
+        var maxNumH = (chartH * 48) / 100;
+        if (maxNumH < 20) { maxNumH = 20; }
+        var pFont = chooseFittingNumericFont(dc, pStr, maxNumW, maxNumH);
+        var numW = dc.getTextWidthInPixels(pStr, pFont);
+        var asc = Graphics.getFontAscent(pFont);
+        var boxW = accentW + padX + numW + 2 + uW + padX;
+        var boxH = asc + (padY * 2) + 2;
+
+        dc.setColor(_bg, _bg);
+        dc.fillRectangle(2, 2, boxW, boxH);
+        if (zone != null) {
+            var zCol = CgelDashLogic.zoneColor(zone as Number);
+            dc.setColor(zCol, zCol);
+            dc.fillRectangle(2, 2, accentW, boxH);
+            dc.setColor(zCol, Graphics.COLOR_TRANSPARENT);
+            dc.drawRectangle(2, 2, boxW, boxH);
+        } else {
+            dc.setColor(_borderCol, Graphics.COLOR_TRANSPARENT);
+            dc.drawRectangle(2, 2, boxW, boxH);
+        }
+
+        var tx = 2 + accentW + padX;
+        dc.setColor((p3 != null) ? _fg : _mutedFg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(tx, 2 + padY - (asc / 14), pFont, pStr, Graphics.TEXT_JUSTIFY_LEFT);
+        var uy = 2 + padY + asc - Graphics.getFontAscent(uFont) - 2;
+        if (uy < 3) { uy = 3; }
+        dc.setColor(_unitFg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(tx + numW + 2, uy, uFont, "W", Graphics.TEXT_JUSTIFY_LEFT);
+    }
+
+    private function drawZoomCell(
+        dc as Dc,
+        x as Number,
+        w as Number,
+        y as Number,
+        h as Number,
+        label as String,
+        unit as String,
+        value as String
+    ) as Void {
+        var padX = (w >= 140) ? 7 : 3;
+        var padTop = (h >= 70) ? 3 : 1;
+        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + padX, y + padTop, _frameLblFont, label, Graphics.TEXT_JUSTIFY_LEFT);
+        if (dc.getTextWidthInPixels(label, _frameLblFont) + dc.getTextWidthInPixels(unit, _frameLblFont) + (padX * 2) + 4 <= w) {
+            dc.setColor(_unitFg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(x + w - padX, y + padTop, _frameLblFont, unit, Graphics.TEXT_JUSTIFY_RIGHT);
+        }
+        var valTop = y + padTop + Graphics.getFontAscent(_frameLblFont) + 1;
+        var valH = (y + h) - valTop - 1;
+        if (valH < 12) { valH = 12; }
+        var f = chooseFittingNumericFont(dc, value, w - (padX * 2), valH + 1);
+        var asc = Graphics.getFontAscent(f);
+        dc.setColor(value.equals("--") ? _mutedFg : _fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + padX, valTop + (valH / 2) - (asc / 2) - (asc / 9) - 1, f, fitTextToWidth(dc, value, f, w - (padX * 2)), Graphics.TEXT_JUSTIFY_LEFT);
+    }
+
+    //! Sibling of renderZoomDash so drawWindArrowBadge stays shallow on CIQ VM stack.
+    private function drawZoomWindOverlay(dc as Dc, w as Number, h as Number) as Void {
+        if (w < CgelDashLogic.ZOOM_MIN_RIGHT_COL_W) { return; }
+        var rw = (w * 26) / 100;
+        if (rw < 54) { rw = 54; }
+        var x = w - rw + _frameBorderW;
+        var cw = rw - _frameBorderW;
+        var ch = (h * 36) / 100;
+        var wind = _frameWind;
+        if (wind == null || wind.category == CgelDashLogic.WIND_NONE) {
+            drawZoomRightStat(dc, x, cw, 0, ch, "WIND", "--");
+            return;
+        }
+        var spdStr = (wind.speedMps != null) ? (wind.speedMps as Float).format("%.1f") : "--";
+        if (wind.arrowDeg == null) {
+            drawZoomRightStat(dc, x, cw, 0, ch, "WIND", spdStr);
+            return;
+        }
+        var wCol = windColor(wind.category);
+        var arrowR = (((ch * 52) / 100) / 2) - 2;
+        if (arrowR > (cw / 2) - 4) { arrowR = (cw / 2) - 4; }
+        if (arrowR < 7) { arrowR = 7; }
+        drawWindArrowBadge(dc, x + (cw / 2), 2 + arrowR, arrowR, wind.arrowDeg as Float, wind.category, wCol);
+
+        var spdTop = 4 + (arrowR * 2);
+        var spdH = ch - spdTop - 2;
+        if (spdH < 12) { spdH = 12; }
+        var sf = chooseFittingNumericFont(dc, spdStr, cw - 4, spdH + 2);
+        var asc = Graphics.getFontAscent(sf);
+        dc.setColor(wCol, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + (cw / 2), spdTop + (spdH / 2) - (asc / 2) - (asc / 14), sf, fitTextToWidth(dc, spdStr, sf, cw - 4), Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawZoomRightStat(dc as Dc, x as Number, w as Number, y as Number, h as Number, label as String, value as String) as Void {
+        var cx = x + (w / 2);
+        var padTop = (h >= 70) ? 3 : 1;
+        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, y + padTop, _frameLblFont, label, Graphics.TEXT_JUSTIFY_CENTER);
+        var valTop = y + padTop + Graphics.getFontAscent(_frameLblFont) + 1;
+        var valH = (y + h) - valTop - 1;
+        if (valH < 12) { valH = 12; }
+        var f = chooseFittingNumericFont(dc, value, w - 4, valH + 2);
+        var asc = Graphics.getFontAscent(f);
+        dc.setColor(value.equals("--") ? _mutedFg : _fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(cx, valTop + (valH / 2) - (asc / 2) - (asc / 14), f, fitTextToWidth(dc, value, f, w - 4), Graphics.TEXT_JUSTIFY_CENTER);
+    }
+
+    private function drawZoomBorders(dc as Dc, w as Number, h as Number, zp as CgelDashLogic.ZoomDashPlan) as Void {
+        dc.setColor(_borderCol, _borderCol);
+        dc.fillRectangle(0, zp.chartH - _frameBorderW, zp.leftW, _frameBorderW);
+        dc.fillRectangle(zp.leftW / 2, zp.chartH, _frameBorderW, h - zp.chartH);
+        if (zp.gridRows == 2) {
+            var row2Y = zp.chartH + ((h - zp.chartH) / 2);
+            dc.fillRectangle(0, row2Y, zp.leftW, _frameBorderW);
+        }
+        if (zp.showRightCol) {
+            dc.fillRectangle(zp.leftW, 0, _frameBorderW, h);
+            var h0 = (h * 36) / 100;
+            var h1 = (h - h0) / 2;
+            dc.setColor(_dashedCol, _dashedCol);
+            dc.fillRectangle(zp.leftW + _frameBorderW, h0, zp.rightW - _frameBorderW, 1);
+            dc.fillRectangle(zp.leftW + _frameBorderW, h0 + h1, zp.rightW - _frameBorderW, 1);
+        }
     }
 
     // ───────────────────────── Compact (< 120px height or < 160px width) ─────────────────────────
@@ -439,9 +774,10 @@ class GodEyeRiderView extends WatchUi.DataField {
     private function drawPowerTraceChart(dc as Dc, w as Number, topY as Number, height as Number, nowTickMs as Long, compact as Boolean) as Void {
         var hasZones = (_frameFtpW != null && (_frameFtpW as Number) > 0);
         var axisFont = (w >= 400) ? Graphics.FONT_TINY : Graphics.FONT_XTINY;
-        var timeH = dc.getFontHeight(axisFont);
+        var timeH = compact ? 0 : dc.getFontHeight(axisFont);
         var barW = (w >= 400) ? 8 : 5;
-        _cPlotW = w - (hasZones ? (compact ? (barW + 4) : (barW + 4 + dc.getTextWidthInPixels("375", axisFont) + ((w >= 400) ? 8 : 4))) : 4);
+        _cPlotX = compact ? (w * 36 / 100 + _frameBorderW) : 0;
+        _cPlotW = w - _cPlotX - (hasZones ? (compact ? 0 : barW + 4 + dc.getTextWidthInPixels("375", axisFont) + ((w >= 400) ? 8 : 4)) : 4);
         if (_cPlotW < 60) {
             _cPlotW = 60;
         }
@@ -454,15 +790,11 @@ class GodEyeRiderView extends WatchUi.DataField {
         var trace = _powerMetrics.getTraceBuffer();
 
         if (!trace.hasAnySample(nowTickMs)) {
-            if (hasZones) {
+            if (hasZones && !compact) {
                 drawZoneGridAndLabels(dc, w, compact, axisFont);
             }
             drawNoPowerPill(dc, w, (_cPlotTop + _cPlotBot) / 2, compact);
-            dc.setColor(_subFg, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(3, (topY + height) - _frameBorderW - timeH, axisFont, "-90s", Graphics.TEXT_JUSTIFY_LEFT);
-            dc.drawText(_cPlotW, (topY + height) - _frameBorderW - timeH, axisFont, "now", Graphics.TEXT_JUSTIFY_RIGHT);
-            dc.setColor(_borderCol, _borderCol);
-            dc.fillRectangle(0, (topY + height) - _frameBorderW, w, _frameBorderW);
+            drawChartAxis(dc, w, topY + height - _frameBorderW, compact);
             return;
         }
 
@@ -481,7 +813,7 @@ class GodEyeRiderView extends WatchUi.DataField {
         }
         drawChartBars(dc, trace, endSec, hasZones);
         drawChartPolyline(dc, trace, endSec, w, hasZones);
-        if (hasZones) {
+        if (hasZones && !compact) {
             drawZoneGridAndLabels(dc, w, compact, axisFont);
             if (curZone != null) {
                 drawChartCurZone(dc, w, curZone as Number, barW);
@@ -489,11 +821,17 @@ class GodEyeRiderView extends WatchUi.DataField {
         }
         drawChartLatestDot(dc, trace.getSampleAt(endSec, trace.CAPACITY - 1), hasZones, (w >= 400) ? (compact ? 5 : 6) : (compact ? 3 : 4));
 
-        dc.setColor(_subFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(3, (topY + height) - _frameBorderW - timeH, axisFont, "-90s", Graphics.TEXT_JUSTIFY_LEFT);
-        dc.drawText(_cPlotW, (topY + height) - _frameBorderW - timeH, axisFont, "now", Graphics.TEXT_JUSTIFY_RIGHT);
+        drawChartAxis(dc, w, topY + height - _frameBorderW, compact);
+    }
+
+    private function drawChartAxis(dc as Dc, w as Number, y as Number, compact as Boolean) as Void {
+        if (!compact) {
+            dc.setColor(_subFg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(3, y - dc.getFontHeight(_frameLblFont), _frameLblFont, "-90s", Graphics.TEXT_JUSTIFY_LEFT);
+            dc.drawText(_cPlotW, y - dc.getFontHeight(_frameLblFont), _frameLblFont, "now", Graphics.TEXT_JUSTIFY_RIGHT);
+        }
         dc.setColor(_borderCol, _borderCol);
-        dc.fillRectangle(0, (topY + height) - _frameBorderW, w, _frameBorderW);
+        dc.fillRectangle(0, y, w, _frameBorderW);
     }
 
     private function drawNoPowerPill(dc as Dc, w as Number, midY as Number, compact as Boolean) as Void {
@@ -503,9 +841,9 @@ class GodEyeRiderView extends WatchUi.DataField {
         var px = (w >= 400) ? 14 : 8;
         var py = (w >= 400) ? 6 : 3;
         dc.setColor(_bg, _bg);
-        dc.fillRoundedRectangle((_cPlotW / 2) - (mw / 2) - px, midY - (mh / 2) - py, mw + (px * 2), mh + (py * 2), 6);
+        dc.fillRoundedRectangle(_cPlotX + (_cPlotW / 2) - (mw / 2) - px, midY - (mh / 2) - py, mw + (px * 2), mh + (py * 2), 6);
         dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(_cPlotW / 2, midY, mFont, "No Power", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+        dc.drawText(_cPlotX + _cPlotW / 2, midY, mFont, "No Power", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
     private function drawChartBands(dc as Dc, curZone as Number?) as Void {
@@ -516,7 +854,7 @@ class GodEyeRiderView extends WatchUi.DataField {
             var y1 = _cPlotBot - ((_cPlotH * z) / 7);
             var bc = (curZone != null && (z + 1) == (curZone as Number)) ? curArr[z] : weakArr[z];
             dc.setColor(bc, bc);
-            dc.fillRectangle(0, y0, _cPlotW, y1 - y0);
+            dc.fillRectangle(_cPlotX, y0, _cPlotW, y1 - y0);
         }
     }
 
@@ -542,7 +880,7 @@ class GodEyeRiderView extends WatchUi.DataField {
                 var bz = hasZones ? CgelDashLogic.powerZone(v, _frameFtpW) : null;
                 var bc = (bz != null) ? CgelDashLogic.zoneColor(bz as Number) : _fg;
                 dc.setColor(bc, bc);
-                dc.fillRectangle(bx, barY, bw, _cPlotBot - barY);
+                dc.fillRectangle(_cPlotX + bx, barY, bw, _cPlotBot - barY);
             }
         }
     }
@@ -565,7 +903,7 @@ class GodEyeRiderView extends WatchUi.DataField {
             if (ffj > 1.0f) {
                 ffj = 1.0f;
             }
-            var cx = (((j * 2) + 1) * _cPlotW) / (n * 2);
+            var cx = _cPlotX + (((j * 2) + 1) * _cPlotW) / (n * 2);
             var cy = _cPlotBot - Math.round(_cPlotH.toFloat() * ffj).toNumber();
             if (hasPrev) {
                 dc.drawLine(prevX, prevY, cx, cy);
@@ -616,10 +954,10 @@ class GodEyeRiderView extends WatchUi.DataField {
         }
         var dz = hasZones ? CgelDashLogic.powerZone(latest, _frameFtpW) : null;
         dc.setColor((dz != null) ? CgelDashLogic.zoneColor(dz as Number) : _fg, Graphics.COLOR_TRANSPARENT);
-        dc.fillCircle(_cPlotW - dotR - 1, dotCy, dotR);
+        dc.fillCircle(_cPlotX + _cPlotW - dotR - 1, dotCy, dotR);
         dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
         dc.setPenWidth((dotR >= 5) ? 2 : 1);
-        dc.drawCircle(_cPlotW - dotR - 1, dotCy, dotR);
+        dc.drawCircle(_cPlotX + _cPlotW - dotR - 1, dotCy, dotR);
         dc.setPenWidth(1);
     }
 
@@ -787,176 +1125,182 @@ class GodEyeRiderView extends WatchUi.DataField {
         dc.fillRectangle(x2, topY, _frameBorderW, height);
     }
 
-    // ───────────────────────── Half Page Row 1 (Speed / Cadence / HR) ─────────────────────────
+    // Shared upper panel for the combined view and a standalone half page.
+    private function drawPanel(dc as Dc, w as Number, h as Number, head as Number) as Void {
+        var row = (h - head) / 2;
+        var left = w * 42 / 100;
+        var mid = w * 67 / 100;
+        var split = w * 36 / 100;
+        drawPanelCell(dc, 0, left, head, row, "", CgelDashLogic.formatSpeedKph(_speedMps));
+        drawPanelCell(dc, left, mid, head, row, "CAD", _cadenceRpm == null ? "--" : _cadenceRpm.toString());
+        drawPanelCell(dc, mid, w, head, row, "HR", _hrBpm == null ? "--" : _hrBpm.toString());
+        var y = head + row;
+        var grade = CgelDashLogic.formatGradeNum(_gradeEstimator.getGradePct());
+        drawPanelCell(dc, 0, left, y, h - y, "km", CgelDashLogic.formatDistanceKm1(_elapsedDistM));
+        dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(left - 3, y + 1, _frameLblFont, grade + "%", Graphics.TEXT_JUSTIFY_RIGHT);
+        var np = _powerMetrics.getLapNp();
+        drawPanelCell(dc, left, mid, y, h - y, "NP", np == null ? "--" : np.toString());
+        drawPanelCell(dc, mid, w, y, h - y, "LAP", CgelDashLogic.formatLapTime(_powerMetrics.getLapElapsedMs()));
 
-    private function drawHalfRow1(dc as Dc, w as Number, topY as Number, height as Number) as Void {
-        var c1 = w / 3;
-        var c2 = (w * 2) / 3;
-        var innerH = height - _frameBorderW;
-        var padX = (c1 >= 140) ? 10 : 4;
-        var lblY = topY + ((innerH >= 60) ? 4 : 1);
-        var valTop = lblY + dc.getFontHeight(_frameLblFont) - 1;
-        var valH = (topY + innerH) - valTop - 1;
-        if (valH < 12) {
-            valH = 12;
-        }
-        var valCy = valTop + (valH / 2);
-
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(padX, lblY, _frameLblFont, "SPD", Graphics.TEXT_JUSTIFY_LEFT);
-        drawFittedValueUnit(dc, CgelDashLogic.formatSpeedKph(_speedMps), "", padX, valCy, c1 - (padX * 2), valH + 4, false);
-
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(c1 + padX, lblY, _frameLblFont, "CAD", Graphics.TEXT_JUSTIFY_LEFT);
-        drawFittedValueUnit(dc, (_cadenceRpm != null) ? (_cadenceRpm as Number).toString() : "--", "", c1 + padX, valCy, (c2 - c1) - (padX * 2), valH + 4, false);
-
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(c2 + padX, lblY, _frameLblFont, "HR", Graphics.TEXT_JUSTIFY_LEFT);
-        drawFittedValueUnit(dc, (_hrBpm != null) ? (_hrBpm as Number).toString() : "--", "", c2 + padX, valCy, (w - c2) - (padX * 2), valH + 4, false);
-
-        dc.setColor(_borderCol, _borderCol);
-        dc.fillRectangle(c1, topY, _frameBorderW, innerH);
-        dc.fillRectangle(c2, topY, _frameBorderW, innerH);
-        dc.fillRectangle(0, topY + height - _frameBorderW, w, _frameBorderW);
+        dc.setColor(_borderCol, Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(split, 0, _frameBorderW, head);
+        dc.fillRectangle(left, head, _frameBorderW, h - head);
+        dc.fillRectangle(mid, head, _frameBorderW, h - head);
+        dc.fillRectangle(0, y - _frameBorderW, w, _frameBorderW);
+        dc.fillRectangle(0, h - _frameBorderW, w, _frameBorderW);
     }
 
-    // ───────────────────────── Half Page Row 2 (Wind / Grade / Dist / Lap NP+Time) ─────────────────────────
-
-    private function drawHalfRow2(dc as Dc, w as Number, topY as Number, height as Number) as Void {
-        var x1 = (w * 26) / 100;
-        var x2 = (w * 46) / 100;
-        var x3 = (w * 73) / 100;
-        var padX = (w >= 400) ? 8 : 3;
-        var lblH = dc.getFontHeight(_frameLblFont);
-        var lblY = topY + ((height >= 55) ? 3 : 1);
-        var valH = (topY + height) - (lblY + lblH) - 2;
-        if (valH < 12) {
-            valH = 12;
-        }
-        var valCy = lblY + lblH + (valH / 2);
-
-        // Col 1: Wind label (value/arrow drawn by sibling drawHalfRow2Wind to keep VM stack flat)
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(padX, lblY, _frameLblFont, "WIND", Graphics.TEXT_JUSTIFY_LEFT);
-
-        // Col 2: Grade
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x1 + padX, lblY, _frameLblFont, "GRADE", Graphics.TEXT_JUSTIFY_LEFT);
-        drawFittedValueUnit(dc, CgelDashLogic.formatGradeNum(_gradeEstimator.getGradePct()), "%", x1 + padX, valCy, (x2 - x1) - (padX * 2), valH + 2, false);
-
-        // Col 3: Total Distance
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x2 + padX, lblY, _frameLblFont, "DIST", Graphics.TEXT_JUSTIFY_LEFT);
-        drawFittedValueUnit(dc, CgelDashLogic.formatDistanceKm1(_elapsedDistM), "km", x2 + padX, valCy, (x3 - x2) - (padX * 2), valH + 2, false);
-
-        // Col 4: Lap NP + Lap Time
-        var col4W = (w - x3) - (padX * 2);
-        var col4LblY = topY + ((height >= 55) ? 2 : 0);
-        var col4LapY = topY + height - lblH - ((height >= 55) ? 2 : 0);
-        var col4ValH = col4LapY - (col4LblY + lblH);
-        if (col4ValH < 12) {
-            col4ValH = 12;
-        }
-        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(x3 + padX, col4LblY, _frameLblFont, fitTextToWidth(dc, "Lap NP", _frameLblFont, col4W), Graphics.TEXT_JUSTIFY_LEFT);
-        var lapNp = _powerMetrics.getLapNp();
-        drawFittedValueUnit(dc, (lapNp != null) ? (lapNp as Number).toString() : "--", "W", x3 + padX, col4LblY + lblH + (col4ValH / 2), col4W, col4ValH + 2, false);
-
-        var iconR = (w >= 400) ? 5 : 3;
-        var iconGap = (w >= 400) ? 4 : 2;
-        drawStopwatchIcon(dc, x3 + padX + iconR, col4LapY + (lblH / 2), iconR, _unitFg);
+    private function drawPanelPower(dc as Dc, w as Number, h as Number) as Void {
+        var p = _powerMetrics.getPower3s();
+        var zone = CgelDashLogic.powerZone(p, _frameFtpW);
+        var chip = CgelDashLogic.zoneCompactChipText(zone, _frameFtpW);
+        var f = _frameLblFont;
+        var top = h - dc.getFontHeight(f) - 3;
+        var unitW = dc.getTextWidthInPixels("W", f);
+        drawBigNumeric(dc, p == null ? "--" : p.toString(), 3, top / 2, w - unitW - 8, top - 2, false);
         dc.setColor(_unitFg, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(
-            x3 + padX + (iconR * 2) + iconGap,
-            col4LapY,
-            _frameLblFont,
-            fitTextToWidth(dc, CgelDashLogic.formatLapTime(_powerMetrics.getLapElapsedMs()), _frameLblFont, col4W - (iconR * 2) - iconGap),
-            Graphics.TEXT_JUSTIFY_LEFT
-        );
-
-        dc.setColor(_borderCol, _borderCol);
-        dc.fillRectangle(x1, topY, _frameBorderW, height);
-        dc.fillRectangle(x2, topY, _frameBorderW, height);
-        dc.fillRectangle(x3, topY, _frameBorderW, height);
+        dc.drawText(w - 3, top / 2, f, "W", Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
+        if (zone != null && chip != null) {
+            if (dc.getTextWidthInPixels(chip, f) > w - 4) { chip = "Z" + zone.toString(); }
+            dc.setColor(CgelDashLogic.zoneColor(zone), Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(0, top, w, h - top);
+            dc.setColor(CgelDashLogic.zoneUseLightChipText(zone) ? Graphics.COLOR_WHITE : Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, top, f, chip, Graphics.TEXT_JUSTIFY_CENTER);
+        } else {
+            dc.drawText(w / 2, top, f, "3s", Graphics.TEXT_JUSTIFY_CENTER);
+        }
     }
 
-    private function drawHalfRow2Wind(dc as Dc, w as Number, topY as Number, height as Number) as Void {
-        var x1 = (w * 26) / 100;
-        var padX = (w >= 400) ? 8 : 3;
-        var lblH = dc.getFontHeight(_frameLblFont);
-        var lblY = topY + ((height >= 55) ? 3 : 1);
-        var valH = (topY + height) - (lblY + lblH) - 2;
-        if (valH < 12) {
-            valH = 12;
-        }
-        var valCy = lblY + lblH + (valH / 2);
-        var wind = _frameWind;
-        if (wind == null || wind.category == CgelDashLogic.WIND_NONE) {
+    private function drawPanelCell(dc as Dc, x as Number, right as Number, y as Number, h as Number, label as String, value as String) as Void {
+        var top = dc.getFontHeight(_frameLblFont) + 1;
+        dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + 4, y + 1, _frameLblFont, label, Graphics.TEXT_JUSTIFY_LEFT);
+        var f = chooseFittingNumericFont(dc, value, right - x - 7, h - top - 2);
+        dc.setColor(value.equals("--") ? _mutedFg : _fg, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(x + 4, y + top + (h - top) / 2, f, value, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+    }
+
+    // Walk the oldest-first cache backwards. Only spend spare height on
+    // wrapping after every visible message has its own row.
+    private function drawChatArea(dc as Dc, w as Number, y as Number, h as Number, now as Long) as Void {
+        _chatMetaFont = _frameLblFont;
+        var meta = dc.getFontHeight(_chatMetaFont);
+        if (!_session.supportsDashboard()) {
+            var title = "每 5 分鐘更新";
+            if (dc.getTextWidthInPixels(title, _chatMetaFont) > w - 4) { title = "5 min"; }
             dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(padX, valCy, _frameLblFont, "--", Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.fillRectangle(0, y, w, meta + 3);
+            dc.setColor(_bg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y + 1, _chatMetaFont, title, Graphics.TEXT_JUSTIFY_CENTER);
+            y += meta + 3;
+            h -= meta + 3;
+        }
+        if (h <= 0) { return; }
+        var msgs = _session.getDashState().getChatMessages();
+        if (msgs.size() == 0) {
+            dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, y + h / 2, _chatMetaFont, "尚無訊息", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
             return;
         }
-        var wCol = windColor(wind.category);
-        var arrowR = (w >= 400) ? 12 : ((w >= 270) ? 7 : 6);
-        var textX = (wind.arrowDeg != null) ? (padX + (arrowR * 2) + ((w >= 400) ? 4 : 2)) : padX;
-        var wFont = chooseFittingFont(dc, wind.compactLabel, x1 - textX - padX, valH, false);
-        if (wind.arrowDeg != null) {
-            drawWindArrowBadge(dc, padX + arrowR, valCy, arrowR, wind.arrowDeg as Float, wind.category, wCol);
+        var plan = measureChat(dc, w, h, msgs.size());
+        _chatMetaFont = _txtFonts[plan.meta];
+        var font = _txtFonts[plan.body];
+        var line = dc.getFontHeight(font);
+        var extra = h - plan.rows * (plan.overhead + line);
+        for (var i = 0; i < plan.rows; i++) {
+            var msg = msgs[msgs.size() - 1 - i];
+            var limit = CgelDashLogic.chatLineLimit(extra, line, i == 0);
+            var lines = wrapChat(dc, msg.text, font, w - CgelDashLogic.CHAT_INSET, limit);
+            extra -= (lines.size() - 1) * line;
+            var pad = extra / (plan.rows - i);
+            var rowH = plan.overhead + lines.size() * line + pad;
+            drawChatRow(dc, msg, lines, w, y, rowH, font, now);
+            y += rowH;
+            extra -= pad;
         }
-        dc.setColor(wCol, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(textX, valCy, wFont, fitTextToWidth(dc, wind.compactLabel, wFont, x1 - textX - padX), Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
     }
 
-    // ───────────────────────── Bottom Chat (when bottomMode == CHAT and msgs exist) ─────────────────────────
-
-    private function drawChatArea(dc as Dc, w as Number, y as Number, availH as Number, nowTickMs as Long) as Void {
-        var font = (w >= 360) ? Graphics.FONT_SMALL : Graphics.FONT_XTINY;
-        var lineH = dc.getFontHeight(font);
-        var msgs = _session.getDashState().getChatMessages();
-        var total = msgs.size();
-        if (total == 0) {
-            return;
+    private function measureChat(dc as Dc, w as Number, h as Number, count as Number) as CgelDashLogic.ChatLayout {
+        var heights = [] as Array<Number>;
+        var widths = [] as Array<Number>;
+        for (var i = 0; i < _txtFonts.size(); i++) {
+            heights.add(dc.getFontHeight(_txtFonts[i]));
+            widths.add(dc.getTextWidthInPixels("車", _txtFonts[i]));
         }
+        return CgelDashLogic.chatLayout(w, h, _layoutMode == CgelDashLogic.MODE_CHAT, count, heights, widths);
+    }
 
-        var maxRows = (availH >= (lineH + 6) * 3) ? 3 : ((availH >= (lineH + 4) * 2) ? 2 : 1);
-        var showCount = (total < maxRows) ? total : maxRows;
-        var rowH = availH / showCount;
-        var padX = (w >= 340) ? 8 : 5;
+    private function chatColor(msg as CgelDashChatItem) as Graphics.ColorType {
+        if (msg.isMechanical) { return _isDark ? 0x550000 : 0xFFCCCC; }
+        if (msg.kind.equals("host")) { return _isDark ? 0x553300 : 0xFFEECC; }
+        if (msg.kind.equals("support")) { return _isDark ? 0x003322 : 0xCCFFDD; }
+        if (msg.kind.equals("rider")) { return _isDark ? 0x002244 : 0xDDEEFF; }
+        return _bg;
+    }
 
-        for (var i = 0; i < showCount; i++) {
-            var msg = msgs[total - 1 - i];
-            var ry = y + (i * rowH);
-            var rh = (i == showCount - 1) ? ((y + availH) - ry) : rowH;
+    private function drawChatRow(dc as Dc, msg as CgelDashChatItem, lines as Array<String>, w as Number, y as Number,
+                                 h as Number, font as Graphics.FontType, now as Long) as Void {
+        dc.setColor(chatColor(msg), Graphics.COLOR_TRANSPARENT);
+        dc.fillRectangle(0, y, w, h);
+        if (msg.isHighlighted(now)) {
+            dc.setColor(0xFFCC00, Graphics.COLOR_TRANSPARENT);
+            dc.fillRectangle(0, y, 5, h);
+        }
+        dc.setColor(_borderCol, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(0, y + h - 1, w - 1, y + h - 1);
 
-            if (msg.isHighlighted(nowTickMs)) {
-                var hlBg = msg.isMechanical ? (_isDark ? 0x5A1A1A : 0xFFCDD2) : (_isDark ? 0x4A3B00 : 0xFFE9A8);
-                dc.setColor(hlBg, hlBg);
-                dc.fillRectangle(0, ry, w, rh);
+        var meta = dc.getFontHeight(_chatMetaFont);
+        var line = dc.getFontHeight(font);
+        var gap = h - line * lines.size();
+        if (gap >= meta + CgelDashLogic.CHAT_PADDING) {
+            y += (gap - meta) / 2;
+            var time = CgelLogic.formatHhMm(msg.sentAtMs);
+            var name = (msg.isMechanical ? "[故障] " : "") + msg.senderLabel;
+            dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w - 4, y, _chatMetaFont, time, Graphics.TEXT_JUSTIFY_RIGHT);
+            name = fitTextToWidth(dc, name, _chatMetaFont, w - 16 - dc.getTextWidthInPixels(time, _chatMetaFont));
+            dc.drawText(8, y, _chatMetaFont, name, Graphics.TEXT_JUSTIFY_LEFT);
+            y += meta;
+        } else {
+            y += gap / 2;
+        }
+        dc.setColor(msg.isMechanical ? (_isDark ? 0xFF8888 : 0x990000) : _fg, Graphics.COLOR_TRANSPARENT);
+        for (var i = 0; i < lines.size(); i++) {
+            dc.drawText(8, y + i * line, font, lines[i], Graphics.TEXT_JUSTIFY_LEFT);
+        }
+    }
+
+    private function wrapChat(dc as Dc, text as String, font as Graphics.FontType, width as Number, limit as Number) as Array<String> {
+        var lines = [] as Array<String>;
+        var chars = text.toCharArray();
+        var start = 0;
+        while (lines.size() < limit) {
+            var rest = StringUtil.charArrayToString(chars.slice(start, null) as Array<Char>);
+            if (dc.getTextWidthInPixels(rest, font) <= width) {
+                lines.add(rest);
+                break;
             }
-            if (i > 0) {
-                dc.setColor(_borderCol, Graphics.COLOR_TRANSPARENT);
-                dc.setPenWidth(1);
-                dc.drawLine(0, ry, w, ry);
-            }
-
-            var timeStr = CgelLogic.formatHhMm(msg.sentAtMs);
-            var timeW = dc.getTextWidthInPixels(timeStr, Graphics.FONT_XTINY);
-            dc.setColor(_mutedFg, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w - padX, ry + 1, Graphics.FONT_XTINY, timeStr, Graphics.TEXT_JUSTIFY_RIGHT);
-
-            var body = (msg.isMechanical ? "[故障] " : "") + msg.senderLabel + " " + msg.text;
-            var line1MaxW = w - (padX * 2) - timeW - 4;
-            dc.setColor(msg.isMechanical ? (_isDark ? 0xFF6E6E : 0xB71C1C) : _fg, Graphics.COLOR_TRANSPARENT);
-            if (rh < (lineH * 2) + 2 || dc.getTextWidthInPixels(body, font) <= line1MaxW) {
-                dc.drawText(padX, ry + ((rh - lineH) / 2), font, fitTextToWidth(dc, body, font, line1MaxW), Graphics.TEXT_JUSTIFY_LEFT);
-            } else {
-                var split = splitTwoLines(dc, body, font, line1MaxW, w - (padX * 2));
-                dc.drawText(padX, ry + 1, font, split[0], Graphics.TEXT_JUSTIFY_LEFT);
-                if (split[1].length() > 0) {
-                    dc.drawText(padX, ry + 1 + lineH, font, split[1], Graphics.TEXT_JUSTIFY_LEFT);
+            var suffix = lines.size() == limit - 1 ? ".." : "";
+            var lo = start;
+            var hi = chars.size();
+            while (hi - lo > 1) {
+                var mid = (lo + hi) / 2;
+                var part = StringUtil.charArrayToString(chars.slice(start, mid) as Array<Char>);
+                if (dc.getTextWidthInPixels(part + suffix, font) <= width) {
+                    lo = mid;
+                } else {
+                    hi = mid;
                 }
             }
+            if (lo == start) {
+                lines.add("..");
+                break;
+            }
+            lines.add(StringUtil.charArrayToString(chars.slice(start, lo) as Array<Char>) + suffix);
+            start = lo;
         }
+        return lines;
     }
 
     // ───────────────────────── Signal-Loss Alert Strip ─────────────────────────
@@ -1081,71 +1425,6 @@ class GodEyeRiderView extends WatchUi.DataField {
             }
         }
         return bestFont;
-    }
-
-    private function drawFittedValueUnit(
-        dc as Dc,
-        value as String,
-        unit as String,
-        xAnchor as Number,
-        cy as Number,
-        maxW as Number,
-        maxH as Number,
-        alignRight as Boolean
-    ) as Void {
-        var showUnit = (unit.length() > 0 && !value.equals("--"));
-        var uGap = (maxW >= 120) ? 3 : 1;
-        var uW = showUnit ? dc.getTextWidthInPixels(unit, _frameLblFont) : 0;
-        var availW = maxW - (showUnit ? (uW + uGap) : 0);
-        if (availW < 18) {
-            availW = 18;
-        }
-        var vFont = chooseFittingFont(dc, value, availW, maxH, !value.equals("--"));
-        var fitted = fitTextToWidth(dc, value, vFont, availW);
-        var uY = cy + (dc.getFontHeight(vFont) / 2) - dc.getFontHeight(_frameLblFont) - ((maxH >= 36) ? 2 : 0);
-        if (uY < cy - (dc.getFontHeight(vFont) / 2)) {
-            uY = cy - (dc.getFontHeight(_frameLblFont) / 2);
-        }
-
-        if (alignRight) {
-            if (showUnit) {
-                dc.setColor(_unitFg, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(xAnchor, uY, _frameLblFont, unit, Graphics.TEXT_JUSTIFY_RIGHT);
-                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(xAnchor - uW - uGap, cy, vFont, fitted, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-            } else {
-                dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(xAnchor, cy, vFont, fitted, Graphics.TEXT_JUSTIFY_RIGHT | Graphics.TEXT_JUSTIFY_VCENTER);
-            }
-        } else {
-            dc.setColor(_fg, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(xAnchor, cy, vFont, fitted, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
-            if (showUnit) {
-                dc.setColor(_unitFg, Graphics.COLOR_TRANSPARENT);
-                dc.drawText(xAnchor + dc.getTextWidthInPixels(fitted, vFont) + uGap, uY, _frameLblFont, unit, Graphics.TEXT_JUSTIFY_LEFT);
-            }
-        }
-    }
-
-    private function splitTwoLines(
-        dc as Dc,
-        text as String,
-        font as Graphics.FontType,
-        line1MaxW as Number,
-        line2MaxW as Number
-    ) as Array<String> {
-        var chars = text.toCharArray();
-        var len = chars.size();
-        var cut = len;
-        while (cut > 1) {
-            if (dc.getTextWidthInPixels(StringUtil.charArrayToString(chars.slice(0, cut) as Array<Char>), font) <= line1MaxW) {
-                break;
-            }
-            cut--;
-        }
-        var line1 = StringUtil.charArrayToString(chars.slice(0, cut) as Array<Char>);
-        var line2 = (cut < len) ? fitTextToWidth(dc, StringUtil.charArrayToString(chars.slice(cut, null) as Array<Char>), font, line2MaxW) : "";
-        return [line1, line2] as Array<String>;
     }
 
     private function chooseFittingFont(

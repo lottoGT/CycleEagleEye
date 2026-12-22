@@ -8,7 +8,7 @@ import Toybox.WatchUi;
 class GodEyeRiderApp extends Application.AppBase {
     private var _session as CgelSession?;
     private var _view as GodEyeRiderView?;
-    private var _bottomMode as Number = 0;
+    private var _layoutMode as Number = 0;
     private var _settingsFtpW as Number?;
 
     public function initialize() {
@@ -61,7 +61,7 @@ class GodEyeRiderApp extends Application.AppBase {
     public function getInitialView() as [Views] or [Views, InputDelegates] {
         var session = ensureSession();
         syncProperties();
-        _view = new GodEyeRiderView(session, _bottomMode);
+        _view = new GodEyeRiderView(session, _layoutMode);
         (_view as GodEyeRiderView).setSettingsFtpW(_settingsFtpW);
         return [ _view as GodEyeRiderView ];
     }
@@ -87,10 +87,10 @@ class GodEyeRiderApp extends Application.AppBase {
         var session = ensureSession();
         var serverUrl = readStringProperty("serverUrl");
         var pairingCode = readStringProperty("pairingCode");
-        _bottomMode = readBottomModeProperty();
+        _layoutMode = readLayoutModeProperty();
         _settingsFtpW = readFtpProperty();
         if (_view != null) {
-            (_view as GodEyeRiderView).setBottomMode(_bottomMode);
+            (_view as GodEyeRiderView).setLayoutMode(_layoutMode);
             (_view as GodEyeRiderView).setSettingsFtpW(_settingsFtpW);
         }
         session.syncSettings(serverUrl, pairingCode);
@@ -108,13 +108,20 @@ class GodEyeRiderApp extends Application.AppBase {
         return null;
     }
 
-    private function readBottomModeProperty() as Number {
+    private function readLayoutModeProperty() as Number {
+        var mode = CgelDashLogic.MODE_COMBINED;
         try {
-            var val = Properties.getValue("bottomMode");
-            return CgelDashLogic.normalizeBottomMode(val);
+            var legacy = Properties.getValue("bottomMode");
+            mode = CgelDashLogic.resolveLayoutSetting(Properties.getValue("layoutMode"), legacy);
+            if (legacy instanceof Number && legacy == 1) {
+                // Consume the old preference so a later selection of combined sticks.
+                Properties.setValue("layoutMode", mode);
+                Properties.setValue("bottomMode", 0);
+            }
         } catch (e) {
-            return CgelDashLogic.BOTTOM_MODE_CHAT;
+            return mode;
         }
+        return mode;
     }
 
     private function readFtpProperty() as Number? {

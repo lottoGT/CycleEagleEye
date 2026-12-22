@@ -49,6 +49,9 @@ function LinkRow({ title, hint, url }: { title: string; hint: ReactNode; url: st
           <Button size="sm" aria-expanded={showQr} onClick={() => setShowQr((v) => !v)}>
             {showQr ? '收起 QR' : 'QR code'}
           </Button>
+          <a href={url} target="_blank" rel="noopener" className="ui-btn ui-btn-sm" aria-label={`開啟${title}`}>
+            開啟
+          </a>
         </span>
       </div>
       {showQr ? (
@@ -64,11 +67,13 @@ export function ShareLinks({
   eventId,
   endsAt,
   initialLinks,
+  initialSupportVehicles,
   originOverride,
 }: {
   eventId: string;
   endsAt: number;
   initialLinks?: HostEventLinks;
+  initialSupportVehicles?: SupportInvite[];
   originOverride?: string;
 }) {
   const [links, setLinks] = useState<HostEventLinks | null>(initialLinks ?? null);
@@ -193,15 +198,23 @@ export function ShareLinks({
           </p>
           <LinkRow title="車手邀請連結" hint="車友用這個連結加入活動並回報位置" url={urls.rider} />
           <LinkRow title="觀戰連結" hint="親友用這個連結看即時戰況" url={urls.spectator} />
-          <SupportLinks key={eventId} eventId={eventId} origin={origin} />
+          <SupportLinks key={eventId} eventId={eventId} origin={origin} initialVehicles={initialSupportVehicles} />
         </div>
       )}
     </Panel>
   );
 }
 
-function SupportLinks({ eventId, origin }: { eventId: string; origin: string }) {
-  const [vehicles, setVehicles] = useState<SupportInvite[]>([]);
+function SupportLinks({
+  eventId,
+  origin,
+  initialVehicles,
+}: {
+  eventId: string;
+  origin: string;
+  initialVehicles?: SupportInvite[];
+}) {
+  const [vehicles, setVehicles] = useState<SupportInvite[]>(initialVehicles ?? []);
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

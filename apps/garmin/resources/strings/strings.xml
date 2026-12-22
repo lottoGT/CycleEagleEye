@@ -1,11 +1,14 @@
 <strings>
     <string id="AppName">CycleEagleEye</string>
     <string id="PairingCodeTitle">配對碼</string>
-    <string id="PairingCodePrompt">加入頁上的 6 位數配對碼</string>
+    <string id="PairingCodePrompt">貼上加入頁的 Garmin 設定碼，或 6 位數配對碼</string>
     <string id="FtpTitle">FTP（W）</string>
     <string id="FtpPrompt">0 表示未設定（供無法自動讀取 FTP 的車錶備援）</string>
-    <string id="BottomModeTitle">整頁下半部</string>
-    <string id="BottomModeChat">聊天</string>
-    <string id="BottomModeBlank">留白</string>
-    <string id="ServerUrlTitle">伺服器（通常不用改）</string>
+    <string id="LayoutTitle">版面</string>
+    <string id="LayoutCombined">儀表板＋聊天</string>
+    <string id="LayoutChat">只有聊天</string>
+    <string id="LayoutDashboard">只有儀表板</string>
+    <string id="LayoutZoomDash">儀表板（縮放功率）</string>
+    <string id="ServerUrlTitle">伺服器</string>
+    <string id="ServerUrlPrompt">貼上設定碼時留空即可，或貼入設定碼／伺服器網址</string>
 </strings>

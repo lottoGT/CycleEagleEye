@@ -3,17 +3,12 @@
     <string name="app_name">CycleEagleEye</string>
     <string name="extension_name">CycleEagleEye</string>
     <string name="action_open_map">打開車友地圖</string>
-    <string name="action_quick_ok">收到</string>
-    <string name="action_quick_turn_wait">待轉</string>
-    <string name="action_quick_left">左轉</string>
-    <string name="action_quick_right">右轉</string>
-    <string name="action_quick_look">注意路邊有妹子</string>
-    <string name="action_quick_pull">沒力了換人破風</string>
-    <string name="action_quick_custom_1">自訂快速話 1</string>
-    <string name="action_quick_custom_2">自訂快速話 2</string>
-    <string name="action_quick_custom_3">自訂快速話 3</string>
     <string name="field_dash_combined">約騎儀表板</string>
     <string name="field_dash_combined_desc">狀態列、心率、踏頻、距離與七色功率錶整合欄位，依高度自動調整</string>
     <string name="field_dash_chat">約騎聊天</string>
     <string name="field_dash_chat_desc">依發話者上色，新訊息左側黃線、機械故障紅線標示</string>
+    <string name="field_dash_split">儀表板＋聊天</string>
+    <string name="field_dash_split_desc">一格整頁上下各半：上半約騎儀表板、下半大字聊天</string>
+    <string name="field_dash_zoom">約騎儀表板（縮放功率）</string>
+    <string name="field_dash_zoom_desc">90 秒自動縮放功率圖、速度距離坡度單圈 NP 與右側風向心率踏頻</string>
 </resources>

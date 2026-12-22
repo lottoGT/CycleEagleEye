@@ -503,7 +503,7 @@ class DashCalcTest {
         val riderOther = DashChatMessage("c2", 1000L, "rider", "阿明", "前面補給", null)
         val hostMsg = DashChatMessage("c3", 1000L, "host", "主辦人", "下坡濕滑", null)
         val spectatorMsg = DashChatMessage("c4", 1000L, "spectator", "小美", "衝啊！", null)
-        val mechMsg = DashChatMessage("c5", 1000L, "rider", "大雄", "機械故障了", QuickChat.MECHANICAL)
+        val mechMsg = DashChatMessage("c5", 1000L, "rider", "大雄", "機械故障了", DashChatMessage.MECHANICAL_QUICK_ID)
 
         assertEquals(
             ChatRowStyle(ChatSenderBg.RIDER_BLUE, ChatLeftStripe.NEW_YELLOW, boldName = true, mechanicalText = false),
@@ -587,5 +587,41 @@ class DashCalcTest {
         // 五個區間在白底與深色底皆各自有不同顏色
         assertEquals(5, HeartRateZone.entries.map { it.colorArgb(isDark = false) }.toSet().size)
         assertEquals(5, HeartRateZone.entries.map { it.colorArgb(isDark = true) }.toSet().size)
+    }
+
+    @Test
+    fun splitDashLayoutSplitsHalfAndHalfOnTallSlotsAndFallsBackToChatOnlyWhenShortOrNarrow() {
+        // 整頁 480×800：上下各半（398 + 4 + 398 = 800），上半走 COMPACT_HALF
+        val full = SplitDashLayout.compute(480, 800)
+        assertEquals(SplitDashMode.SPLIT_50_50, full.mode)
+        assertEquals(398, full.dashHeightPx)
+        assertEquals(4, full.dividerHeightPx)
+        assertEquals(402, full.chatTopPx)
+        assertEquals(398, full.chatHeightPx)
+        assertEquals(CombinedDashLayout.COMPACT_HALF, full.dashLayout)
+
+        // 騎乘中整頁（扣除系統列 478×642）：上下各半（319 + 4 + 319 = 642）
+        val rideFull = SplitDashLayout.compute(478, 642)
+        assertEquals(SplitDashMode.SPLIT_50_50, rideFull.mode)
+        assertEquals(319, rideFull.dashHeightPx)
+        assertEquals(319, rideFull.chatHeightPx)
+        assertEquals(CombinedDashLayout.COMPACT_HALF, rideFull.dashLayout)
+
+        // 半頁（478×405）：仍可 50/50（上半 200px 走 MAP_QUARTER、下半 201px 聊天）
+        val half = SplitDashLayout.compute(478, 405)
+        assertEquals(SplitDashMode.SPLIT_50_50, half.mode)
+        assertEquals(200, half.dashHeightPx)
+        assertEquals(201, half.chatHeightPx)
+        assertEquals(CombinedDashLayout.MAP_QUARTER, half.dashLayout)
+
+        // 太矮（地圖上格 474×191、上格 478×212、單排 478×85）或太窄（236×400）：退回只顯示聊天
+        for ((w, h) in listOf(474 to 191, 478 to 212, 478 to 85, 236 to 400, 480 to 359)) {
+            val fallback = SplitDashLayout.compute(w, h)
+            assertEquals(SplitDashMode.CHAT_ONLY, fallback.mode, "${w}x${h} 應退回只顯示聊天")
+            assertEquals(0, fallback.dashHeightPx)
+            assertEquals(0, fallback.chatTopPx)
+            assertEquals(h, fallback.chatHeightPx)
+            assertNull(fallback.dashLayout)
+        }
     }
 }

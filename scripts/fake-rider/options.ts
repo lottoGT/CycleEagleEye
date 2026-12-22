@@ -8,7 +8,7 @@ export const help = `npm run fake:rider -- --invite <車手邀請連結> [選項
   --leader-name <第 1 位領騎暱稱>  --set-leader  --host-cookie <cookie 檔>
   --time-scale <騎乘時間倍率>  --seed <整數>  --no-drift  --no-stops
   --signals-from-osm <本機 sqlite>  --dropout 1.5km@12.0 （可重複）  --random-dropouts
-  --hr  --power  --leave-on-exit
+  --hr  --power  --leave-on-exit  --after-end-probe
 定位時間戳與活動截止時間均使用真實時鐘。Ctrl-C 保留車手與軌跡。
 --set-leader 可用 --host-cookie 或環境變數 HOST_COOKIE_FILE / HOST_COOKIE / ADMIN_PASSCODE 傳入憑證。`;
 
@@ -23,9 +23,8 @@ function numberValue(value: string, name: string, min: number, max: number, inte
 export function riderName(opts: Pick<Options, 'name' | 'count' | 'leaderName' | 'setLeader'>, index: number): string {
   if (index === 0) {
     if (opts.leaderName !== undefined) return opts.leaderName;
-    if (opts.count > 1) return `${opts.name} 1（領騎）`;
-    if (opts.setLeader) return `${opts.name}（領騎）`;
-    return opts.name;
+    if (opts.setLeader) return opts.count > 1 ? `${opts.name} 1（領騎）` : `${opts.name}（領騎）`;
+    return opts.count > 1 ? `${opts.name} 1` : opts.name;
   }
   return `${opts.name} ${index + 1}`;
 }
@@ -44,6 +43,7 @@ export function options(args: string[]) {
       seed: { type: 'string' }, 'signals-from-osm': { type: 'string' }, 'no-drift': { type: 'boolean' },
       'no-stops': { type: 'boolean' }, dropout: { type: 'string', multiple: true }, 'random-dropouts': { type: 'boolean' },
       hr: { type: 'boolean' }, power: { type: 'boolean' }, 'leave-on-exit': { type: 'boolean' },
+      'after-end-probe': { type: 'boolean' },
     } }));
   } catch { throw new Error('參數格式錯誤，請查看 --help'); }
   const device = values.device;
@@ -95,6 +95,7 @@ export function options(args: string[]) {
     seed: values.seed === undefined ? Date.now() >>> 0 : numberValue(values.seed, 'seed', 0, 0xffffffff, true),
     drift: !values['no-drift'], stops: !values['no-stops'], dropouts, randomDropouts: !!values['random-dropouts'],
     hr: !!values.hr, power: !!values.power, leave: !!values['leave-on-exit'],
+    afterEndProbe: !!values['after-end-probe'],
   };
 }
 export type Options = ReturnType<typeof options>;

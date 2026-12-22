@@ -6,8 +6,10 @@
  */
 import { createHash } from 'node:crypto';
 import {
+  RECAP_AQUACULTURE_MAX_FROM_ROUTE_M,
   RECAP_FAR_FEATURE_MAX_FROM_ROUTE_M,
   RECAP_STREET_FURNITURE_MAX_FROM_ROUTE_M,
+  RECAP_WIND_TURBINE_MAX_FROM_ROUTE_M,
   RECAP_ZONE_COAST_MAX_DIST_M,
   corridorTiles,
   haversineM,
@@ -204,9 +206,18 @@ function isMajorTrainStation(
   return false;
 }
 
+const AQUACULTURE_MIN_AREA_M2 = 200;
+const AQUACULTURE_MAX_AREA_M2 = 500_000;
+
+function isWindTurbine(tags: Record<string, string>): boolean {
+  return tags.power === 'generator' && (tags['generator:source'] ?? '').trim().toLowerCase() === 'wind';
+}
+
 function classifyNearPoi(tags: Record<string, string>): RecapFeatureKind | null {
   if (tags.highway === 'traffic_signals') return 'traffic_signal';
   if (tags.highway === 'street_lamp') return 'street_lamp';
+  if (isWindTurbine(tags)) return 'wind_turbine';
+  if (tags.landuse === 'aquaculture') return 'aquaculture';
   if (isGroundTrainStation(tags)) return 'train_station';
   if (isBetelNutStand(tags)) return 'betel_nut_stand';
   if (tags.shop === 'convenience') return 'convenience_store';
@@ -269,6 +280,13 @@ export function parseNearFeatures(elements: readonly OverpassElement[]): RawOsmF
     const id = `${e.type[0]}${e.id}`;
     const poiKind = classifyNearPoi(tags);
     if (poiKind) {
+      if (
+        poiKind === 'aquaculture' &&
+        pos.areaM2 !== null &&
+        (pos.areaM2 < AQUACULTURE_MIN_AREA_M2 || pos.areaM2 > AQUACULTURE_MAX_AREA_M2)
+      ) {
+        continue;
+      }
       const { heightM } = parseHeight(tags);
       const item: RawOsmFeature = {
         id,
@@ -276,7 +294,7 @@ export function parseNearFeatures(elements: readonly OverpassElement[]): RawOsmF
         lat: pos.lat,
         lng: pos.lng,
         name: tagName(tags),
-        heightM,
+        heightM: heightM ?? (poiKind === 'wind_turbine' ? parseNumber(tags['height:hub']) : null),
         eleM: parseNumber(tags.ele),
         areaM2: pos.areaM2,
       };
@@ -284,6 +302,10 @@ export function parseNearFeatures(elements: readonly OverpassElement[]): RawOsmF
         item.maxFromRouteM = TRAIN_STATION_MAJOR_FROM_ROUTE_M;
       } else if (poiKind === 'traffic_signal' || poiKind === 'street_lamp') {
         item.maxFromRouteM = RECAP_STREET_FURNITURE_MAX_FROM_ROUTE_M;
+      } else if (poiKind === 'aquaculture') {
+        item.maxFromRouteM = RECAP_AQUACULTURE_MAX_FROM_ROUTE_M;
+      } else if (poiKind === 'wind_turbine') {
+        item.maxFromRouteM = RECAP_WIND_TURBINE_MAX_FROM_ROUTE_M;
       }
       pois.push(item);
       poiIds.add(id);
@@ -295,7 +317,9 @@ export function parseNearFeatures(elements: readonly OverpassElement[]): RawOsmF
   }
 
   const out: RawOsmFeature[] = dedupTrainStations(pois);
-  const nonFurniturePois = pois.filter((p) => p.kind !== 'traffic_signal' && p.kind !== 'street_lamp');
+  const nonFurniturePois = pois.filter(
+    (p) => p.kind !== 'traffic_signal' && p.kind !== 'street_lamp' && p.kind !== 'aquaculture',
+  );
   for (const b of buildings) {
     if (poiIds.has(b.id)) continue;
     if (nonFurniturePois.some((p) => haversineM(p, b) < 15)) continue;
@@ -356,6 +380,18 @@ export function parseFarFeatures(elements: readonly OverpassElement[]): RawOsmFe
       if (name || (heightM !== null && heightM >= 15) || TOWER_KEEP_TYPES.has(tType)) {
         out.push({ id, kind: 'tower', lat: pos.lat, lng: pos.lng, name, heightM, eleM, areaM2: null });
       }
+    } else if (isWindTurbine(tags)) {
+      out.push({
+        id,
+        kind: 'wind_turbine',
+        lat: pos.lat,
+        lng: pos.lng,
+        name,
+        heightM: heightM ?? parseNumber(tags['height:hub']),
+        eleM,
+        areaM2: null,
+        maxFromRouteM: RECAP_WIND_TURBINE_MAX_FROM_ROUTE_M,
+      });
     }
   }
   return out;
@@ -497,6 +533,7 @@ export function buildTunnelsQuery(chunk: readonly LatLng[], radiusM = TUNNEL_QUE
 export function buildNearFeaturesQuery(chunk: readonly LatLng[], radiusM = NEAR_QUERY_AROUND_M): string {
   const coords = chunk.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(',');
   const stationRadiusM = Math.max(radiusM, TRAIN_STATION_MAJOR_FROM_ROUTE_M + 50);
+  const aquacultureRadiusM = Math.max(radiusM, RECAP_AQUACULTURE_MAX_FROM_ROUTE_M + 50);
   const furnitureRadiusM = Math.min(radiusM, STREET_FURNITURE_QUERY_AROUND_M);
   return (
     `[out:json][timeout:25];(` +
@@ -504,6 +541,7 @@ export function buildNearFeaturesQuery(chunk: readonly LatLng[], radiusM = NEAR_
     `nwr(around:${radiusM},${coords})["areca"="yes"];` +
     `nwr(around:${radiusM},${coords})["amenity"~"^(fuel|school|place_of_worship)$"];` +
     `nwr(around:${stationRadiusM},${coords})["railway"="station"];` +
+    `nwr(around:${aquacultureRadiusM},${coords})["landuse"="aquaculture"];` +
     `node(around:${furnitureRadiusM},${coords})["highway"~"^(traffic_signals|street_lamp)$"];` +
     `way(around:${radiusM},${coords})["building"];` +
     `);out bb tags qt;`
@@ -519,6 +557,7 @@ export function buildFarFeaturesQuery(tiles: readonly CorridorTile[]): string {
       `nwr["man_made"="lighthouse"]${bbox};`,
       `nwr["tourism"="viewpoint"]${bbox};`,
       `nwr["man_made"~"^(tower|communications_tower)$"]${bbox};`,
+      `nwr["power"="generator"]["generator:source"="wind"]${bbox};`,
     );
   }
   return `[out:json][timeout:25];(${parts.join('')});out center tags qt;`;
@@ -585,7 +624,7 @@ export class OverpassSceneFetcher implements SceneOsmFetcher {
   private chunkKey(chunk: readonly LatLng[]): string {
     const raw = chunk.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(';');
     const hash = createHash('sha256').update(raw).digest('hex').slice(0, 16);
-    return `scene:near:v3:${hash}`;
+    return `scene:near:v4:${hash}`;
   }
 
   async nearFeatures(points: readonly RoutePoint[], opts: FetchBudgetOpts = {}): Promise<{ items: RawOsmFeature[]; ok: boolean; error: string | null }> {
@@ -635,7 +674,7 @@ export class OverpassSceneFetcher implements SceneOsmFetcher {
   async farFeatures(points: readonly RoutePoint[], opts: FetchBudgetOpts = {}): Promise<{ items: RawOsmFeature[]; ok: boolean; error: string | null }> {
     const tiles = corridorTiles(points, RECAP_FAR_FEATURE_MAX_FROM_ROUTE_M, FAR_TILE_DEG);
     const now = this.now();
-    const keyOf = (t: CorridorTile) => `scene:far:v1:${t.key}`;
+    const keyOf = (t: CorridorTile) => `scene:far:v2:${t.key}`;
     const missing = tiles.filter((t) => {
       const hit = this.cache.get<RawOsmFeature[]>(keyOf(t));
       return !(hit && now - hit.fetchedAt < SCENE_OSM_TTL_MS);

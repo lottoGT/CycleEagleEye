@@ -11,17 +11,17 @@ import { buildApkShareData, KAROO_APK_COPIED_MESSAGE } from './karooShare.js';
 export const KAROO_GUIDE_IMAGES = {
   extensions: {
     src: '/guide/karoo/step-extensions.svg',
-    alt: 'Karoo 擴充功能畫面示意：列表找到「約騎觀戰 ✓ 已安裝」，點右側的「開啟」按鈕',
-    caption: '在「擴充功能」清單找到約騎觀戰，點「開啟」',
+    alt: 'Karoo 擴充功能畫面示意：列表找到「CycleEagleEye ✓ 已安裝」，點右側的「開啟」按鈕',
+    caption: '在「擴充功能」清單找到 CycleEagleEye，點「開啟」',
   },
   pair: {
     src: '/guide/karoo/step-pair.webp',
-    alt: 'Karoo 約騎觀戰未配對畫面：輸入伺服器網址與 6 位數配對碼後點「配對」',
+    alt: 'Karoo CycleEagleEye 未配對畫面：輸入伺服器網址與 6 位數配對碼後點「配對」',
     caption: '輸入 6 位數配對碼（圖中網址與配對碼為示意）',
   },
   paired: {
     src: '/guide/karoo/step-paired.webp',
-    alt: 'Karoo 約騎觀戰已配對畫面：顯示活動名稱、車手顏色與名稱、以及「回傳中」狀態',
+    alt: 'Karoo CycleEagleEye 已配對畫面：顯示活動名稱、車手顏色與名稱、以及「回傳中」狀態',
     caption: '出現活動名稱與「回傳中」代表配對成功',
   },
 } as const;
@@ -157,9 +157,9 @@ export function KarooPairingSteps({
       {apkAvailable ? <KarooInstallDetails /> : null}
 
       <div className="rd-karoo-step">
-        <h3>第 {openStepNum} 步：在車錶打開「擴充功能 → 約騎觀戰」</h3>
+        <h3>第 {openStepNum} 步：在車錶打開「擴充功能 → CycleEagleEye」</h3>
         <p className="rd-karoo-flow">
-          在 Karoo 主畫面進入「應用程式 → 擴充功能」（依車錶版本也可能直接顯示「擴充功能」），找到列表中的「約騎觀戰（CycleEagleEye）」並點「開啟」。
+          在 Karoo 主畫面進入「應用程式 → 擴充功能」（依車錶版本也可能直接顯示「擴充功能」），找到列表中的「CycleEagleEye」並點「開啟」。
         </p>
         <KarooGuideFigure
           src={KAROO_GUIDE_IMAGES.extensions.src}
@@ -201,6 +201,13 @@ export function KarooPairingSteps({
           caption={KAROO_GUIDE_IMAGES.paired.caption}
           compact={compact}
         />
+      </div>
+
+      <div className="rd-karoo-step">
+        <h3>建議：資料頁版面</h3>
+        <p className="rd-karoo-flow">
+          建議在騎乘設定檔新增一頁，放一格「儀表板＋聊天」（上半為約騎儀表板、下半為大字聊天）。若想在地圖頁看功率走勢，可選「約騎儀表板（縮放功率）」，建議放在地圖頁上半部、大約半個畫面高。騎乘中 Karoo 會關閉 Wi-Fi，請保持手機的 Hammerhead App 連線才能接收聊天與回報位置。
+        </p>
       </div>
     </div>
   );

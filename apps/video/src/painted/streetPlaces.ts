@@ -11,6 +11,7 @@ export interface StreetPlace {
   x: number;
   z: number;
   y: number;
+  modeled?: boolean;
 }
 
 /** Use the mapped point even for a shop without a building polygon. Polygon labels may
@@ -21,10 +22,11 @@ export function indexStreetPlaces(
   labels: readonly RecapMapLabel[],
   heightAt: (x: number, z: number) => number,
   excludedBuildings: ReadonlySet<number>,
+  modeled?: ReadonlySet<RecapSceneFeature>,
 ) {
   const byTile = new Map<string, StreetPlace[]>();
   const places: StreetPlace[] = [];
-  const add = (kind: StreetPlaceKind, name: string | null, lat: number, lng: number) => {
+  const add = (kind: StreetPlaceKind, name: string | null, lat: number, lng: number, hasModel = false) => {
     const { x, z } = latLngToLocal(world.frame, lat, lng);
     const dup = places.some((p) => {
       if (kind === 'convenience_store') {
@@ -35,7 +37,7 @@ export function indexStreetPlaces(
       return Math.hypot(p.x - x, p.z - z) < threshold;
     });
     if (dup) return;
-    const place = { kind, name, x, z, y: heightAt(x, z) };
+    const place = { kind, name, x, z, y: heightAt(x, z), ...(hasModel ? { modeled: true } : {}) };
     places.push(place);
     const { ix, iz } = tileOf(x, z, world.tileSize);
     const key = tileId(ix, iz);
@@ -45,7 +47,7 @@ export function indexStreetPlaces(
   };
   for (const f of features) {
     if ((f.kind === 'convenience_store' || isWorshipPlaceKind(f.kind)) && Math.abs(f.sideM) <= 250) {
-      add(f.kind, f.name, f.lat, f.lng);
+      add(f.kind, f.name, f.lat, f.lng, modeled?.has(f));
     }
   }
   for (const l of labels) {

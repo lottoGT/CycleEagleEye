@@ -221,7 +221,7 @@ export function Devices({ shot }: SceneProps) {
       }}>
         <DeviceFrame kind={kind} width={124} shadow={false} wordmark={false}>
           <div style={{ height: '100%', display: 'grid', placeItems: 'center', background: '#d7e8dc', fontSize: 38, fontWeight: 800 }}>
-            {reply && kind === 'karoo' ? '收到！' : '加油！'}
+            {reply && kind === 'phone' ? '收到！' : '加油！'}
           </div>
         </DeviceFrame>
         <div style={{ flex: 1 }}>

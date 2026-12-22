@@ -695,6 +695,57 @@ enum class CombinedDashLayout {
     }
 }
 
+/** 一格「儀表板＋聊天」欄位（dash-split）依格子尺寸決定的排版模式。 */
+enum class SplitDashMode {
+    /** 上半 50% 約騎儀表板 + 分隔線 + 下半 50% 大字聊天。 */
+    SPLIT_50_50,
+    /** 欄位太矮或太窄放不下上下兩區時，退回只顯示聊天以維持可讀性。 */
+    CHAT_ONLY,
+}
+
+data class SplitDashGeometry(
+    val mode: SplitDashMode,
+    val dashHeightPx: Int,
+    val dividerHeightPx: Int,
+    val chatTopPx: Int,
+    val chatHeightPx: Int,
+    val dashLayout: CombinedDashLayout?,
+)
+
+object SplitDashLayout {
+    /** 低於此高度（px）上下各半會小於 180px，退回只顯示聊天。 */
+    const val MIN_SPLIT_HEIGHT_PX = 360
+    const val MIN_SPLIT_WIDTH_PX = CombinedDashLayout.MIN_MULTI_ROW_WIDTH_PX
+    const val DIVIDER_HEIGHT_PX = 4
+
+    fun compute(widthPx: Int, heightPx: Int): SplitDashGeometry {
+        val safeW = widthPx.coerceAtLeast(120)
+        val safeH = heightPx.coerceAtLeast(64)
+        if (safeW < MIN_SPLIT_WIDTH_PX || safeH < MIN_SPLIT_HEIGHT_PX) {
+            return SplitDashGeometry(
+                mode = SplitDashMode.CHAT_ONLY,
+                dashHeightPx = 0,
+                dividerHeightPx = 0,
+                chatTopPx = 0,
+                chatHeightPx = safeH,
+                dashLayout = null,
+            )
+        }
+        val dividerH = DIVIDER_HEIGHT_PX
+        val dashH = (safeH - dividerH) / 2
+        val chatTop = dashH + dividerH
+        val chatH = safeH - chatTop
+        return SplitDashGeometry(
+            mode = SplitDashMode.SPLIT_50_50,
+            dashHeightPx = dashH,
+            dividerHeightPx = dividerH,
+            chatTopPx = chatTop,
+            chatHeightPx = chatH,
+            dashLayout = CombinedDashLayout.select(safeW, dashH),
+        )
+    }
+}
+
 enum class StatusTone {
     OK,
     WARN,
@@ -726,13 +777,14 @@ object DashStatusBar {
     const val STALE_UPLOAD_MS = 30_000L
 
     /** 訊號中斷或配對異常時在底部顯示警示條；正常狀態回傳 null。 */
-    fun alertBanner(state: SessionState, nowMs: Long): StatusAlert? = when (state) {
+    fun alertBanner(state: SessionState, nowMs: Long, dashOffline: Boolean = false): StatusAlert? = when (state) {
         is SessionState.Uploading -> when {
             state.offline -> StatusAlert("離線暫存・訊號中斷", StatusTone.WARN)
             state.lastAcceptedAt != null && nowMs - state.lastAcceptedAt >= STALE_UPLOAD_MS -> {
                 val ageSec = ((nowMs - state.lastAcceptedAt) / 1_000L).coerceAtLeast(0L)
                 StatusAlert("訊號中斷・${ageSec} 秒未上傳", StatusTone.WARN)
             }
+            dashOffline -> StatusAlert("離線中・無法連線伺服器", StatusTone.WARN)
             else -> null
         }
         is SessionState.Rejected -> StatusAlert("配對失效・需重新配對", StatusTone.ERROR)
@@ -864,7 +916,7 @@ object ChatRowStyling {
             "host" -> ChatSenderBg.HOST_ORANGE
             else -> ChatSenderBg.SPECTATOR_WHITE
         }
-        val isMech = message.quickId == QuickChat.MECHANICAL
+        val isMech = message.quickId == DashChatMessage.MECHANICAL_QUICK_ID
         val stripe = when {
             isMech -> ChatLeftStripe.MECHANICAL_RED
             isHighlighted -> ChatLeftStripe.NEW_YELLOW

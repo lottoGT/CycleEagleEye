@@ -352,6 +352,17 @@ describe('selectSceneFeatures：數量上限與沿線分布', () => {
     expect(picked.filter((f) => f.kind === 'convenience_store').length).toBe(60);
     expect(picked.filter((f) => f.kind === 'peak').length).toBeLessThanOrEqual(40);
   });
+
+  it('支援沿海新物件（wind_turbine、aquaculture、salt_pile），受上限約束且保留專屬鹽山地標', () => {
+    const cands: FeatureCandidate[] = [
+      mk({ kind: 'salt_pile', distM: 5000, sideM: -1500, name: '七股鹽山', heightM: 20, assetId: 'qigu-salt-mountain' }),
+      mk({ kind: 'wind_turbine', distM: 2000, sideM: -600, name: null, heightM: 70 }),
+      mk({ kind: 'aquaculture', distM: 3200, sideM: 120, name: null, heightM: null, areaM2: 4500 }),
+    ];
+    const picked = selectSceneFeatures(cands, 10_000, RECAP_FEATURE_MAX_COUNT);
+    expect(picked.map((f) => f.kind)).toEqual(['wind_turbine', 'aquaculture', 'salt_pile']);
+    expect(picked[2]!.assetId).toBe('qigu-salt-mountain');
+  });
 });
 
 describe('selectStreetFurniture：去重與沿線平均分配', () => {

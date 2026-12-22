@@ -24,7 +24,9 @@ export function useBroadcastViewport() {
     const update = () => {
       const next = resolveBroadcastLayout({ width: window.innerWidth, height: window.innerHeight });
       setVp((prev) =>
-        prev.layout === next.layout && prev.compactLandscape === next.compactLandscape ? prev : next,
+        prev.layout === next.layout && prev.compactLandscape === next.compactLandscape && prev.warRoom === next.warRoom
+          ? prev
+          : next,
       );
     };
     window.addEventListener('resize', update);

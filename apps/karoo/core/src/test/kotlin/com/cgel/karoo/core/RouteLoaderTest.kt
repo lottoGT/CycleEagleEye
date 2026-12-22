@@ -54,9 +54,11 @@ class RouteLoaderTest {
         server.offline = true
         assertTrue(loader.ensureLoaded())
         assertNull(loader.route.value)
+        assertNotNull(loader.lastError.value)
         server.offline = false
         assertTrue(loader.ensureLoaded())
         assertNotNull(loader.route.value)
+        assertNull(loader.lastError.value)
     }
 
     @Test

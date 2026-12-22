@@ -196,7 +196,7 @@ data class PoiSourceStatus(val source: String, val state: String)
 /** [ApiClient.eventPois] 的結果：complete = false 時清單可能不完整，呼叫端應稍後重抓 */
 data class PoiFetch(val pois: List<Poi>, val complete: Boolean)
 
-// ───────── 車錶儀表板與聊天（對應 schemas.ts 的 RiderDashResponse / ChatMessage） ─────────
+// ───────── 車錶儀表板與聊天（對應 schemas.ts 的 RiderDashResponse） ─────────
 
 /** API.riderDash 的 gap 欄位：自己不是第一時 to = "leader"，自己是第一時 to = "second"。 */
 @Serializable
@@ -231,7 +231,12 @@ data class DashChatMessage(
     val nickname: String,
     val text: String,
     val quickId: String? = null,
-)
+) {
+    companion object {
+        /** 機械故障快速訊息 id（對應 packages/shared，顯示時標示紅線紅字）。 */
+        const val MECHANICAL_QUICK_ID = "mechanical"
+    }
+}
 
 /** API.riderDash 的回應。 */
 @Serializable
@@ -249,88 +254,6 @@ data class RiderDashResponse(
     val wind: DashWind? = null,
     val chat: List<DashChatMessage> = emptyList(),
 )
-
-/** POST API.eventChat 的快速訊息請求本體（SendChatRequest）。 */
-@Serializable
-data class SendQuickChatRequest(val quickId: String)
-
-/** POST API.eventChat 的自訂文字請求本體（SendChatRequest）。 */
-@Serializable
-data class SendCustomChatRequest(val text: String)
-
-/** POST API.eventChat 回傳的 201 ChatMessage。 */
-@Serializable
-data class ChatMessage(
-    val id: String,
-    val eventId: String,
-    val sentAt: Long,
-    val kind: String,
-    val riderId: String? = null,
-    val clientId: String? = null,
-    val nickname: String,
-    val text: String,
-    val quickId: String? = null,
-)
-
-/** 對應 packages/shared/src/api.ts 的 QUICK_CHAT_TEXT。 */
-object QuickChat {
-    const val OK = "ok"
-    const val WAIT = "wait"
-    const val BONK = "bonk"
-    const val MECHANICAL = "mechanical"
-    const val CHEER = "cheer"
-    const val TURN_WAIT = "turn_wait"
-    const val LEFT = "left"
-    const val RIGHT = "right"
-    const val LOOK = "look"
-    const val PULL = "pull"
-
-    val TEXT: Map<String, String> = mapOf(
-        OK to "收到",
-        WAIT to "等我一下",
-        BONK to "我爆了",
-        MECHANICAL to "機械故障了",
-        CHEER to "加油！",
-        TURN_WAIT to "待轉",
-        LEFT to "左轉",
-        RIGHT to "右轉",
-        LOOK to "注意路邊有妹子",
-        PULL to "沒力了換人破風",
-    )
-
-    const val CUSTOM_MAX_CHARS = 30
-    const val CUSTOM_SLOT_COUNT = 3
-    private const val CUSTOM_ACTION_PREFIX = "quick-custom-"
-
-    /** BonusAction 的 actionId（如 "quick-left"）→ quickId（"left"）；不是預設快速發話回 null。 */
-    fun fromBonusActionId(actionId: String): String? {
-        if (!actionId.startsWith("quick-")) return null
-        val id = actionId.removePrefix("quick-")
-        return id.takeIf { it in TEXT }
-    }
-
-    /** BonusAction 的 actionId（如 "quick-custom-1"）→ 自訂槽位（1..3）；不是自訂快速話回 null。 */
-    fun customSlotFromBonusActionId(actionId: String): Int? {
-        if (!actionId.startsWith(CUSTOM_ACTION_PREFIX)) return null
-        val slot = actionId.removePrefix(CUSTOM_ACTION_PREFIX).toIntOrNull() ?: return null
-        return slot.takeIf { it in 1..CUSTOM_SLOT_COUNT }
-    }
-
-    /** 整理自訂快速話文字：去掉前後空白並限制最多 [CUSTOM_MAX_CHARS] 字；空或全空白回 null。 */
-    fun normalizeCustomText(raw: String?): String? {
-        if (raw == null) return null
-        val trimmed = raw.trim()
-        if (trimmed.isEmpty()) return null
-        if (trimmed.length <= CUSTOM_MAX_CHARS) return trimmed
-        var cut = CUSTOM_MAX_CHARS
-        if (Character.isHighSurrogate(trimmed[cut - 1])) {
-            cut--
-        }
-        return trimmed.substring(0, cut).trimEnd().takeIf { it.isNotEmpty() }
-    }
-
-    fun textOf(quickId: String): String = TEXT[quickId] ?: quickId
-}
 
 // ───────── 請求 / 回應本體（對應 schemas.ts 的 server-core 區段） ─────────
 
@@ -374,9 +297,6 @@ object ErrorCodes {
     const val RIDE_ENDED = "ride_ended"
     const val RIDER_FINISHED = "rider_finished"
     const val ROUTE_NOT_FOUND = "route_not_found"
-    const val CHAT_CLOSED = "chat_closed"
-    const val CHAT_TOO_FAST = "chat_too_fast"
-    const val CHAT_MUTED = "chat_muted"
 }
 
 /** 對應 packages/shared/src/api.ts 的路徑。 */
@@ -388,7 +308,6 @@ object ApiPaths {
         val base = "/api/events/${seg(eventId)}/dash"
         return if (afterChatId.isNullOrEmpty()) base else "$base?afterChatId=${seg(afterChatId)}"
     }
-    fun eventChat(eventId: String) = "/api/events/${seg(eventId)}/chat"
     /** maxPoints 有值時要求伺服器抽稀（2–100000），避開 Karoo MakeHttpRequest 約 100 KB 的回應上限 */
     fun eventRoute(eventId: String, maxPoints: Int? = null): String {
         val base = "/api/events/${seg(eventId)}/route"

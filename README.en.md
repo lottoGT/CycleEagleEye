@@ -6,7 +6,9 @@ Road cycling group ride coordinator and 3D spectator room.
 
 CycleEagleEye (CEE, pronounced like *see*) lets riders easily share their live location while on the road, so friends and family at home or work can follow the ride in 3D, check live roadside CCTV cameras, and cheer in chat — where rider replies fly across the screen as danmaku!
 
-> 🎬 [V1 Spectator Room Highlight GIF in production] (planned path: `docs/tutorial/media/v1-spectator.gif`, linking to YouTube V1 once published; recorded without Google 3D tiles, credited with EOX Sentinel-2 cloudless CC BY 4.0)
+[![Spectator room highlight: the mobile 3D spectator room showing each rider's live speed and power, standings, the support van and the elevation profile (click to watch the V1 overview video)](docs/tutorial/media/v1-spectator.gif)](https://youtu.be/GhjttlnOvgQ)
+
+▶️ [Watch the V1 overview video (3:42, YouTube, Chinese narration with English subtitles)](https://youtu.be/GhjttlnOvgQ) — demo data; satellite imagery EOX Sentinel-2 cloudless CC BY 4.0
 
 - [I am a Rider: How to Connect →](#4-riders-how-to-connect)
 - [I am a Host: Install & Launch →](#5-hosts-install--launch)
@@ -34,7 +36,7 @@ Each video is 1–4 minutes long. YouTube links will be added once published.
 
 | # | Topic | Duration | Link |
 |---|---|---:|---|
-| **V1** | What is CycleEagleEye (Overview & 3D Spectator Room) | 1:26 | (To be added after upload) |
+| **V1** | What is CycleEagleEye (Overview & 3D Spectator Room) | 3:42 | [YouTube](https://youtu.be/GhjttlnOvgQ) |
 | **V2** | Host: Install & Launch | 2:48 | (To be added after upload) |
 | **V3** | Host: Password & Optional API Keys | 3:24 | (To be added after upload) |
 | **V4** | Host: Create Events, Draw Routes & Share Links | 2:44 | (To be added after upload) |
@@ -50,7 +52,7 @@ Open the **Rider Invite Link** from the host, enter your name and a 4+ character
 
 | Priority | Method | Why choose it |
 |---:|---|---|
-| **1 (Best)** | **Garmin / Karoo Bike Computer** | Full experience: built-in data field/dashboard, route/map integration, and live chat on your head unit (Karoo also supports quick-reply buttons) |
+| **1 (Best)** | **Garmin / Karoo Bike Computer** | Full experience: built-in data field/dashboard, route/map integration, and live chat on your head unit |
 | **2 (Best on Phone)** | **Traccar Client App** | Free app that keeps reporting reliably with your phone screen turned off |
 | **3 (Temporary)** | **Mobile Web Browser** | Zero installation, but requires keeping your screen awake and the tab in the foreground |
 
@@ -64,7 +66,7 @@ Open the **Rider Invite Link** from the host, enter your name and a 4+ character
 2. **Hammerhead Karoo 3** (extension named **CycleEagleEye**)
    - First time only: If the host provides the APK, tap "Share to Hammerhead" on the join page and select the Hammerhead companion app over Wi-Fi (or sideload via USB `adb install`).
    - Each ride: Open **CycleEagleEye** on your Karoo and enter the **6-digit pairing code** from the join page; you can also share the route directly to Hammerhead for navigation.
-   - Supports live rider map layer, combined dashboard, chat field, and SRAM AXS Bonus Button quick replies ([details in apps/karoo/README.md](apps/karoo/README.md)).
+   - Supports live rider map layer, combined dashboard, and chat field; the bike computer only displays chat—use the mobile web chat room to send messages ([details in apps/karoo/README.md](apps/karoo/README.md)).
 3. **Traccar Client App (iOS / Android)**
    - Select "Traccar Client App" on the join page and open the 6-step setup guide: install the free app → tap the one-click config link (or copy server URL & device ID) → turn on tracking and grant "Always" background location → tap "Send location" to verify. Turn tracking off after the ride.
 4. **Mobile Web Browser**
@@ -268,6 +270,10 @@ When the public URL is enabled, your computer gets a root host address (for exam
 - **For host login**: Open `http://127.0.0.1:3300/host` on the host computer, or `<public-url>/host` (for example, `https://your-mac.example.ts.net/host`) from another computer or phone.
 
 ### Post-Ride Recap Videos
+
+![Painted post-ride recap video demo frame showing demo cyclists with name and live power tags on the road, roadside cheer crowds holding "轉個彎就到了" and "Allez!" signs, a barking stray dog, Taiwanese townhouses with rooftop tin additions, water tanks, single-character shop signs, parked scooters, power poles, a glowing neon betel nut stand, coastal aquaculture ponds, wind turbines, and distant hillside tea rows](docs/tutorial/media/recap-painted-showcase.png)
+
+*Painted-style recap video demo frame (purely synthetic demo data; rendered videos are 1080×1920 vertical): automatically combines riders and live power tags, roadside cheer crowds, Taiwanese streetscapes and neon betel nut stands, coastal fish ponds and wind turbines, hillside tea rows, and roadside animals.*
 
 - **Built into the Mac App Bundle (Ready Out of the Box)**: The `.dmg` installer now bundles the video pack (pre-bundled templates, headless Chrome, and ffmpeg) inside the app, so recap videos work immediately without any extra download or local Chrome/ffmpeg setup (`.dmg` size increases by ~155 MB from 136 MB to ~**291 MB**; Apple Silicon Mac only). When newer pack releases become available, hosts can optionally update from Host Settings via **"下載更新版套件" (Download Updated Pack)**.
 - **Consistent Built-in Styles**: Provides two fixed vertical (1080×1920) styles — **3D Map (`map3d`)** and **Painted (`cute`)** — using pre-bundled templates and tools so output is consistent across machines.

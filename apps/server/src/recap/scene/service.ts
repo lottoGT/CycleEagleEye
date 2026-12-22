@@ -616,7 +616,7 @@ export class SceneService {
         });
       }
       for (const raw of farRes.items) {
-        const hit = sideIndex.locate(raw, RECAP_FAR_FEATURE_MAX_FROM_ROUTE_M);
+        const hit = sideIndex.locate(raw, raw.maxFromRouteM ?? RECAP_FAR_FEATURE_MAX_FROM_ROUTE_M);
         if (!hit) continue;
         candidates.push({
           kind: raw.kind,

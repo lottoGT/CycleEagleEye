@@ -23,14 +23,12 @@ CREATE INDEX support_event ON support_vehicles(event_id);
 type Identity = Pick<SupportVehicle, 'id' | 'name' | 'color'> & { eventId: string };
 // 車手的 tracker_id 固定為 16 碼十六進位。補給車使用獨立前綴與索引。
 export const SUPPORT_TRACKER_PREFIX = 'sv';
-type Sharing = { since: number; position: SupportVehicle | null };
 const digest = (token: string) => createHash('sha256').update(token).digest('hex');
 
-/** SQLite 只保留邀請、Traccar 識別碼、憑證雜湊及最後回報時間。定位和分享開關只留在記憶體。 */
+/** sharing_since 為 NULL 表示下線，否則是本次分享的起點。座標只留在記憶體。 */
 export class SupportStore {
   private readonly db: DatabaseSync;
-  // 沒有 key 表示下線，position 為 null 表示已開啟但尚無有效定位。
-  private active = new Map<string, Map<string, Sharing>>();
+  private readonly positions = new Map<string, Map<string, SupportVehicle>>();
 
   constructor(events: EventStore) {
     // 與活動共用連線，包含測試注入的 :memory: 資料庫。
@@ -40,14 +38,23 @@ export class SupportStore {
       ALTER TABLE support_vehicles ADD COLUMN tracker_id TEXT;
       CREATE UNIQUE INDEX support_tracker_id ON support_vehicles(tracker_id);
     `);
+    migrate(this.db, 'support/003_sharing_since', `
+      ALTER TABLE support_vehicles ADD COLUMN sharing_since INTEGER;
+    `);
+  }
+
+  private isOpen(eventId: string, now: number): boolean {
+    return !!this.db.prepare('SELECT 1 FROM events WHERE id = ? AND ends_at > ?')
+      .get(eventId, now);
   }
 
   list(eventId: string, now: number): SupportInvite[] {
     const rows = this.db.prepare(`SELECT id, name, color, invite_token AS inviteToken,
-      last_report_at AS lastReportAt FROM support_vehicles WHERE event_id = ? ORDER BY rowid`)
-      .all(eventId) as Omit<SupportInvite, 'sharing'>[];
-    const visible = new Set(this.visible(eventId, now).map(v => v.id));
-    return rows.map(row => ({ ...row, sharing: visible.has(row.id) }));
+      last_report_at AS lastReportAt, sharing_since AS since
+      FROM support_vehicles WHERE event_id = ? ORDER BY rowid`)
+      .all(eventId) as (Omit<SupportInvite, 'sharing'> & { since: number | null })[];
+    const open = this.isOpen(eventId, now);
+    return rows.map(({ since, ...row }) => ({ ...row, sharing: open && since !== null }));
   }
 
   create(eventId: string, name: string, now: number): SupportInvite | null {
@@ -64,14 +71,15 @@ export class SupportStore {
   rename(eventId: string, id: string, name: string): boolean {
     const result = this.db.prepare('UPDATE support_vehicles SET name = ? WHERE event_id = ? AND id = ?')
       .run(name, eventId, id);
-    const live = this.active.get(eventId)?.get(id);
-    if (live?.position) live.position = { ...live.position, name };
+    const vehicles = this.positions.get(eventId);
+    const position = vehicles?.get(id);
+    if (vehicles && position) vehicles.set(id, { ...position, name });
     return !!result.changes;
   }
 
   remove(eventId: string, id: string): boolean {
     const result = this.db.prepare('DELETE FROM support_vehicles WHERE event_id = ? AND id = ?').run(eventId, id);
-    this.active.get(eventId)?.delete(id);
+    this.positions.get(eventId)?.delete(id);
     return !!result.changes;
   }
 
@@ -84,10 +92,11 @@ export class SupportStore {
   exchange(vehicle: Identity) {
     const supportToken = newLinkToken();
     const nextId = SUPPORT_TRACKER_PREFIX + randomBytes(10).toString('hex');
-    const row = this.db.prepare(`UPDATE support_vehicles SET token_hash = ?, tracker_id = COALESCE(tracker_id, ?)
+    const row = this.db.prepare(`UPDATE support_vehicles
+      SET token_hash = ?, tracker_id = COALESCE(tracker_id, ?), sharing_since = NULL
       WHERE id = ? RETURNING tracker_id AS trackerId`)
       .get(digest(supportToken), nextId, vehicle.id) as { trackerId: string };
-    this.active.get(vehicle.eventId)?.delete(vehicle.id);
+    this.positions.get(vehicle.eventId)?.delete(vehicle.id);
     return { supportToken, trackerId: row.trackerId };
   }
 
@@ -103,45 +112,46 @@ export class SupportStore {
   }
 
   setSharing({ eventId, id }: Identity, sharing: boolean, now: number): void {
-    const vehicles = this.active.get(eventId) ?? new Map<string, Sharing>();
-    if (!sharing) vehicles.delete(id);
-    else if (!vehicles.has(id)) vehicles.set(id, { since: now, position: null });
-    this.active.set(eventId, vehicles);
+    if (sharing && !this.isOpen(eventId, now)) return;
+    this.db.prepare(`UPDATE support_vehicles
+      SET sharing_since = CASE WHEN ? THEN COALESCE(sharing_since, ?) ELSE NULL END
+      WHERE event_id = ? AND id = ?`).run(Number(sharing), now, eventId, id);
+    if (!sharing) this.positions.get(eventId)?.delete(id);
   }
 
   report({ eventId, id, name, color }: Identity, pos: SupportPosition, now: number) {
-    const sharing = this.active.get(eventId)?.get(id);
-    if (!sharing) return 'offline';
+    const row = this.db.prepare('SELECT sharing_since AS since FROM support_vehicles WHERE event_id = ? AND id = ?')
+      .get(eventId, id) as { since: number | null } | undefined;
+    if (row?.since == null || !this.isOpen(eventId, now)) return 'offline';
     const ts = Math.min(pos.ts, now);
     // Traccar 可能補送下線期間緩存的座標，重新分享後也不能公開。
-    if (ts < sharing.since) return 'stale';
-    const previous = sharing.position?.ts;
+    if (ts < row.since) return 'stale';
+    const vehicles = this.positions.get(eventId) ?? new Map<string, SupportVehicle>();
+    const previous = vehicles.get(id)?.ts;
     if (now - ts > POSITION_MAX_AGE_MS || (previous != null && ts < previous)) return 'stale';
-    sharing.position = {
+    this.db.prepare('UPDATE support_vehicles SET last_report_at = ? WHERE id = ?').run(now, id);
+    vehicles.set(id, {
       id, name, color, sharing: true, ts, lat: pos.lat, lng: pos.lng,
       speedMps: pos.speedMps ?? null, headingDeg: pos.headingDeg ?? null,
-    };
-    this.db.prepare('UPDATE support_vehicles SET last_report_at = ? WHERE id = ?').run(now, id);
+    });
+    this.positions.set(eventId, vehicles);
     return 'ok';
   }
 
   visible(eventId: string, now: number): SupportVehicle[] {
-    const result: SupportVehicle[] = [];
-    for (const { position: v } of this.active.get(eventId)?.values() ?? []) {
-      if (v?.sharing && v.ts !== null && now - v.ts <= POSITION_MAX_AGE_MS) result.push(v);
-    }
-    return result;
+    const vehicles = this.positions.get(eventId);
+    if (!vehicles?.size || !this.isOpen(eventId, now)) return [];
+    return [...vehicles.values()].filter(v => v.ts !== null && now - v.ts <= POSITION_MAX_AGE_MS);
   }
 
   /** 即使沒人移動也要觸發一次廣播，讓收看端移除過期標記。 */
   expire(eventId: string, now: number): boolean {
-    const vehicles = this.active.get(eventId);
+    const vehicles = this.positions.get(eventId);
     if (!vehicles) return false;
     let changed = false;
-    for (const sharing of vehicles.values()) {
-      const v = sharing.position;
-      if (v && v.ts !== null && now - v.ts > POSITION_MAX_AGE_MS) {
-        sharing.position = null;
+    for (const [id, v] of vehicles) {
+      if (v.ts !== null && now - v.ts > POSITION_MAX_AGE_MS) {
+        vehicles.delete(id);
         changed = true;
       }
     }
@@ -149,6 +159,8 @@ export class SupportStore {
   }
 
   clear(eventId: string): void {
-    this.active.delete(eventId);
+    this.db.prepare('UPDATE support_vehicles SET sharing_since = NULL WHERE event_id = ? AND sharing_since IS NOT NULL')
+      .run(eventId);
+    this.positions.delete(eventId);
   }
 }

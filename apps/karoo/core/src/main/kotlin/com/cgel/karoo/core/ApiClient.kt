@@ -131,26 +131,6 @@ class ApiClient(
     suspend fun dash(eventId: String, token: String, afterChatId: String? = null): ApiResult<RiderDashResponse> =
         call("GET", ApiPaths.riderDash(eventId, afterChatId), token, null, RiderDashResponse.serializer())
 
-    /** 送出一則快速訊息。不重試，避免重複發話。 */
-    suspend fun sendQuickChat(eventId: String, token: String, quickId: String): ApiResult<ChatMessage> =
-        call(
-            "POST",
-            ApiPaths.eventChat(eventId),
-            token,
-            ContractJson.encodeToString(SendQuickChatRequest.serializer(), SendQuickChatRequest(quickId)),
-            ChatMessage.serializer(),
-        )
-
-    /** 送出一則自訂文字訊息。不重試，避免重複發話。 */
-    suspend fun sendCustomChat(eventId: String, token: String, text: String): ApiResult<ChatMessage> =
-        call(
-            "POST",
-            ApiPaths.eventChat(eventId),
-            token,
-            ContractJson.encodeToString(SendCustomChatRequest.serializer(), SendCustomChatRequest(text)),
-            ChatMessage.serializer(),
-        )
-
     /**
      * 活動路線。活動沒有路線時回 Ok(null)。
      * 路線可能有上千點、超過 Karoo MakeHttpRequest 的 100 KB 上限，呼叫端應給可處理大回應的傳輸層。

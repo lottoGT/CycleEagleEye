@@ -1,0 +1,61 @@
+export const lengths = [11, 13, 13, 20, 17, 14, 20, 22, 15, 20, 15];
+export const english = [
+  ['By the end of this video,', 'you’ll be ready to host your first ride.'],
+  ['Just three steps', 'Set a route, create the event, and share the links!'],
+  ['Open CycleEagleEye', 'and sign in with your host password.'],
+  ['All green on the top status bar?', 'You’re ready!'],
+  ['Step 1 • Set up a route'],
+  ['Click Routes.', 'Draw on the map, upload a GPX, TCX or FIT file,', 'or import from Strava.'],
+  [
+    'Click New Route.',
+    'Drop a start point and stops on the map.',
+    'The route follows bike-friendly roads.',
+    'Check the distance and elevation gain,',
+    'then click Save!',
+  ],
+  [
+    'Already have routes on Strava?',
+    'Subscribers can connect and import in one click.',
+    'Access is read-only.',
+    'Your data stays unchanged.',
+  ],
+  [
+    'After saving, click 3D Preview.',
+    'Fly the route to check supplies and wind.',
+    'Once you add it to an event,',
+    'the app checks for road restrictions and construction.',
+  ],
+  ['Ready to host your ride?'],
+  [
+    'Click New Event.',
+    'Enter a title, meeting spot and times, then pick a route.',
+    'Add safety rules',
+    'and click Create!',
+  ],
+  [
+    'Find the rider invite and spectator links.',
+    'Both use your public URL.',
+    'Share these two links,',
+    'never the bare server address!',
+  ],
+  ['At the start, show a QR code for everyone to scan.'],
+  ['Bringing support vehicles?', 'Add up to ten below.'],
+  [
+    'Quick tip',
+    'For friends to open your links from outside,',
+    'check that the public link shows green and open.',
+  ],
+  [
+    'Need more time?',
+    'Extend the ride with one click.',
+    'When everyone arrives, click Finish Event to end early.',
+  ],
+  [
+    'Find the host chat below.',
+    'Post announcements with an orange Host badge.',
+    'Delete messages or mute spectators.',
+    'After the ride, open Recap to make a video!',
+  ],
+  ['All set!'],
+  ['Send V5 to riders and V6 to support drivers.', 'After the ride, watch V7 to make a recap video!'],
+];

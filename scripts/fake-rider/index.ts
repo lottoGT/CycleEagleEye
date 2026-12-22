@@ -4,6 +4,7 @@ import { RequestError, RiderClient, resolveHostCookie } from './client.js';
 import { connectDevice } from './device.js';
 import { Motion, seededRandom, stopDistances } from './motion.js';
 import { help, options, riderName, type Options } from './options.js';
+import { probeAfterEnd } from './probe.js';
 import { RegroupCoordinator, regroupDistances } from './regroup.js';
 import { ride } from './ride.js';
 import { signalDistances } from './signals.js';
@@ -92,7 +93,18 @@ async function main(args: string[]) {
           dropouts.push({ start, end: d });
         }
       }
-      await ride({ ...device, motion, client, event, scale: opts.scale, dropouts, signal: abort.signal, log });
+      const finalEndsAt = await ride({ ...device, motion, client, event, scale: opts.scale, dropouts, signal: abort.signal, log });
+      if (opts.afterEndProbe && !abort.signal.aborted) {
+        await probeAfterEnd({
+          client,
+          eventId: event.id,
+          bearer: device.bearer,
+          endsAt: finalEndsAt,
+          report: () => motion.sample(0, Date.now()),
+          signal: abort.signal,
+          log,
+        });
+      }
     } finally {
       if (opts.leave) await client.request(API.riderMe(event.id), 'DELETE', undefined, joined.riderToken);
     }

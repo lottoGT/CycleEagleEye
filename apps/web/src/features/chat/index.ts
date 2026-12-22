@@ -6,7 +6,7 @@ export {
   unmuteChatClient,
   type ChatCredential,
 } from './api.js';
-export { ChatComposer, type ChatComposerProps } from './ChatComposer.js';
+export { ChatComposer, type ChatComposerProps, type HostSenderControl } from './ChatComposer.js';
 export {
   ChatMessageList,
   ChatSenderBadge,

@@ -94,6 +94,8 @@ def main() -> None:
     from cosyvoice.utils.file_utils import load_wav  # noqa: E402
     from single_inference import CustomCosyVoice, get_bopomofo_rare  # noqa: E402
 
+    if os.getenv("BV_THREADS"):
+        torch.set_num_threads(int(os.environ["BV_THREADS"]))
     cosyvoice = CustomCosyVoice(args.model)
     converter = G2PWConverter()
     prompt_speech_16k = load_wav(args.prompt_audio, 16000)

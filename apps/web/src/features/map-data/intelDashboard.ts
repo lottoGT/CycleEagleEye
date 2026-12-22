@@ -20,7 +20,7 @@ import {
   buildTrafficRouteRuns,
 } from '../god-eye/trafficSim.js';
 
-export type IntelLayoutMode = 'desktop' | 'stacked';
+export type IntelLayoutMode = 'war-room' | 'desktop' | 'stacked';
 export type IntelSurface = 'preview' | 'spectator';
 export type IntelPanelId = 'ranking' | 'roadAlerts' | 'cctv' | 'traffic' | 'weather' | 'chat';
 export type IntelPanelTone = 'ok' | 'warn' | 'none';

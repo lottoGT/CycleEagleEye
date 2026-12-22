@@ -9,6 +9,7 @@
  */
 import {
   RECAP_FEATURE_MAX_FROM_ROUTE_M,
+  RECAP_SALT_PILE_MAX_FROM_ROUTE_M,
   haversineM,
   type FeatureCandidate,
   type RecapFeatureKind,
@@ -27,6 +28,8 @@ export interface LandmarkAssetDef {
   matchRadiusM: number;
   /** 可配對的 Overpass 物件種類 */
   matchKinds: readonly RecapFeatureKind[];
+  /** 距離路線多遠內自動補上（預設 RECAP_FEATURE_MAX_FROM_ROUTE_M） */
+  maxFromRouteM?: number;
   source: string;
 }
 
@@ -79,6 +82,19 @@ export const LANDMARK_ASSETS: readonly LandmarkAssetDef[] = [
     matchKinds: ['landmark', 'tower', 'viewpoint'],
     source: '嘉義水上北回歸線標誌（23.453688, 120.416622）',
   },
+  {
+    assetId: 'qigu-salt-mountain',
+    name: '七股鹽山',
+    kind: 'salt_pile',
+    lat: 23.15413,
+    lng: 120.09999,
+    eleM: 2,
+    heightM: 20,
+    matchRadiusM: 300,
+    matchKinds: ['salt_pile', 'landmark', 'viewpoint'],
+    maxFromRouteM: RECAP_SALT_PILE_MAX_FROM_ROUTE_M,
+    source: '臺南七股鹽山（七股區鹽埕里66號，23.154125, 120.099990，高約 20 m）',
+  },
 ];
 
 /**
@@ -118,8 +134,8 @@ export function applyLandmarkAssets(
       continue;
     }
 
-    // Overpass 沒查到時，只要路線經過 250 m 內就直接補上
-    const hit = sideIndex.locate(def, RECAP_FEATURE_MAX_FROM_ROUTE_M);
+    // Overpass 沒查到時，只要路線經過允許距離內就直接補上
+    const hit = sideIndex.locate(def, def.maxFromRouteM ?? RECAP_FEATURE_MAX_FROM_ROUTE_M);
     if (!hit) continue;
     matched.add(def.assetId);
     out.push({

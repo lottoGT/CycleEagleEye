@@ -1,17 +1,19 @@
 <settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <setting propertyKey="@Properties.pairingCode" title="@Strings.PairingCodeTitle" prompt="@Strings.PairingCodePrompt">
-        <settingConfig type="alphaNumeric" maxLength="6" />
+        <settingConfig type="alphaNumeric" />
     </setting>
     <setting propertyKey="@Properties.ftpW" title="@Strings.FtpTitle" prompt="@Strings.FtpPrompt">
         <settingConfig type="numeric" min="0" max="600" />
     </setting>
-    <setting propertyKey="@Properties.bottomMode" title="@Strings.BottomModeTitle">
+    <setting propertyKey="@Properties.layoutMode" title="@Strings.LayoutTitle">
         <settingConfig type="list">
-            <listEntry value="0">@Strings.BottomModeChat</listEntry>
-            <listEntry value="1">@Strings.BottomModeBlank</listEntry>
+            <listEntry value="0">@Strings.LayoutCombined</listEntry>
+            <listEntry value="1">@Strings.LayoutChat</listEntry>
+            <listEntry value="2">@Strings.LayoutDashboard</listEntry>
+            <listEntry value="3">@Strings.LayoutZoomDash</listEntry>
         </settingConfig>
     </setting>
-    <setting propertyKey="@Properties.serverUrl" title="@Strings.ServerUrlTitle">
-        <settingConfig type="url" />
+    <setting propertyKey="@Properties.serverUrl" title="@Strings.ServerUrlTitle" prompt="@Strings.ServerUrlPrompt">
+        <settingConfig type="alphaNumeric" />
     </setting>
 </settings>

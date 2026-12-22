@@ -25,14 +25,30 @@ describe('options', () => {
     expect(riderName(opts, 2)).toBe('車友 3');
   });
 
-  it('預設第 1 位領騎後綴「（領騎）」且 --count 1 維持原名', () => {
+  it('沒有 --set-leader 或 --leader-name 時不加「（領騎）」，有 --set-leader 才加', () => {
     const multi = options(['--invite', INVITE, '--count', '3', '--name', '測試車手']);
     expect(multi.speedSpread).toBe(0.1);
-    expect(riderName(multi, 0)).toBe('測試車手 1（領騎）');
+    expect(multi.afterEndProbe).toBe(false);
+    expect(riderName(multi, 0)).toBe('測試車手 1');
     expect(riderName(multi, 1)).toBe('測試車手 2');
 
     const single = options(['--invite', INVITE, '--count', '1', '--name', '測試車手']);
     expect(riderName(single, 0)).toBe('測試車手');
+
+    const multiLeader = options(['--invite', INVITE, '--count', '3', '--name', '測試車手', '--set-leader']);
+    expect(riderName(multiLeader, 0)).toBe('測試車手 1（領騎）');
+    expect(riderName(multiLeader, 1)).toBe('測試車手 2');
+
+    const singleLeader = options(['--invite', INVITE, '--count', '1', '--name', '測試車手', '--set-leader']);
+    expect(riderName(singleLeader, 0)).toBe('測試車手（領騎）');
+
+    const namedLeader = options(['--invite', INVITE, '--count', '3', '--name', '測試車手', '--leader-name', '開路先鋒']);
+    expect(riderName(namedLeader, 0)).toBe('開路先鋒');
+  });
+
+  it('支援 --after-end-probe', () => {
+    const opts = options(['--invite', INVITE, '--after-end-probe']);
+    expect(opts.afterEndProbe).toBe(true);
   });
 
   it('驗證無效 --regroup-km 與 --speed-spread', () => {
@@ -43,7 +59,7 @@ describe('options', () => {
   });
 
   it('help 包含所有新選項說明', () => {
-    for (const flag of ['--regroup-km', '--speed-spread', '--leader-name', '--set-leader', '--host-cookie']) {
+    for (const flag of ['--regroup-km', '--speed-spread', '--leader-name', '--set-leader', '--host-cookie', '--after-end-probe']) {
       expect(help).toContain(flag);
     }
   });

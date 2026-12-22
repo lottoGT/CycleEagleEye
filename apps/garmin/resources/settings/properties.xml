@@ -1,5 +1,8 @@
 <properties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <property id="pairingCode" type="string"></property>
+    <!-- 0: combined, 1: chat, 2: dashboard, 3: zoom-power dashboard -->
+    <property id="layoutMode" type="number">0</property>
+    <!-- Read once for upgrades from the former bottom panel setting. -->
     <property id="bottomMode" type="number">0</property>
     <property id="ftpW" type="number">0</property>
 </properties>

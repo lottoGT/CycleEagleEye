@@ -21,6 +21,7 @@ import { Button, Notice, Spinner, toast } from '../../ui/index.js';
 import {
   ChatComposer,
   ChatMessageList,
+  ChatSenderBadge,
   collectReplayDanmaku,
   DanmakuLayer,
   filterMessagesAtTime,
@@ -67,6 +68,7 @@ import {
   saveSidebarCollapsed,
   saveSidebarWidth,
   togglePanelCollapsed,
+  type IntelLayoutMode,
   type IntelPanelId,
   type IntelPanelTone,
 } from '../map-data/intelDashboard.js';
@@ -112,10 +114,20 @@ import { groupFollowOptions, resolveSpectatorCamera, toggleAll, toggleGroup, tog
 import { initialDirector, stepDirector, type DirectorShot } from './director.js';
 import {
   HOME_SCREEN_HINT_STORAGE_KEY,
+  WAR_ROOM_CHAT_HEIGHT_KEY_STEP_PX,
+  WAR_ROOM_CHAT_HEIGHT_MAX_PX,
+  WAR_ROOM_CHAT_HEIGHT_MIN_PX,
+  WAR_ROOM_CHAT_MAX_VIEWPORT_RATIO,
+  clampWarRoomChatHeight,
   loadPortraitRatio,
   loadPortraitSplitState,
+  loadWarRoomChatCollapsed,
+  loadWarRoomChatHeight,
+  resolveSpectatorChatSendCred,
   savePortraitRatio,
   savePortraitSplitState,
+  saveWarRoomChatCollapsed,
+  saveWarRoomChatHeight,
   shouldShowHomeScreenHint,
   type PortraitSplitState,
 } from './layout.js';
@@ -141,6 +153,7 @@ import { ReplayBar, useReplay } from './ReplayBar.js';
 import { useRiderTrails } from './riderTrails.js';
 import { useBroadcastViewport } from './SpectatorBroadcastLayout.js';
 import { SpectatorLink, type LinkStatus, type SocketLike, type SpectatorChatEvent } from './spectatorLink.js';
+import { WarRoomChatDock, WarRoomPane, type WarRoomPaneTab } from './WarRoomPanels.js';
 import '../god-eye/godEye.css';
 import './spectator.css';
 
@@ -258,7 +271,7 @@ export function HostReplayPage() {
   }, [eventId]);
 
   useEffect(() => {
-    document.title = ev.state === 'ready' ? `重播・${ev.event.title}` : '活動重播';
+    document.title = ev.state === 'ready' ? `${ev.event.status === 'ended' ? '重播' : '觀戰（主辦）'}・${ev.event.title}` : '觀戰室';
   }, [ev]);
 
   if (ev.state === 'error' || config.state === 'error') {
@@ -459,15 +472,35 @@ function Watch({
 }) {
   const isHostAccess = access.kind === 'host';
   const spectatorToken = access.kind === 'spectator' ? access.token : null;
-  const { layout, compactLandscape } = useBroadcastViewport();
+  const { layout, compactLandscape, warRoom } = useBroadcastViewport();
   const { viewportWidth, mode: widthMode } = useIntelViewport();
   const mobile = useSpectatorMobile();
-  const layoutMode = mobile ? 'stacked' : widthMode;
+  const layoutMode: IntelLayoutMode = mobile ? 'stacked' : warRoom ? 'war-room' : widthMode;
+  const isWarRoom = layoutMode === 'war-room';
+  const [viewportHeight, setViewportHeight] = useState(() =>
+    typeof window === 'undefined' ? 900 : window.innerHeight,
+  );
+  useEffect(() => {
+    const onResize = () => setViewportHeight(window.innerHeight);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     typeof window === 'undefined' ? defaultSidebarWidth(1440) : loadSidebarWidth(window.innerWidth),
   );
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => loadSidebarCollapsed());
   const [chatPanelHeight, setChatPanelHeight] = useState(() => loadChatPanelHeight());
+  const [warRoomChatHeight, setWarRoomChatHeight] = useState(() =>
+    loadWarRoomChatHeight(typeof window === 'undefined' ? 900 : window.innerHeight),
+  );
+  const [warRoomChatCollapsed, setWarRoomChatCollapsed] = useState(() => loadWarRoomChatCollapsed());
+  const [warRoomChatDragging, setWarRoomChatDragging] = useState(false);
+  const [warRoomLeftSecondaryTab, setWarRoomLeftSecondaryTab] = useState<'roadAlerts' | 'traffic'>('roadAlerts');
+  const [warRoomLeftSecondaryCollapsed, setWarRoomLeftSecondaryCollapsed] = useState(false);
   const [collapsedPanels, setCollapsedPanels] = useState<ReadonlySet<IntelPanelId>>(() =>
     loadCollapsedPanels('spectator'),
   );
@@ -630,6 +663,33 @@ function Watch({
     () => (spectatorToken !== null ? ({ kind: 'spectator' as const, token: spectatorToken }) : ({ kind: 'host' as const })),
     [spectatorToken],
   );
+  // 同瀏覽器已登入主辦人開啟觀眾連結 /watch/:token 時，透過既有 /api/auth/me 偵測並預設以主辦人身分發言（可切換回觀眾）
+  const [hostLoggedIn, setHostLoggedIn] = useState(isHostAccess);
+  const [sendAsHost, setSendAsHost] = useState(true);
+  useEffect(() => {
+    if (isHostAccess) {
+      setHostLoggedIn(true);
+      setSendAsHost(true);
+      return;
+    }
+    let alive = true;
+    hostApi
+      .me()
+      .then((res) => {
+        if (!alive) return;
+        setHostLoggedIn(Boolean(res.host));
+      })
+      .catch(() => {
+        if (alive) setHostLoggedIn(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isHostAccess]);
+  const chatSendCred = useMemo(
+    () => resolveSpectatorChatSendCred({ isHostAccess, hostLoggedIn, sendAsHost, spectatorToken }),
+    [isHostAccess, hostLoggedIn, sendAsHost, spectatorToken],
+  );
   const selectedRiderId = mode.kind === 'rider' ? mode.riderId : null;
   const followedRider = useMemo<FollowedRiderTarget | null>(() => {
     if (!selectedRiderId || !snapshot) return null;
@@ -689,12 +749,17 @@ function Watch({
     (alert: RoadAlert) => {
       setHighlightedCamera(null);
       setHighlightedAlert({ id: alert.id, key: Date.now() });
-      if (layoutMode === 'desktop') {
+      if (layoutMode === 'desktop' || layoutMode === 'war-room') {
         if (sidebarCollapsed) {
           setSidebarCollapsed(false);
           saveSidebarCollapsed(false);
         }
-        expandPanel('roadAlerts');
+        if (layoutMode === 'war-room') {
+          setWarRoomLeftSecondaryTab('roadAlerts');
+          setWarRoomLeftSecondaryCollapsed(false);
+        } else {
+          expandPanel('roadAlerts');
+        }
       } else {
         if (stackedSplit === 'map-full' && stackedRatio === null) updateStackedSplit('half');
         setActiveMobileTab('roadAlerts');
@@ -707,7 +772,7 @@ function Watch({
     (cam: { id: string }) => {
       setHighlightedAlert(null);
       setHighlightedCamera({ id: cam.id, key: Date.now() });
-      if (layoutMode === 'desktop') {
+      if (layoutMode === 'desktop' || layoutMode === 'war-room') {
         if (sidebarCollapsed) {
           setSidebarCollapsed(false);
           saveSidebarCollapsed(false);
@@ -733,13 +798,51 @@ function Watch({
   const danmaku = useDanmakuQueue(danmakuEnabled);
   const [mechanicalAlert, setMechanicalAlert] = useState<ChatMessage | null>(null);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [chatUnreadCount, setChatUnreadCount] = useState(0);
+  const [chatFlashActive, setChatFlashActive] = useState(false);
+  const chatFlashTimerRef = useRef<number | null>(null);
   const alertedMechanicalIdsRef = useRef<Set<string>>(new Set());
   const isReplayingRef = useRef(false);
   isReplayingRef.current = replay !== null;
 
+  const isChatCurrentlyHidden =
+    (isWarRoom && warRoomChatCollapsed) ||
+    (layoutMode === 'stacked' &&
+      ((stackedRatio === null && stackedSplit === 'map-full') || activeMobileTab !== 'chat'));
+  const chatHiddenRef = useRef(isChatCurrentlyHidden);
+  chatHiddenRef.current = isChatCurrentlyHidden;
+
+  useEffect(() => {
+    if (!isChatCurrentlyHidden && chatUnreadCount > 0) {
+      setChatUnreadCount(0);
+    }
+  }, [isChatCurrentlyHidden, chatUnreadCount]);
+
+  useEffect(() => {
+    return () => {
+      if (chatFlashTimerRef.current !== null) window.clearTimeout(chatFlashTimerRef.current);
+    };
+  }, []);
+
+  const triggerChatFlash = useCallback(() => {
+    setChatFlashActive(false);
+    if (chatFlashTimerRef.current !== null) window.clearTimeout(chatFlashTimerRef.current);
+    window.requestAnimationFrame(() => {
+      setChatFlashActive(true);
+      chatFlashTimerRef.current = window.setTimeout(() => {
+        setChatFlashActive(false);
+        chatFlashTimerRef.current = null;
+      }, 1200);
+    });
+  }, []);
+
   const handleLiveChatMessage = useCallback(
     (msg: ChatMessage) => {
       if (isReplayingRef.current) return;
+      triggerChatFlash();
+      if (chatHiddenRef.current) {
+        setChatUnreadCount((c) => c + 1);
+      }
       if (msg.kind === 'rider') {
         danmaku.push(msg);
       }
@@ -748,12 +851,13 @@ function Watch({
         setMechanicalAlert(msg);
       }
     },
-    [danmaku.push],
+    [danmaku.push, triggerChatFlash],
   );
 
   const eventChat = useEventChat({
     eventId: event.id,
     cred: chatCred,
+    sendCred: chatSendCred,
     subscribeWs: subscribeChat,
     reconnectSeq: link?.openSeq ?? 0,
     onLiveMessage: handleLiveChatMessage,
@@ -957,13 +1061,20 @@ function Watch({
         onPickRider={handleFocusRider}
       />
     );
+  const hostSenderControl = isHostAccess
+    ? { activeAsHost: true, canSwitchToSpectator: false }
+    : hostLoggedIn
+      ? { activeAsHost: sendAsHost, canSwitchToSpectator: true, onChangeAsHost: setSendAsHost }
+      : undefined;
+
   const resolvedComposer =
     replay !== null ? null : composer !== undefined ? (
       composer
     ) : (
       <ChatComposer
         onSend={eventChat.send}
-        requireNickname
+        requireNickname={chatSendCred.kind === 'spectator'}
+        hostSender={hostSenderControl}
         danmakuEnabled={danmakuEnabled}
         onToggleDanmaku={handleToggleDanmaku}
         windowClosed={!chatWindowOpen}
@@ -975,8 +1086,18 @@ function Watch({
     );
 
   // 各戰情面板狀態點與摘要
-  const rankingTone: IntelPanelTone = board.total === 0 ? 'none' : board.online > 0 || board.ended ? 'ok' : 'warn';
-  const rankingBadge = board.total === 0 ? '0 人' : board.ended ? `${board.total} 人` : `${board.online}/${board.total}`;
+  const rankingTone: IntelPanelTone =
+    status === 'scheduled' ? 'none' : board.total === 0 ? 'none' : board.online > 0 || board.ended ? 'ok' : 'warn';
+  const rankingBadge =
+    status === 'scheduled'
+      ? board.total > 0
+        ? `尚未開始 · ${board.total} 人`
+        : '尚未開始'
+      : board.total === 0
+        ? '0 人'
+        : board.ended
+          ? `${board.total} 人`
+          : `${board.online}/${board.total}`;
 
   const alertCount = roadAlertsSlot.data?.alerts.length ?? 0;
   const alertsTone: IntelPanelTone = !event.routeId
@@ -1057,20 +1178,32 @@ function Watch({
     },
   };
 
-  const twoColCctv = isDesktop ? sidebarWidth >= INTEL_CCTV_TWO_COL_MIN_PX : viewportWidth >= INTEL_CCTV_TWO_COL_MIN_PX;
+  const twoColCctv = isWarRoom
+    ? false
+    : isDesktop
+      ? sidebarWidth >= INTEL_CCTV_TWO_COL_MIN_PX
+      : viewportWidth >= INTEL_CCTV_TWO_COL_MIN_PX;
 
   const renderPanelBody = (panelId: IntelPanelId) => {
     if (panelId === 'ranking') {
       return (
         <div className="id-ranking-wrap">
-          <RankingBoard
-            board={board}
-            selectedRiderId={selectedRiderId}
-            selectedGroup={selectedGroup}
-            onPickRider={handlePickRider}
-            onPickGroup={(g) => setMode((m) => toggleGroup(m, g))}
-            onToggleFavorite={toggleFav}
-          />
+          {status === 'scheduled' ? (
+            <div className="sp-ranking-scheduled" role="status">
+              <strong>尚未開始</strong>
+              <span>{board.total > 0 ? `已加入 ${board.total} 位車手，出發後即時更新名次` : '出發後將即時更新車手名次'}</span>
+            </div>
+          ) : null}
+          {status === 'scheduled' && board.total === 0 ? null : (
+            <RankingBoard
+              board={board}
+              selectedRiderId={selectedRiderId}
+              selectedGroup={selectedGroup}
+              onPickRider={handlePickRider}
+              onPickGroup={(g) => setMode((m) => toggleGroup(m, g))}
+              onToggleFavorite={toggleFav}
+            />
+          )}
         </div>
       );
     }
@@ -1145,6 +1278,36 @@ function Watch({
     tone: panelMeta[id].tone,
   }));
 
+  const warRoomLeftSecondaryTabs: WarRoomPaneTab[] = [
+    {
+      id: 'roadAlerts',
+      label: INTEL_PANEL_LABELS.roadAlerts.title,
+      badge: panelMeta.roadAlerts.badge,
+      tone: panelMeta.roadAlerts.tone,
+    },
+    {
+      id: 'traffic',
+      label: '即時車流',
+      badge: panelMeta.traffic.badge,
+      tone: panelMeta.traffic.tone,
+    },
+  ];
+  const warRoomChatMaxPx = Math.min(
+    WAR_ROOM_CHAT_HEIGHT_MAX_PX,
+    Math.max(WAR_ROOM_CHAT_HEIGHT_MIN_PX, Math.floor(viewportHeight * WAR_ROOM_CHAT_MAX_VIEWPORT_RATIO)),
+  );
+  const clampedWarRoomChatHeight = clampWarRoomChatHeight(warRoomChatHeight, viewportHeight);
+  const latestChatMessage = displayedMessages.length > 0 ? displayedMessages[displayedMessages.length - 1]! : null;
+  const latestChatPreview = latestChatMessage ? (
+    <>
+      <ChatSenderBadge message={latestChatMessage} riderColors={riderColors} />
+      <strong>{latestChatMessage.nickname}：</strong>
+      <span className="id-war-chat-preview-text">{latestChatMessage.text}</span>
+    </>
+  ) : (
+    <span className="sp-muted">{replay ? '這個時間點還沒有訊息' : '還沒有聊天訊息'}</span>
+  );
+
   return (
     <IntelDashboardShell
       rootRef={rootRef}
@@ -1156,6 +1319,100 @@ function Watch({
         'data-keyboard-open': compactLandscape && keyboardOpen && replay === null ? 'true' : undefined,
       }}
       layoutMode={layoutMode}
+      externalDragging={warRoomChatDragging}
+      warRoom={{
+        rightToolbarTitle: '戰情情報',
+        leftContent: (
+          <>
+            <WarRoomPane
+              panelId="ranking"
+              role="primary"
+              title={panelMeta.ranking.title}
+              tone={panelMeta.ranking.tone}
+              badge={panelMeta.ranking.badge}
+              collapsed={collapsedPanels.has('ranking')}
+              onToggleCollapsed={() => handleTogglePanel('ranking')}
+            >
+              {renderPanelBody('ranking')}
+            </WarRoomPane>
+            <WarRoomPane
+              panelId={warRoomLeftSecondaryTab}
+              role="secondary"
+              title="道路情報"
+              tabs={warRoomLeftSecondaryTabs}
+              activeTabId={warRoomLeftSecondaryTab}
+              onSelectTab={(id) => {
+                if (id === 'roadAlerts' || id === 'traffic') setWarRoomLeftSecondaryTab(id);
+              }}
+              collapsed={warRoomLeftSecondaryCollapsed}
+              onToggleCollapsed={() => setWarRoomLeftSecondaryCollapsed((v) => !v)}
+            >
+              {renderPanelBody(warRoomLeftSecondaryTab)}
+            </WarRoomPane>
+          </>
+        ),
+        rightContent: (
+          <>
+            <WarRoomPane
+              panelId="cctv"
+              role="primary"
+              title={panelMeta.cctv.title}
+              tone={panelMeta.cctv.tone}
+              badge={panelMeta.cctv.badge}
+              collapsed={collapsedPanels.has('cctv')}
+              onToggleCollapsed={() => handleTogglePanel('cctv')}
+            >
+              {renderPanelBody('cctv')}
+            </WarRoomPane>
+            <WarRoomPane
+              panelId="weather"
+              role="secondary"
+              title={panelMeta.weather.title}
+              tone={panelMeta.weather.tone}
+              badge={panelMeta.weather.badge}
+              collapsed={collapsedPanels.has('weather')}
+              onToggleCollapsed={() => handleTogglePanel('weather')}
+            >
+              {renderPanelBody('weather')}
+            </WarRoomPane>
+          </>
+        ),
+        chatDock: (
+          <WarRoomChatDock
+            heightPx={clampedWarRoomChatHeight}
+            minPx={WAR_ROOM_CHAT_HEIGHT_MIN_PX}
+            maxPx={warRoomChatMaxPx}
+            stepPx={WAR_ROOM_CHAT_HEIGHT_KEY_STEP_PX}
+            collapsed={warRoomChatCollapsed}
+            onToggleCollapsed={() => {
+              setWarRoomChatCollapsed((prev) => {
+                const next = !prev;
+                saveWarRoomChatCollapsed(next);
+                return next;
+              });
+            }}
+            onChangeHeight={setWarRoomChatHeight}
+            onCommitHeight={(h) => saveWarRoomChatHeight(h)}
+            onDraggingChange={setWarRoomChatDragging}
+            tone={panelMeta.chat.tone}
+            badge={displayedMessages.length > 0 ? `${displayedMessages.length} 則` : null}
+            unreadCount={chatUnreadCount}
+            flashActive={chatFlashActive}
+            latestPreview={latestChatPreview}
+            messages={resolvedChat}
+            composer={resolvedComposer}
+          />
+        ),
+      }}
+      mobileChatQuickOpen={{
+        unreadCount: chatUnreadCount,
+        messageCount: displayedMessages.length,
+        flashActive: chatFlashActive,
+        onOpenChat: () => {
+          setActiveMobileTab('chat');
+          updateStackedSplit('half');
+        },
+      }}
       sidebarTitle="觀戰情報欄"
       sidebarWidth={sidebarWidth}
       onChangeSidebarWidth={setSidebarWidth}

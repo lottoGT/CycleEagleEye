@@ -59,4 +59,44 @@ describe('Chat compact quarter classes', () => {
     expect(compactHtml).toContain('ch-composer-compact');
     expect(compactHtml).toContain('aria-label="設定聊天暱稱"');
   });
+
+  it('renders host identity badge on host watch page and host/spectator switcher on spectator link', () => {
+    const noopSend = async () => sampleMessages[0]!;
+
+    const hostWatchHtml = renderToStaticMarkup(
+      <ChatComposer
+        onSend={noopSend}
+        requireNickname={false}
+        hostSender={{ activeAsHost: true, canSwitchToSpectator: false }}
+      />,
+    );
+    expect(hostWatchHtml).toContain('以主辦人身分發言');
+    expect(hostWatchHtml).toContain('data-host-mode="true"');
+    expect(hostWatchHtml).not.toContain('ch-nick-pill');
+    expect(hostWatchHtml).not.toContain('ch-role-switch');
+
+    const switchHostHtml = renderToStaticMarkup(
+      <ChatComposer
+        onSend={noopSend}
+        requireNickname={false}
+        hostSender={{ activeAsHost: true, canSwitchToSpectator: true, onChangeAsHost: () => {} }}
+      />,
+    );
+    expect(switchHostHtml).toContain('ch-role-switch');
+    expect(switchHostHtml).toContain('主辦人');
+    expect(switchHostHtml).toContain('觀眾');
+    expect(switchHostHtml).toContain('data-host-mode="true"');
+    expect(switchHostHtml).not.toContain('ch-nick-pill');
+
+    const switchSpectatorHtml = renderToStaticMarkup(
+      <ChatComposer
+        onSend={noopSend}
+        requireNickname
+        hostSender={{ activeAsHost: false, canSwitchToSpectator: true, onChangeAsHost: () => {} }}
+      />,
+    );
+    expect(switchSpectatorHtml).toContain('ch-role-switch');
+    expect(switchSpectatorHtml).toContain('ch-nick-pill');
+    expect(switchSpectatorHtml).not.toContain('data-host-mode="true"');
+  });
 });

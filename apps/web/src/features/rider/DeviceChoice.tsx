@@ -79,7 +79,7 @@ export function DeviceChoice({
       {value === 'karoo' && showKarooGuide ? (
         <KarooPairingSteps pairingCode={pairingCode} showInlineCode compact />
       ) : null}
-      {value === 'garmin' && showGarminGuide && storeUrl ? (
+      {value === 'garmin' && showGarminGuide ? (
         <GarminGuide pairingCode={pairingCode} garminStoreUrl={storeUrl} compact />
       ) : null}
     </fieldset>

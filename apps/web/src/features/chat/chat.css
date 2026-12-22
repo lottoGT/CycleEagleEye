@@ -453,6 +453,102 @@
   opacity: 0.7;
 }
 
+/* ── 主辦人觀戰室身分標示與「主辦人／觀眾」切換 ── */
+.ch-host-identity {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--c-warn) 65%, var(--border));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c-warn) 18%, var(--surface));
+  color: var(--c-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ch-host-identity .ch-badge-host {
+  margin-right: 0;
+}
+.ch-role-switch {
+  flex: none;
+  display: inline-flex;
+  align-items: stretch;
+  height: 34px;
+  padding: 2px;
+  gap: 2px;
+  border: 1px solid rgb(var(--rgb-tint) / 0.18);
+  border-radius: 7px;
+  background: rgb(var(--rgb-tint) / 0.05);
+}
+.ch-role-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--c-body-soft);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ch-role-btn .ch-badge-host {
+  margin-right: 0;
+}
+.ch-role-btn[data-role='host'][aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--c-warn) 75%, var(--border));
+  background: color-mix(in srgb, var(--c-warn) 26%, var(--surface));
+  color: var(--c-ink);
+}
+.ch-role-btn[data-role='spectator'][aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--c-ink);
+}
+.ch-role-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ch-role-btn:focus-visible {
+  outline: 2px solid var(--c-warn-bright);
+  outline-offset: 1px;
+}
+.ch-composer-wrap[data-host-mode='true'] .ch-input-box {
+  border-color: color-mix(in srgb, var(--c-warn) 65%, var(--border));
+}
+.id-war-chat-composer .ch-host-identity,
+.id-war-chat-composer .ch-role-switch {
+  height: 40px;
+  border-radius: 8px;
+}
+.id-war-chat-composer .ch-host-identity {
+  font-size: 13.5px;
+  padding: 0 12px;
+}
+.id-war-chat-composer .ch-role-btn {
+  font-size: 13px;
+  padding: 0 11px;
+}
+.ch-composer-compact .ch-host-identity {
+  height: 28px;
+  padding: 0 7px;
+  font-size: 11px;
+}
+.ch-composer-compact .ch-role-switch {
+  height: 28px;
+}
+.ch-composer-compact .ch-role-btn {
+  padding: 0 6px;
+  font-size: 11px;
+}
+
 .ch-input-box {
   flex: 1 1 auto;
   min-width: 0;

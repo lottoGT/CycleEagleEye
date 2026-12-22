@@ -12,17 +12,22 @@ import { createPlaceMaterial, indexStreetPlaces, type StreetPlace } from './stre
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { MAP3D_TILE_SIZE_M, MAP3D_TILE_TEXTURE_PX } from '../map3d/constants.js';
-import { buildTerrainTileMesh, makeHeightAt } from '../map3d/geometry.js';
-import { generateTileTrees, tileId, tilesAround, type MapWorldIndex } from '../map3d/world.js';
+import { buildTerrainTileMesh } from '../map3d/geometry.js';
+import { buildMapWorldIndex, generateTileTrees, tileId, tileOf, tilesAround, type MapWorldIndex } from '../map3d/world.js';
 import type { ToonWeather } from '../toon/types.js';
 import { getWeatherPalette } from '../toon/weatherMath.js';
+import { indexObstacles, placePowerLines, streetObstacles } from './powerLines.js';
+import { PowerModels, prepareSpan } from './PowerModels.js';
+import { AnimalModels, BuildingModels } from './RoadsideModels.js';
+import { indexBuildingConflicts, type RoadsidePlan, type RoadsideAnimal, type RoadsideBuilding } from './roadsideAssets.js';
+import type { PaintedTimeline } from './types.js';
 import { buildPaintedBlock, createFacadeMaterial } from './paintedBuildings.js';
 import type { Vec3 } from './buildingOcclusion.js';
 import { indexStreetFrontage } from './streetFrontage.js';
 import { indexRoadCutout } from './roadCutout.js';
 import { drawPaintedTileTexture } from './paintedMapTexture.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
-import { buildPaintedDenseRoute, makeCarvedHeightAt } from './terrainMesh.js';
+import { buildPaintedDenseRoute } from './terrainMesh.js';
 
 /** 地圖貼圖抬高（公尺）：在平整後的地形上，仍低於路面帶（路面 +0.44） */
 const GROUND_LIFT_M = 0.3;
@@ -113,16 +118,49 @@ function indexStreets(
   world: MapWorldIndex,
   adapted: AdaptedPaintedScene,
   labels: readonly RecapMapLabel[],
-  heightAt: (x: number, z: number) => number,
+  roadside: RoadsidePlan,
 ) {
   const step = 4;
   const road = indexRoadCutout(buildPaintedDenseRoute(adapted.route, step), adapted.zones, step);
-  const conflicts = new Set(world.buildings.filter(road.conflictsInMountain).map(b => b.id));
+  const { buildings, heights, occupied } = roadside;
+  const conflicts = indexBuildingConflicts(buildings, world.buildings);
+  for (const b of world.buildings) if (road.conflictsInMountain(b)) conflicts.add(b.id);
+  const models = new Map<string, RoadsideBuilding[]>();
+  for (const item of buildings) {
+    const { ix, iz } = tileOf(item.building.cx, item.building.cz);
+    const key = tileId(ix, iz);
+    const group = models.get(key) ?? [];
+    group.push(item);
+    models.set(key, group);
+  }
+  const animals = new Map<string, RoadsideAnimal[]>();
+  for (const item of roadside.animals) {
+    const { ix, iz } = tileOf(item.x, item.z);
+    const key = tileId(ix, iz);
+    const group = animals.get(key) ?? [];
+    group.push(item);
+    animals.set(key, group);
+  }
+  const heightAt = heights.carvedAt;
+  const places = indexStreetPlaces(world, adapted.features, labels, heightAt, conflicts, new Set(buildings.map(b => b.feature)));
+  const power = new Map<string, ReturnType<typeof prepareSpan>[]>();
+  if (adapted.zones.some(z => z.zone === 'urban' || z.zone === 'plain')) {
+    const blocked = indexObstacles([
+      ...streetObstacles(buildings, places.values()), ...world.buildings.filter(b => !conflicts.has(b.id)),
+    ]);
+    for (const span of placePowerLines(adapted, heights, blocked)) {
+      const { ix, iz } = tileOf(span.a.x, span.a.z);
+      const key = tileId(ix, iz);
+      const list = power.get(key) ?? [];
+      list.push(prepareSpan(span));
+      power.set(key, list);
+    }
+  }
   return {
     pathFor: road.pathFor,
     conflicts,
     frontage: indexStreetFrontage(world.roads),
-    places: indexStreetPlaces(world, adapted.features, labels, heightAt, conflicts),
+    places, models, animals, occupied, power,
     signals: indexTrafficSignals(world, adapted, adapted.streetFurniture, heightAt),
   };
 }
@@ -175,6 +213,8 @@ function buildTile(
     place_of_worship: [],
   };
   for (const p of streets.places.get(key) ?? []) {
+    // indexStreetPlaces 已先合併 feature 和同名地圖標籤，避免再畫一次舊模型。
+    if (p.modeled) continue;
     if (p.kind === 'convenience_store') {
       const pin = new THREE.Sprite(res.placeMats.convenience_store);
       pin.center.set(0.5, 0);
@@ -241,7 +281,7 @@ function buildTile(
   }
 
   // 樹：綠地裡的手繪風小樹，避開路線
-  const trees = generateTileTrees(index, ix, iz).filter((t) => distToRouteSq(t.x, t.z) > 7 * 7);
+  const trees = generateTileTrees(index, ix, iz).filter((t) => distToRouteSq(t.x, t.z) > 7 * 7 && !streets.occupied(t.x, t.z));
   const make = (list: typeof trees, geometry: THREE.BufferGeometry, dark: readonly number[], light: readonly number[]) => {
     if (list.length === 0) return;
     const mesh = new THREE.InstancedMesh(geometry, res.treeMat, list.length);
@@ -285,7 +325,10 @@ function pruneTiles(res: Resources, keep: Set<string>, maxEntries: number): void
 }
 
 export interface PaintedMapLayerProps {
-  index: MapWorldIndex;
+  index: MapWorldIndex | null;
+  roadside: RoadsidePlan;
+  timeline: PaintedTimeline;
+  fps: number;
   labels?: readonly RecapMapLabel[];
   adapted: AdaptedPaintedScene;
   weather: ToonWeather;
@@ -298,7 +341,10 @@ export interface PaintedMapLayerProps {
 }
 
 export function PaintedMapLayer({
-  index,
+  index: mapIndex,
+  roadside,
+  timeline,
+  fps,
   labels,
   adapted,
   weather,
@@ -307,12 +353,12 @@ export function PaintedMapLayer({
   cameraPosition,
   subjectPosition = null,
 }: PaintedMapLayerProps) {
+  const index = useMemo(() => mapIndex ?? buildMapWorldIndex({
+    buildings: [], areas: [], roads: [], truncated: false, attributions: [],
+  }, adapted), [mapIndex, adapted]);
   const fogColor = useMemo(() => new THREE.Color(getWeatherPalette(weather).fogColor), [weather]);
-  const heights = useMemo(() => {
-    const heightAt = makeHeightAt({ near: adapted.nearTerrain, mid: adapted.midTerrain, far: adapted.farTerrain });
-    return makeCarvedHeightAt(heightAt, adapted.route);
-  }, [adapted]);
-  const streets = useMemo(() => indexStreets(index, adapted, labels ?? [], heights.carvedAt), [index, adapted, labels, heights]);
+  const { heights } = roadside;
+  const streets = useMemo(() => indexStreets(index, adapted, labels ?? [], roadside), [index, adapted, labels, roadside]);
   const res = useMemo(() => createResources(fogColor), [fogColor, streets]);
   useEffect(
     () => () => {
@@ -342,7 +388,19 @@ export function PaintedMapLayer({
   const tiles = tilesAround(tx, tz, radius).slice(0, MAX_TILES);
   const keep = new Set<string>();
   const groups: THREE.Group[] = [];
+  const buildings: RoadsideBuilding[] = [];
+  const animals: RoadsideAnimal[] = [];
+  const spans: ReturnType<typeof prepareSpan>[] = [];
   for (const t of tiles) {
+    for (const span of streets.power.get(tileId(t.ix, t.iz)) ?? []) {
+      if (Math.hypot(span.a.x - tx, span.a.z - tz) < 320) spans.push(span);
+    }
+    for (const item of streets.models.get(tileId(t.ix, t.iz)) ?? []) {
+      if (Math.hypot(item.building.cx - tx, item.building.cz - tz) < FULL_TEXTURE_RADIUS_M) buildings.push(item);
+    }
+    for (const item of streets.animals.get(tileId(t.ix, t.iz)) ?? []) {
+      if (Math.hypot(item.x - tx, item.z - tz) < 220) animals.push(item);
+    }
     const cx = (t.ix + 0.5) * MAP3D_TILE_SIZE_M;
     const cz = (t.iz + 0.5) * MAP3D_TILE_SIZE_M;
     const near = Math.hypot(cx - tx, cz - tz) < FULL_TEXTURE_RADIUS_M + MAP3D_TILE_SIZE_M * 0.5;
@@ -359,5 +417,12 @@ export function PaintedMapLayer({
     groups.push(entry.group);
   }
   pruneTiles(res, keep, TILE_CACHE_MAX);
-  return <>{groups.map((g) => <primitive key={g.uuid} object={g} />)}</>;
+  return (
+    <>
+      {groups.map((g) => <primitive key={g.uuid} object={g} />)}
+      {spans.length > 0 && <PowerModels spans={spans} camera={cameraPosition} subject={subjectPosition} />}
+      <AnimalModels heightAt={heights.carvedAt} animals={animals} timeline={timeline} frame={frame} />
+      <BuildingModels buildings={buildings} camera={cameraPosition} subject={subjectPosition} frame={frame} fps={fps} />
+    </>
+  );
 }

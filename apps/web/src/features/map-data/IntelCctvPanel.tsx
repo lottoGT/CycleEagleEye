@@ -223,6 +223,7 @@ export function IntelCctvPanel({
         return (
           <>
             <p className="id-cctv-empty-msg">這條路線附近沒有公開的路況攝影機</p>
+            <p className="id-cctv-hint">有攝影機時可點路線旁的攝影機圖示切換，或點選名次中的車手查看附近路況。</p>
             <SourceNotes sources={slot.data.sources} onlyProblems />
           </>
         );
@@ -233,6 +234,13 @@ export function IntelCctvPanel({
 
     return (
       <>
+        {!highlightedCamera && !useNearby ? (
+          <p className="id-cctv-hint">
+            {currentDistM !== null
+              ? '預設顯示最近攝影機，點路線旁的攝影機圖示可切換畫面。'
+              : '點路線旁的攝影機圖示可切換畫面，或點卡片放大檢視。'}
+          </p>
+        ) : null}
         <div className="id-cctv-grid" data-columns={twoColumns ? '2' : '1'}>
           {visibleCameras.map((cam) => (
             <CctvGridCard

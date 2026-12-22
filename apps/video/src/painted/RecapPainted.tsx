@@ -82,6 +82,7 @@ export function RecapPainted(props: RecapPaintedProps) {
         ...(isFreeRide && riderEvalOpts
           ? {
               freeRide: true,
+              riderOpts: riderEvalOpts,
               evaluateRiders: (videoMs: number) =>
                 evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, 1, riderEvalOpts),
             }

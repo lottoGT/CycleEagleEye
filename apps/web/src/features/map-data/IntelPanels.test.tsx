@@ -10,6 +10,7 @@ import {
 import { IntelCctvPanel } from './IntelCctvPanel.js';
 import { IntelDashboardShell, IntelPanelCard } from './IntelLayout.js';
 import { IntelTrafficPanel } from './IntelTrafficPanel.js';
+import { WarRoomChatDock, WarRoomPane } from '../spectator/WarRoomPanels.js';
 
 function makePoints(km = 10): RoutePoint[] {
   return Array.from({ length: km + 1 }, (_, i) => ({
@@ -164,6 +165,7 @@ describe('IntelDashboardShell quarter compact class', () => {
     onCommitSidebarWidth: () => {},
     sidebarCollapsed: false,
     onToggleSidebarCollapsed: () => {},
+    stackedSplit: 'half' as const,
     onChangeStackedSplit: () => {},
     activeMobileTab: 'chat' as const,
     onChangeMobileTab: () => {},
@@ -269,5 +271,133 @@ describe('IntelPanelCard resizableHeight', () => {
       </IntelPanelCard>,
     );
     expect(collapsedHtml).not.toContain('id-panel-resizer');
+  });
+});
+
+describe('IntelDashboardShell war-room mode', () => {
+  const baseProps = {
+    sidebarWidth: 420,
+    onChangeSidebarWidth: () => {},
+    onCommitSidebarWidth: () => {},
+    sidebarCollapsed: false,
+    onToggleSidebarCollapsed: () => {},
+    stackedSplit: 'half' as const,
+    onChangeStackedSplit: () => {},
+    activeMobileTab: 'chat' as const,
+    onChangeMobileTab: () => {},
+    tabs: [{ id: 'chat' as const, label: '聊天' }],
+    mapStage: <div data-testid="map-stage-inner">map</div>,
+    sidebarContent: <div>sidebar</div>,
+    mobileTabContent: <div>chat</div>,
+  };
+
+  it('renders left rail, center map stage, right rail, and bottom chat dock in war-room mode', () => {
+    const html = renderToStaticMarkup(
+      <IntelDashboardShell
+        {...baseProps}
+        layoutMode="war-room"
+        warRoom={{
+          leftContent: (
+            <WarRoomPane panelId="ranking" role="primary" title="名次" collapsed={false} onToggleCollapsed={() => {}}>
+              <div>riders</div>
+            </WarRoomPane>
+          ),
+          rightContent: (
+            <WarRoomPane panelId="cctv" role="primary" title="CCTV 路況" collapsed={false} onToggleCollapsed={() => {}}>
+              <div>cameras</div>
+            </WarRoomPane>
+          ),
+          chatDock: (
+            <WarRoomChatDock
+              heightPx={196}
+              minPx={136}
+              maxPx={480}
+              collapsed={false}
+              onToggleCollapsed={() => {}}
+              onChangeHeight={() => {}}
+              onCommitHeight={() => {}}
+              badge="3 則"
+              messages={<div>messages</div>}
+              composer={<div>composer</div>}
+            />
+          ),
+        }}
+      />,
+    );
+    expect(html).toContain('data-intel-mode="war-room"');
+    expect(html).toContain('id-war-left');
+    expect(html).toContain('id-war-right');
+    expect(html).toContain('id-war-chat-dock');
+    expect(html).toContain('height:196px');
+    expect(html).toContain('收起情報欄 / 全地圖');
+    // Map stage stays first child of .id-workspace so switching layouts never unmounts GodEyeViewer
+    expect(html.indexOf('id-map-stage')).toBeLessThan(html.indexOf('id-war-left'));
+    expect(html.indexOf('id-war-left')).toBeLessThan(html.indexOf('id-war-right'));
+  });
+
+  it('keeps map stage mounted and exposes reopen button when sidebars are collapsed in war-room mode', () => {
+    const html = renderToStaticMarkup(
+      <IntelDashboardShell
+        {...baseProps}
+        layoutMode="war-room"
+        sidebarCollapsed
+        warRoom={{
+          leftContent: <div>left</div>,
+          rightContent: <div>right</div>,
+          chatDock: (
+            <WarRoomChatDock
+              heightPx={196}
+              minPx={136}
+              maxPx={480}
+              collapsed
+              onToggleCollapsed={() => {}}
+              onChangeHeight={() => {}}
+              onCommitHeight={() => {}}
+              latestPreview={<span>最新加油訊息</span>}
+              messages={<div>messages</div>}
+            />
+          ),
+        }}
+      />,
+    );
+    expect(html).toContain('data-intel-mode="war-room"');
+    expect(html).toContain('data-sidebar-collapsed="true"');
+    expect(html).toContain('id-sidebar-reopen');
+    expect(html).toContain('data-collapsed="true"');
+    expect(html).toContain('最新加油訊息');
+    expect(html).toContain('展開聊天 ▴');
+    expect(html).not.toContain('id-war-chat-resizer');
+  });
+
+  it('shows unread badge and flash attribute on war-room chat dock and mobile quick-open button', () => {
+    const unreadHtml = renderToStaticMarkup(
+      <WarRoomChatDock
+        heightPx={280}
+        minPx={148}
+        maxPx={540}
+        collapsed
+        onToggleCollapsed={() => {}}
+        onChangeHeight={() => {}}
+        onCommitHeight={() => {}}
+        unreadCount={3}
+        flashActive
+        messages={<div>messages</div>}
+      />,
+    );
+    expect(unreadHtml).toContain('+3 則新訊息');
+    expect(unreadHtml).toContain('data-flash="true"');
+    expect(unreadHtml).toContain('data-has-unread="true"');
+
+    const mobileHtml = renderToStaticMarkup(
+      <IntelDashboardShell
+        {...baseProps}
+        layoutMode="stacked"
+        stackedSplit="map-full"
+        mobileSpectator
+        mobileChatQuickOpen={{ unreadCount: 2, messageCount: 7, onOpenChat: () => {} }}
+      />,
+    );
+    expect(mobileHtml).toContain('id-mobile-chat-cta');
+    expect(mobileHtml).toContain('+2');
   });
 });

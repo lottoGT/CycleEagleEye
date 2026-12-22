@@ -406,7 +406,7 @@ describe('rider head labels: power smoothing, estimated tag, null hiding & scree
     );
     const pose = camTrack[rideMidFrame]!;
     const actT = timeline.activityTimeAtVideoMs((rideMidFrame / timeline.fps) * 1000);
-    const midRiders = evaluateSceneRidersAtTime(adapted, actT).filter((r) => r.active);
+    const midRiders = (pose.trackingRiders ?? evaluateSceneRidersAtTime(adapted, actT)).filter((r) => r.active);
     const visibleCount = midRiders.filter(
       (r) =>
         projectWorldPointToScreen([r.worldX, r.worldY + 4.65, r.worldZ], pose, 1080, 1920).visible,
@@ -774,7 +774,7 @@ describe('T-29-07: critically damped camera, terrain/LOS clearance & terrain-fir
       );
 
       const videoMs = (f / timeline.fps) * 1000;
-      const states = evaluateSceneRidersAtVideoMs(adapted, timeline, videoMs).filter((s) => s.active);
+      const states = (pose.trackingRiders ?? evaluateSceneRidersAtVideoMs(adapted, timeline, videoMs)).filter((s) => s.active);
       expect(states.length).toBeGreaterThan(0);
       const subject = pose.subjectId ? states.find((s) => s.id === pose.subjectId) ?? states[0]! : states[0]!;
       const subTorso: [number, number, number] = [subject.worldX, subject.worldY + 2.35, subject.worldZ];

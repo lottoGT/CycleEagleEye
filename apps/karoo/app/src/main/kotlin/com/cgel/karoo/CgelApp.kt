@@ -2,6 +2,7 @@ package com.cgel.karoo
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.util.Log
 import com.cgel.karoo.core.ApiClient
 import com.cgel.karoo.core.ContractConstants
@@ -12,9 +13,6 @@ import com.cgel.karoo.core.HttpTransport
 import com.cgel.karoo.core.OkHttpTransport
 import com.cgel.karoo.core.PoiLoader
 import com.cgel.karoo.core.PowerStreamStatus
-import com.cgel.karoo.core.QuickChat
-import com.cgel.karoo.core.QuickChatResult
-import com.cgel.karoo.core.QuickChatSender
 import com.cgel.karoo.core.RideSessionController
 import com.cgel.karoo.core.RouteLoader
 import com.cgel.karoo.core.SessionConfig
@@ -25,6 +23,7 @@ import com.cgel.karoo.data.DashMetrics
 import com.cgel.karoo.data.KarooFirstTransport
 import com.cgel.karoo.data.KarooHttpTransport
 import com.cgel.karoo.data.SharedPrefsPairingStore
+import com.cgel.karoo.data.ShownSymbolsStore
 import io.hammerhead.karooext.KarooSystemService
 import io.hammerhead.karooext.models.DataType
 import io.hammerhead.karooext.models.InRideAlert
@@ -78,13 +77,13 @@ class AppGraph(
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val karoo = KarooSystemService(app)
     val store = SharedPrefsPairingStore(app)
+    val shownSymbols = ShownSymbolsStore(app)
     private val okHttp = OkHttpTransport()
     private val karooHttp = KarooHttpTransport(karoo)
     private val transport: HttpTransport = transportOverride ?: KarooFirstTransport(karoo, karooHttp, okHttp)
     val session = RideSessionController(store, { ApiClient(it, transport) }, config = SessionConfig())
     val poller = SnapshotPoller(session)
     val dashPoller = DashPoller(session)
-    val quickChatSender = QuickChatSender(session, dashPoller)
     val dashMetrics = DashMetrics()
     /** 路線先走 Karoo（可經手機藍牙）；回應超過 MakeHttpRequest 的上限拿不到時，改直接走 Wi-Fi */
     val routeLoader = RouteLoader(
@@ -102,44 +101,25 @@ class AppGraph(
 
     /** 地圖要不要畫沿線地點；預設開，存 SharedPreferences */
     private val prefs = app.getSharedPreferences("cgel_settings", Context.MODE_PRIVATE)
-    private val _showPois = MutableStateFlow(prefs.getBoolean("show_pois", true))
+    private val _showPois = MutableStateFlow(prefs.getBoolean(KEY_SHOW_POIS, true))
     val showPois: StateFlow<Boolean> = _showPois.asStateFlow()
 
-    fun setShowPois(on: Boolean) {
-        _showPois.value = on
-        prefs.edit().putBoolean("show_pois", on).apply()
-    }
-
-    /** 自訂快速話 1..3，存在 cgel_settings，換活動或重新配對都會保留 */
-    private val _customQuickChats = MutableStateFlow(
-        (1..QuickChat.CUSTOM_SLOT_COUNT).map { slot ->
-            QuickChat.normalizeCustomText(prefs.getString(customQuickChatKey(slot), null)).orEmpty()
-        },
-    )
-    val customQuickChats: StateFlow<List<String>> = _customQuickChats.asStateFlow()
-
-    fun getCustomQuickChat(slot: Int): String? {
-        require(slot in 1..QuickChat.CUSTOM_SLOT_COUNT) { "slot must be 1..${QuickChat.CUSTOM_SLOT_COUNT}" }
-        return QuickChat.normalizeCustomText(_customQuickChats.value[slot - 1])
-    }
-
-    fun setCustomQuickChat(slot: Int, raw: String?): String {
-        require(slot in 1..QuickChat.CUSTOM_SLOT_COUNT) { "slot must be 1..${QuickChat.CUSTOM_SLOT_COUNT}" }
-        val normalized = QuickChat.normalizeCustomText(raw).orEmpty()
-        prefs.edit().apply {
-            if (normalized.isEmpty()) remove(customQuickChatKey(slot))
-            else putString(customQuickChatKey(slot), normalized)
-        }.apply()
-        _customQuickChats.update { list ->
-            list.toMutableList().also { it[slot - 1] = normalized }
+    /** 保留強參考（SharedPreferences 內部用 WeakHashMap），避免被 GC 導致收不到設定變更 */
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { sp, key ->
+        if (key == KEY_SHOW_POIS) {
+            _showPois.value = sp.getBoolean(KEY_SHOW_POIS, true)
         }
-        return normalized
     }
 
-    private fun customQuickChatKey(slot: Int) = "custom_quick_chat_$slot"
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(prefsListener)
+    }
 
-    private val alertSeq = java.util.concurrent.atomic.AtomicInteger(0)
-    private val quickChatInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+    fun setShowPois(on: Boolean) {
+        prefs.edit().putBoolean(KEY_SHOW_POIS, on).commit()
+        _showPois.value = on
+        Log.i(TAG, "showPois=$on")
+    }
 
     /** 正在看車友位置的地方（地圖圖層、地圖畫面）數量；0 就不輪詢快照 */
     private val mapDemand = MutableStateFlow(0)
@@ -492,101 +472,9 @@ class AppGraph(
         )
     }
 
-    /**
-     * 快速發話（BonusAction 呼叫）：只送一次、絕不重送，結果以短暫 InRideAlert（1.5 秒）回饋車手。
-     */
-    fun triggerQuickChat(quickId: String) {
-        sendChatAction(label = quickId) { quickChatSender.send(quickId = quickId) }
-    }
-
-    /**
-     * 自訂快速發話（BonusAction 呼叫）：未設定時提醒去設定畫面填寫，不發請求。
-     */
-    fun triggerCustomQuickChat(slot: Int) {
-        val text = getCustomQuickChat(slot)
-        sendChatAction(
-            label = "custom-$slot",
-            unsetTitle = "自訂快速話 $slot 還沒設定",
-            unsetDetail = "請到 CycleEagleEye 的設定填寫",
-        ) { quickChatSender.send(text = text) }
-    }
-
-    private fun sendChatAction(
-        label: String,
-        unsetTitle: String = "快速發話還沒設定",
-        unsetDetail: String? = null,
-        block: suspend () -> QuickChatResult,
-    ) {
-        if (!quickChatInFlight.compareAndSet(false, true)) return
-        val dismissMs = QuickChatSender.CONFIRM_ALERT_DISMISS_MS
-        scope.launch {
-            try {
-                when (val result = block()) {
-                    is QuickChatResult.Sent -> {
-                        Log.i(TAG, "quick chat sent: $label")
-                        karoo.dispatch(
-                            InRideAlert(
-                                id = "cgel-quick-${alertSeq.incrementAndGet()}",
-                                icon = R.drawable.ic_extension,
-                                title = "已送出：${result.message.text}",
-                                detail = null,
-                                autoDismissMs = dismissMs,
-                                backgroundColor = R.color.quick_ok_bg,
-                                textColor = R.color.alert_text,
-                            ),
-                        )
-                    }
-                    QuickChatResult.NotConfigured -> {
-                        Log.i(TAG, "quick chat skipped (not configured): $label")
-                        karoo.dispatch(
-                            InRideAlert(
-                                id = "cgel-quick-${alertSeq.incrementAndGet()}",
-                                icon = R.drawable.ic_extension,
-                                title = unsetTitle,
-                                detail = unsetDetail,
-                                autoDismissMs = dismissMs,
-                                backgroundColor = R.color.alert_bg,
-                                textColor = R.color.alert_text,
-                            ),
-                        )
-                    }
-                    QuickChatResult.NoActiveRide -> {
-                        Log.i(TAG, "quick chat skipped (no active ride): $label")
-                        karoo.dispatch(
-                            InRideAlert(
-                                id = "cgel-quick-${alertSeq.incrementAndGet()}",
-                                icon = R.drawable.ic_extension,
-                                title = "沒有進行中的約騎",
-                                detail = null,
-                                autoDismissMs = dismissMs,
-                                backgroundColor = R.color.alert_bg,
-                                textColor = R.color.alert_text,
-                            ),
-                        )
-                    }
-                    is QuickChatResult.Failed -> {
-                        Log.w(TAG, "quick chat failed ($label): ${result.failure}")
-                        karoo.dispatch(
-                            InRideAlert(
-                                id = "cgel-quick-${alertSeq.incrementAndGet()}",
-                                icon = R.drawable.ic_extension,
-                                title = "發送失敗",
-                                detail = result.userMessage,
-                                autoDismissMs = dismissMs,
-                                backgroundColor = R.color.alert_bg,
-                                textColor = R.color.alert_text,
-                            ),
-                        )
-                    }
-                }
-            } finally {
-                quickChatInFlight.set(false)
-            }
-        }
-    }
-
     companion object {
         const val TAG = "cgel"
+        const val KEY_SHOW_POIS = "show_pois"
         const val SNAPSHOT_INTERVAL_MS = 5_000L
         const val ROUTE_RETRY_MS = 30_000L
     }

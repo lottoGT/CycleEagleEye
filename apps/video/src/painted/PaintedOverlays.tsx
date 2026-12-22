@@ -39,6 +39,7 @@ import {
   type AdaptedPaintedScene,
   type PaintedRiderState,
 } from './sceneAdapter.js';
+import { projectToScreen } from '../shared/droneCamera.js';
 import type { Rect } from '../shared/hudLayout.js';
 import {
   layoutWorshipPlaceLabels,
@@ -181,11 +182,13 @@ function formatGradeBadge(gradePct: number): { text: string; color: string; bg: 
 
 function TopElevationProgressBar({
   title,
+  elapsedMs,
   adapted,
   riders,
   opacity,
 }: {
   title: string;
+  elapsedMs: number;
   adapted: AdaptedPaintedScene;
   riders: readonly PaintedRiderState[];
   opacity: number;
@@ -244,6 +247,9 @@ function TopElevationProgressBar({
 
   if (opacity <= 0.01) return null;
 
+  const seconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  const elapsed = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(n => String(n).padStart(2, '0')).join(':');
   const distKm = (Math.max(0, leaderSummary.distM) / 1000).toFixed(2);
   const totalKmText = (Math.max(0, leaderSummary.totalDistM) / 1000).toFixed(
     leaderSummary.totalDistM >= 100_000 ? 0 : leaderSummary.totalDistM >= 10_000 ? 1 : 2,
@@ -277,7 +283,7 @@ function TopElevationProgressBar({
             border: '1.5px solid rgba(44, 72, 92, 0.14)',
             boxShadow: '0 6px 18px rgba(16, 38, 58, 0.14)',
             color: '#1f374b',
-            fontSize: 42,
+            fontSize: 38,
             fontWeight: 700,
             letterSpacing: 1,
             maxWidth: 640,
@@ -287,6 +293,11 @@ function TopElevationProgressBar({
           }}
         >
           {title}
+        </div>
+        <div style={{ marginLeft: 'auto', padding: '8px 16px', borderRadius: 999,
+          background: 'rgba(24, 44, 64, 0.65)', color: '#fffaf0', fontSize: 38,
+          fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+          {elapsed}
         </div>
         {leaderSummary.eleM !== null && (
           <div
@@ -634,7 +645,7 @@ function computePlacedRiderLabels(
     if (opacity <= 0.03) continue;
 
     // 配合 3D 地圖版 34° 俯角與長途鏡高：維持清晰可讀字級，遠景適度縮小
-    const scale = clamp(1.08 - proj.camDist * 0.00075, 0.72, 1.06);
+    const scale = clamp(1.08 - proj.camDist * 0.00075, 0.72, camPose.trackingRiders ? 0.88 : 1.06);
     const powerText = formatRiderPowerLabel(r.powerW, r.powerEstimated);
 
     raw.push({
@@ -1096,7 +1107,7 @@ function PlaceTitleOverlay({
   });
 
   const len = activePlace.name.length;
-  const fontSize = len <= 2 ? 236 : len === 3 ? 204 : len === 4 ? 176 : len === 5 ? 148 : len <= 7 ? 124 : 96;
+  const fontSize = len <= 4 ? 112 : len <= 7 ? 96 : 78;
   const letterSpacing = len <= 2 ? 36 : len <= 4 ? 18 : 8;
 
   return (
@@ -1108,7 +1119,7 @@ function PlaceTitleOverlay({
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
-        paddingBottom: 240,
+        paddingBottom: 1030,
         opacity,
         transform: `translateY(${driftY.toFixed(1)}px) scale(${scale.toFixed(3)})`,
         pointerEvents: 'none',
@@ -1236,7 +1247,7 @@ function FinishCelebrationOverlay({
 
   const titleOpacity = interpolate(
     localFrame,
-    [8, 26, durationFrames - 18, durationFrames],
+    [8, 26, durationFrames * 0.44, durationFrames * 0.64],
     [0, 1, 1, 0],
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
   );
@@ -1435,7 +1446,7 @@ export function PaintedOverlays({
     (p) => frame >= p.startFrame && frame <= p.endFrame,
   );
 
-  const videoMs = (clampedFrame / fps) * 1000;
+  const videoMs = camPose.clock.hudMs;
 
   const riders = useMemo(
     () => evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, camPose.introRiderAlpha, riderEvalOpts),
@@ -1445,9 +1456,14 @@ export function PaintedOverlays({
     () => riders.filter((r) => r.active && r.opacity > 0.02),
     [riders],
   );
+  // Labels follow the model, but watts (including missing/estimated data) follow the HUD.
+  const sceneRiders = useMemo(() => camPose.trackingRiders?.map((r, i) => ({
+    ...r, powerW: riders[i]!.powerW, powerEstimated: riders[i]!.powerEstimated,
+  })) ?? riders, [camPose.trackingRiders, riders]);
   const placedRiderLabels = useMemo(
-    () => computePlacedRiderLabels(riders, camPose, width, height, labelOpacity),
-    [riders, camPose, width, height, labelOpacity],
+    () => computePlacedRiderLabels(sceneRiders, camPose, width, height, labelOpacity)
+      .filter(label => !activePlace || label.box.y0 > 560),
+    [sceneRiders, camPose, width, height, labelOpacity, activePlace],
   );
   const worshipLabels = useMemo(
     () =>
@@ -1457,9 +1473,9 @@ export function PaintedOverlays({
         globalOpacity: labelOpacity,
         hasActivePlaceTitle: Boolean(activePlace),
         riderLabelBoxes: placedRiderLabels.map((l) => l.box),
-        activeRiderPositions: activeRiders,
+        activeRiderPositions: sceneRiders.filter(r => r.active && r.opacity > 0.02),
       }),
-    [adapted, camPose, width, height, labelOpacity, activePlace, placedRiderLabels, activeRiders],
+    [adapted, camPose, width, height, labelOpacity, activePlace, placedRiderLabels, sceneRiders],
   );
 
   return (
@@ -1478,7 +1494,15 @@ export function PaintedOverlays({
 
       <RiderHeadLabelsOverlay projected={placedRiderLabels} />
 
+      {camPose.clock.cloud > 0 && (
+        <AbsoluteFill style={{
+          opacity: camPose.clock.cloud,
+          background: 'radial-gradient(ellipse at 25% 70%, #fffaf0 10%, #e7f2f5 55%, #bed9eb)',
+        }} />
+      )}
+
       <TopElevationProgressBar
+        elapsedMs={timeline.activityTimeAtVideoMs(videoMs) - timeline.activityStartMs}
         title={scene.event.title}
         adapted={adapted}
         riders={riders}
@@ -1496,15 +1520,61 @@ export function PaintedOverlays({
       <PlaceTitleOverlay activePlace={activePlace} frame={frame} />
 
       {frame >= finishSeg.startFrame && frame < finishSeg.endFrame && (
-        <FinishCelebrationOverlay
-          eventTitle={scene.event.title}
-          localFrame={frame - finishSeg.startFrame}
-          durationFrames={finishSeg.durationFrames}
-          fps={fps}
-          width={width}
-          height={height}
-        />
+        <AbsoluteFill style={{ opacity: 1 - clamp(((camPose.overview ?? 0) - 0.5) / 0.3, 0, 1) }}>
+          <FinishCelebrationOverlay
+            eventTitle={scene.event.title}
+            localFrame={frame - finishSeg.startFrame}
+            durationFrames={finishSeg.durationFrames}
+            fps={fps}
+            width={width}
+            height={height}
+          />
+        </AbsoluteFill>
+      )}
+      {(camPose.overview ?? 0) > 0.5 && (
+        <OverviewRoute adapted={adapted} pose={camPose} width={width} height={height} riderEvalOpts={riderEvalOpts} />
       )}
     </AbsoluteFill>
+  );
+}
+
+/** Trace the projected road as it shrinks below a pixel. Keep free-ride gaps separate. */
+function OverviewRoute({ adapted, pose, width, height, riderEvalOpts }: {
+  adapted: AdaptedPaintedScene;
+  pose: PaintedCameraFrame;
+  width: number;
+  height: number;
+  riderEvalOpts?: EvaluateMap3dRidersOptions;
+}) {
+  const paths = useMemo(() => {
+    const trails = riderEvalOpts?.localTrailsById;
+    const heightAt = riderEvalOpts?.heightAt;
+    if (!trails?.size || !heightAt) return [adapted.route];
+    return [...trails.values()].flatMap(t => t.segments.map(seg =>
+      seg.map(p => ({ x: p.x, z: p.z, y: heightAt(p.x, p.z) }))));
+  }, [adapted, riderEvalOpts]);
+  const opacity = clamp(((pose.overview ?? 0) - 0.5) / 0.3, 0, 1);
+  return (
+    <svg width={width} height={height} style={{ position: 'absolute', inset: 0, opacity }}>
+      {paths.map((path, i) => {
+        const points = path.map(p => projectToScreen(pose, [p.x, p.y, p.z], width, height));
+        if (!points.length) return null;
+        const d = 'M' + points.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join('L');
+        return (
+          <g key={i} strokeLinecap="round" strokeLinejoin="round" fill="none">
+            <path d={d} stroke="#254959" strokeWidth={19} opacity={0.78} />
+            <path d={d} stroke="#ffe38b" strokeWidth={10} />
+            {[points[0]!, points.at(-1)!].map((p, j) => (
+              <circle key={j} cx={p.x} cy={p.y} r={18} fill={j ? '#e36448' : '#289965'} stroke="#fff8e0" strokeWidth={6} />
+            ))}
+          </g>
+        );
+      })}
+      <g transform={`translate(${width - 94} 110) rotate(${(pose.yaw - Math.PI) * 180 / Math.PI})`} fill="#fff9e4">
+        <circle r={62} fill="#254959" opacity={0.76} />
+        <text textAnchor="middle" y={-12} fontFamily={FONT_SERIF} fontWeight={700} fontSize={36}>N</text>
+        <path d="M0 -4 L22 40 L0 29 L-22 40 Z" />
+      </g>
+    </svg>
   );
 }

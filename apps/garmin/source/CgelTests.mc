@@ -78,9 +78,24 @@ class MockHttpRequest {
 (:test)
 class MockHttpClient extends CgelHttpInterface {
     public var requests as Array<MockHttpRequest> = [] as Array<MockHttpRequest>;
+    public var backgroundOnly as Boolean = false;
+    public var lastDashBase as String? = null;
 
     public function initialize() {
         CgelHttpInterface.initialize();
+    }
+
+    public function isBackgroundOnly() as Boolean {
+        return backgroundOnly;
+    }
+
+    public function setNextDashFetch(
+        url as String?,
+        dashBase as String?,
+        afterChatId as String?,
+        callback as (Method(responseCode as Number, data as Dictionary or String or Null) as Void)?
+    ) as Void {
+        lastDashBase = dashBase;
     }
 
     public function postJson(
@@ -692,5 +707,111 @@ function test409RiderFinishedProbesEvery60sAndRecovers(logger as Test.Logger) as
     Test.assertMessage(!session.isEnded(), "null-body 409 in window must NOT mark ended");
     Test.assertMessage(session.isRiderFinished(), "null-body 409 in window falls back to rider_finished");
     Test.assertMessage(!store.isEventEnded("evt_fin"), "null-body 409 in window must NOT persist ended");
+    return true;
+}
+
+(:test)
+function testSetupCodeParsingAndResolution(logger as Test.Logger) as Boolean {
+    var std = CgelLogic.parseSetupCode("https://demo-mac.example.ts.net#071713");
+    Test.assertMessage(std != null, "standard setup code parsed");
+    if (std != null) {
+        Test.assertEqualMessage("https://demo-mac.example.ts.net", std.serverUrl, "standard url");
+        Test.assertEqualMessage("071713", std.pairingCode, "standard code");
+    }
+
+    var slashAndSpaces = CgelLogic.parseSetupCode("  https://host/#123456  ");
+    Test.assertMessage(slashAndSpaces != null, "trailing slash and spaces parsed");
+    if (slashAndSpaces != null) {
+        Test.assertEqualMessage("https://host", slashAndSpaces.serverUrl, "trailing slash stripped");
+        Test.assertEqualMessage("123456", slashAndSpaces.pairingCode, "code trimmed");
+    }
+
+    var fullWidth = CgelLogic.parseSetupCode("　https://demo-mac.example.ts.net＃000123　");
+    Test.assertMessage(fullWidth != null, "full-width hash and spaces parsed");
+    if (fullWidth != null) {
+        Test.assertEqualMessage("https://demo-mac.example.ts.net", fullWidth.serverUrl, "full-width url");
+        Test.assertEqualMessage("000123", fullWidth.pairingCode, "full-width leading zero code");
+    }
+
+    Test.assertMessage(CgelLogic.parseSetupCode("") == null, "empty rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("071713") == null, "bare code rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("https://host") == null, "bare url rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("https://host#12345") == null, "5 digits rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("https://host#1234567") == null, "7 digits rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("https://host#12a456") == null, "alpha code rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("ftp://host#123456") == null, "ftp rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("https://#123456") == null, "empty host rejected");
+    Test.assertMessage(CgelLogic.parseSetupCode("https://host#123#456") == null, "double hash rejected");
+
+    // Setup code in pairingCode field (serverUrl empty)
+    var r1 = CgelLogic.resolveSettings("", "https://a.example.ts.net#111222");
+    Test.assertEqualMessage("https://a.example.ts.net", r1.serverUrl, "r1 url");
+    Test.assertEqualMessage("111222", r1.pairingCode, "r1 code");
+    Test.assertMessage(!r1.hasInvalidInput, "r1 valid");
+
+    // Setup code in pairingCode field overrides old serverUrl
+    var r2 = CgelLogic.resolveSettings("https://old.example.com", "https://new.example.ts.net/#222333");
+    Test.assertEqualMessage("https://new.example.ts.net", r2.serverUrl, "r2 setup code wins over serverUrl");
+    Test.assertEqualMessage("222333", r2.pairingCode, "r2 code");
+    Test.assertMessage(!r2.hasInvalidInput, "r2 valid");
+
+    // Setup code in serverUrl field overrides old pairingCode
+    var r3 = CgelLogic.resolveSettings(" https://srv.example.ts.net＃333444 ", "999999");
+    Test.assertEqualMessage("https://srv.example.ts.net", r3.serverUrl, "r3 url");
+    Test.assertEqualMessage("333444", r3.pairingCode, "r3 setup code wins over pairingCode");
+    Test.assertMessage(!r3.hasInvalidInput, "r3 valid");
+
+    // Legacy separate serverUrl + 6-digit pairingCode
+    var r4 = CgelLogic.resolveSettings("https://legacy.example.com/", "444555");
+    Test.assertEqualMessage("https://legacy.example.com", r4.serverUrl, "r4 legacy url");
+    Test.assertEqualMessage("444555", r4.pairingCode, "r4 legacy code");
+    Test.assertMessage(!r4.hasInvalidInput, "r4 valid");
+
+    // Malformed setup code in serverUrl flags invalid input
+    var r5 = CgelLogic.resolveSettings("https://bad.example.com#12345", "");
+    Test.assertMessage(r5.hasInvalidInput, "r5 malformed setup code in serverUrl flagged");
+    return true;
+}
+
+(:test)
+function testSessionPairingWithSetupCodeAndCiq3Background(logger as Test.Logger) as Boolean {
+    var startsAt = 1796263200000l;
+    var endsAt = startsAt + 7200000l;
+    var clock = new TestClock(startsAt + 60000l);
+    var store = new MockStore();
+    var http = new MockHttpClient();
+    var session = new CgelSession(store, http, clock.method(:getNowMs), clock.method(:isPhoneConnected), null);
+
+    // 1. Setup code pasted into pairingCode field, serverUrl blank
+    session.syncSettings("", "https://demo-mac.example.ts.net#071713");
+    Test.assertEqualMessage(1, http.requests.size(), "pair sent from pairingCode setup code");
+    Test.assertEqualMessage("https://demo-mac.example.ts.net/api/pair", http.requests[0].url, "pair url from setup code");
+    Test.assertEqualMessage("071713", http.requests[0].body["pairingCode"], "pair code from setup code");
+    http.respondLast(200, TestClock.makePairResponseDict("evt_sc1", "tok_sc1", startsAt, endsAt, "live"));
+
+    // 2. Setup code pasted into serverUrl field with full-width hash, overriding old pairingCode
+    session.syncSettings("  https://srv-mac.example.ts.net/＃654321  ", "071713");
+    Test.assertEqualMessage(2, http.requests.size(), "pair sent from serverUrl setup code");
+    Test.assertEqualMessage("https://srv-mac.example.ts.net/api/pair", http.requests[1].url, "pair url from serverUrl setup code");
+    Test.assertEqualMessage("654321", http.requests[1].body["pairingCode"], "pair code from serverUrl setup code");
+    http.respondLast(200, TestClock.makePairResponseDict("evt_sc2", "tok_sc2", startsAt, endsAt, "live"));
+
+    // 3. Malformed setup code in serverUrl preserves previous pairing and reports error
+    session.syncSettings("https://srv-mac.example.ts.net#12345", "");
+    Test.assertEqualMessage(2, http.requests.size(), "malformed setup code does not send request");
+    Test.assertEqualMessage("配對碼錯誤", session.getStatusText(), "malformed setup code shows error");
+    var kept = session.getPairing();
+    Test.assertMessage(kept != null && kept.eventId.equals("evt_sc2"), "previous pairing preserved");
+
+    // 4. CIQ 3.3 background-only mode receives resolved serverUrl for both pair POST and dashBase
+    var storeCiq3 = new MockStore();
+    var httpCiq3 = new MockHttpClient();
+    httpCiq3.backgroundOnly = true;
+    var sessionCiq3 = new CgelSession(storeCiq3, httpCiq3, clock.method(:getNowMs), clock.method(:isPhoneConnected), null);
+    sessionCiq3.syncSettings("", "https://ciq3.example.ts.net/#071713");
+    Test.assertEqualMessage(1, httpCiq3.requests.size(), "ciq3 pair sent");
+    Test.assertEqualMessage("https://ciq3.example.ts.net/api/pair", httpCiq3.requests[0].url, "ciq3 pair url");
+    Test.assertEqualMessage("071713", httpCiq3.requests[0].body["pairingCode"], "ciq3 pair code");
+    Test.assertEqualMessage("https://ciq3.example.ts.net", httpCiq3.lastDashBase, "ciq3 dashBase resolved from setup code");
     return true;
 }

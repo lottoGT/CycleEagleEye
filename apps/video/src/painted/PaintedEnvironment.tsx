@@ -13,7 +13,13 @@ import { getPainterlyLeafTexture } from '../toon/toonMaterial.js';
 import type { ToonWeather } from '../toon/types.js';
 import { computeCloudPositions, computeSunState, getWeatherPalette } from '../toon/weatherMath.js';
 import { PAINTED_ROAD_HALF_WIDTH_M } from './constants.js';
+import {
+  CASUARINA_GREENS,
+  createCasuarinaGeometries,
+  zoneAtLocalXZ,
+} from './coastalFeatures.js';
 import { buildPaintedDenseRoute } from './PaintedTerrain.js';
+import type { RoadsidePlan } from './roadsideAssets.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
 
 // ───────────────────────── 1. 天空穹頂＋3D 太陽 ─────────────────────────
@@ -262,6 +268,7 @@ function PainterlyClouds({
   sunDirection,
   startPoint,
   introCloudOpacity,
+  overview = 0,
 }: {
   frame: number;
   fps: number;
@@ -269,6 +276,7 @@ function PainterlyClouds({
   sunDirection: [number, number, number];
   startPoint: [number, number, number];
   introCloudOpacity: number;
+  overview?: number;
 }) {
   const palette = getWeatherPalette(weather);
   const clouds = useMemo(() => computeCloudPositions(frame, weather, fps), [frame, fps, weather]);
@@ -321,6 +329,7 @@ function PainterlyClouds({
     m.uniforms.uSunDir!.value.set(...sunDirection).normalize();
     m.uniforms.uSkyHorizon!.value.set(palette.skyHorizon);
   }
+  cloudMat.uniforms.uOpacityScale!.value = Math.max(0, 1 - overview * 1.6);
   introCloudMat.uniforms.uOpacityScale!.value = introCloudOpacity;
 
   useEffect(
@@ -518,6 +527,7 @@ function minDistToDenseSq(dense: ReadonlyArray<{ x: number; z: number }>, x: num
 }
 
 function InstancedSwayingGrass({
+  occupied,
   adapted,
   frame,
   fps,
@@ -525,6 +535,7 @@ function InstancedSwayingGrass({
   cameraPosition,
   cameraTarget,
 }: {
+  occupied: RoadsidePlan['occupied'];
   adapted: AdaptedPaintedScene;
   frame: number;
   fps: number;
@@ -624,6 +635,7 @@ function InstancedSwayingGrass({
           const jz = hash2D(cx * 11 + 3, cz * 5 + k, 7213);
           const x = (cx + jx) * GRASS_CELL_SIZE_M;
           const z = (cz + jz) * GRASS_CELL_SIZE_M;
+          if (occupied(x, z)) continue;
           const clumpRoadDistSq = minDistToDenseSq(denseRoute, x, z);
           if (clumpRoadDistSq < roadClearSq) continue;
           const clumpRoadDist = Math.sqrt(clumpRoadDistSq);
@@ -652,7 +664,7 @@ function InstancedSwayingGrass({
 
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
-  }, [adapted.nearTerrain, denseRoute, focusXZ, skipGrass]);
+  }, [adapted.nearTerrain, denseRoute, focusXZ, skipGrass, occupied]);
 
   useEffect(
     () => () => {
@@ -680,6 +692,7 @@ interface TreePlacement {
   scale: number;
   rotY: number;
   colorHex: string;
+  isCasuarina: boolean;
 }
 
 const PAINTERLY_TREE_GREENS = ['#498d3c', '#3c7a3a', '#5da142', '#2f6a39', '#67a645'] as const;
@@ -688,6 +701,18 @@ function generateTreePlacements(adapted: AdaptedPaintedScene, targetCount = 620)
   const rng = createRng(20261125);
   const terrain = adapted.nearTerrain;
   const dense = buildPaintedDenseRoute(adapted.route, 8);
+  const hasCoastZone = adapted.zones.some((z) => z.zone === 'coast');
+  const denseWithDist = hasCoastZone
+    ? dense.map((p, idx) => ({ x: p.x, z: p.z, distM: Math.min(adapted.totalRouteDistM, idx * 8) }))
+    : [];
+  // 避開魚塭與鹽山範圍，不讓隨機樹長在魚塭水面或鹽山裡
+  const clearZones = adapted.features
+    .filter((f) => f.kind === 'aquaculture' || f.kind === 'salt_pile')
+    .map((f) => ({
+      x: (f.lng - adapted.originLng) * adapted.metersPerDegLng,
+      z: -(f.lat - adapted.originLat) * adapted.metersPerDegLat,
+      rSq: f.kind === 'salt_pile' ? 50 * 50 : 36 * 36,
+    }));
   const out: TreePlacement[] = [];
   const margin = Math.min(110, (terrain.maxX - terrain.minX) * 0.1);
   let attempts = 0;
@@ -701,6 +726,7 @@ function generateTreePlacements(adapted: AdaptedPaintedScene, targetCount = 620)
     if (density < 0.42) continue;
 
     if (minDistToDenseSq(dense, x, z) < 14.0 * 14.0) continue;
+    if (clearZones.some((cz) => (x - cz.x) * (x - cz.x) + (z - cz.z) * (z - cz.z) < cz.rSq)) continue;
 
     const [, ny] = sampleTerrainNormal(terrain, x, z);
     if (ny < 0.78) continue;
@@ -708,8 +734,12 @@ function generateTreePlacements(adapted: AdaptedPaintedScene, targetCount = 620)
     const y = sampleTerrainHeight(terrain, x, z);
     const scale = 0.9 + rng() * 1.15;
     const rotY = rng() * Math.PI * 2;
-    const colorHex = PAINTERLY_TREE_GREENS[Math.floor(rng() * PAINTERLY_TREE_GREENS.length)]!;
-    out.push({ x, y, z, scale, rotY, colorHex });
+    const isCasuarina =
+      hasCoastZone && zoneAtLocalXZ(denseWithDist, adapted.zones, x, z, 420) === 'coast';
+    const colorHex = isCasuarina
+      ? CASUARINA_GREENS[Math.floor(rng() * CASUARINA_GREENS.length)]!
+      : PAINTERLY_TREE_GREENS[Math.floor(rng() * PAINTERLY_TREE_GREENS.length)]!;
+    out.push({ x, y, z, scale, rotY, colorHex, isCasuarina });
   }
   return out;
 }
@@ -943,12 +973,16 @@ const LEAF_CARD_FRAG = /* glsl */ `
 `;
 
 function InstancedPainterlyTrees({
+  occupied,
+  inShot,
   adapted,
   frame,
   fps,
   weather,
   sunDirection,
 }: {
+  occupied: RoadsidePlan['occupied'];
+  inShot: (x: number, z: number) => boolean;
   adapted: AdaptedPaintedScene;
   frame: number;
   fps: number;
@@ -956,22 +990,32 @@ function InstancedPainterlyTrees({
   sunDirection: [number, number, number];
 }) {
   const palette = getWeatherPalette(weather);
-  const placements = useMemo(() => generateTreePlacements(adapted, 620), [adapted]);
+  const allPlacements = useMemo(
+    () => generateTreePlacements(adapted, 620).filter(t => !occupied(t.x, t.z) && !inShot(t.x, t.z)),
+    [adapted, occupied, inShot],
+  );
+  const placements = useMemo(() => allPlacements.filter((p) => !p.isCasuarina), [allPlacements]);
+  const casuarinas = useMemo(() => allPlacements.filter((p) => p.isCasuarina), [allPlacements]);
   const treeCount = placements.length;
   const lobeCount = treeCount * CANOPY_LOBES.length;
+  const casuarinaCount = casuarinas.length;
 
   const trunkRef = useRef<THREE.InstancedMesh>(null);
   const canopyRef = useRef<THREE.InstancedMesh>(null);
   const leafCardRef = useRef<THREE.InstancedMesh>(null);
+  const casuarinaTrunkRef = useRef<THREE.InstancedMesh>(null);
+  const casuarinaFoliageRef = useRef<THREE.InstancedMesh>(null);
 
-  const geoms = useMemo(
-    () => ({
+  const geoms = useMemo(() => {
+    const cas = casuarinaCount > 0 ? createCasuarinaGeometries() : null;
+    return {
       trunk: new THREE.CylinderGeometry(0.36, 0.68, 5.2, 7),
       canopy: new THREE.IcosahedronGeometry(1, 2),
       leafCard: createCrossedLeafCardGeometry(),
-    }),
-    [],
-  );
+      casuarinaTrunk: cas?.trunkGeo ?? null,
+      casuarinaFoliage: cas?.foliageGeo ?? null,
+    };
+  }, [casuarinaCount]);
 
   const leafTexture = useMemo(() => getPainterlyLeafTexture(), []);
 
@@ -1076,19 +1120,34 @@ function InstancedPainterlyTrees({
       }
     }
 
-    for (const ref of [trunkRef, canopyRef, leafCardRef]) {
+    for (let i = 0; i < casuarinaCount; i++) {
+      const t = casuarinas[i]!;
+      const s = t.scale * 1.05;
+      dummy.position.set(t.x, t.y - 0.15, t.z);
+      dummy.rotation.set(0, t.rotY, 0);
+      dummy.scale.set(s, s * 1.12, s);
+      dummy.updateMatrix();
+      casuarinaTrunkRef.current?.setMatrixAt(i, dummy.matrix);
+      casuarinaFoliageRef.current?.setMatrixAt(i, dummy.matrix);
+      color.set(t.colorHex);
+      casuarinaFoliageRef.current?.setColorAt(i, color);
+    }
+
+    for (const ref of [trunkRef, canopyRef, leafCardRef, casuarinaTrunkRef, casuarinaFoliageRef]) {
       if (ref.current) {
         ref.current.instanceMatrix.needsUpdate = true;
         if (ref.current.instanceColor) ref.current.instanceColor.needsUpdate = true;
       }
     }
-  }, [placements, treeCount, palette]);
+  }, [placements, treeCount, casuarinas, casuarinaCount, palette]);
 
   useEffect(
     () => () => {
       geoms.trunk.dispose();
       geoms.canopy.dispose();
       geoms.leafCard.dispose();
+      geoms.casuarinaTrunk?.dispose();
+      geoms.casuarinaFoliage?.dispose();
       mats.trunk.dispose();
       mats.canopy.dispose();
       mats.leafCard.dispose();
@@ -1096,13 +1155,31 @@ function InstancedPainterlyTrees({
     [geoms, mats],
   );
 
-  if (treeCount === 0) return null;
+  if (treeCount === 0 && casuarinaCount === 0) return null;
 
   return (
     <group>
-      <instancedMesh ref={trunkRef} args={[geoms.trunk, mats.trunk, treeCount]} frustumCulled={false} />
-      <instancedMesh ref={canopyRef} args={[geoms.canopy, mats.canopy, lobeCount]} frustumCulled={false} />
-      <instancedMesh ref={leafCardRef} args={[geoms.leafCard, mats.leafCard, treeCount]} frustumCulled={false} />
+      {treeCount > 0 && (
+        <>
+          <instancedMesh ref={trunkRef} args={[geoms.trunk, mats.trunk, treeCount]} frustumCulled={false} />
+          <instancedMesh ref={canopyRef} args={[geoms.canopy, mats.canopy, lobeCount]} frustumCulled={false} />
+          <instancedMesh ref={leafCardRef} args={[geoms.leafCard, mats.leafCard, treeCount]} frustumCulled={false} />
+        </>
+      )}
+      {casuarinaCount > 0 && geoms.casuarinaTrunk && geoms.casuarinaFoliage && (
+        <>
+          <instancedMesh
+            ref={casuarinaTrunkRef}
+            args={[geoms.casuarinaTrunk, mats.trunk, casuarinaCount]}
+            frustumCulled={false}
+          />
+          <instancedMesh
+            ref={casuarinaFoliageRef}
+            args={[geoms.casuarinaFoliage, mats.canopy, casuarinaCount]}
+            frustumCulled={false}
+          />
+        </>
+      )}
     </group>
   );
 }
@@ -1110,6 +1187,8 @@ function InstancedPainterlyTrees({
 // ───────────────────────── 整合元件 ─────────────────────────
 
 interface PaintedEnvironmentProps {
+  occupied: RoadsidePlan['occupied'];
+  inShot: (x: number, z: number) => boolean;
   adapted: AdaptedPaintedScene;
   frame: number;
   fps: number;
@@ -1118,11 +1197,14 @@ interface PaintedEnvironmentProps {
   cameraPosition: [number, number, number];
   cameraTarget: [number, number, number];
   introCloudOpacity: number;
+  overview?: number;
   /** 沒有真實地圖資料時才隨機種樹；有地圖時樹由地圖圖層依綠地種 */
   randomTrees?: boolean;
 }
 
 export function PaintedEnvironment({
+  occupied,
+  inShot,
   adapted,
   frame,
   fps,
@@ -1131,6 +1213,7 @@ export function PaintedEnvironment({
   cameraPosition,
   cameraTarget,
   introCloudOpacity,
+  overview = 0,
   randomTrees = true,
 }: PaintedEnvironmentProps) {
   const startPt = adapted.route[0]!;
@@ -1150,8 +1233,10 @@ export function PaintedEnvironment({
         sunDirection={sunDirection}
         startPoint={[startPt.x, startPt.y, startPt.z]}
         introCloudOpacity={introCloudOpacity}
+        overview={overview}
       />
       <InstancedSwayingGrass
+        occupied={occupied}
         adapted={adapted}
         frame={frame}
         fps={fps}
@@ -1161,6 +1246,8 @@ export function PaintedEnvironment({
       />
       {randomTrees && (
         <InstancedPainterlyTrees
+          occupied={occupied}
+          inShot={inShot}
           adapted={adapted}
           frame={frame}
           fps={fps}

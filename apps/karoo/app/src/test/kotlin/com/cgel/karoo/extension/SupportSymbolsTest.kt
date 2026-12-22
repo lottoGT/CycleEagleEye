@@ -93,4 +93,42 @@ class SupportSymbolsTest {
         advanceTimeBy(20000)
         assertEquals(4, effects.size)
     }
+
+    @Test
+    fun hidesPersistedSupportCarsAfterRestartWhenClearedOrOffline() = runTest {
+        val latest = MutableStateFlow<FetchedSnapshot?>(null)
+        val effects = mutableListOf<MapEffect>()
+        var persisted = setOf("support-a")
+        backgroundScope.launch {
+            latest.collectSupportSymbols(
+                clock = { currentTime },
+                initialShown = persisted,
+                onShownChanged = { persisted = it },
+                send = effects::add,
+            )
+        }
+        runCurrent()
+        assertEquals(listOf("support-a"), (effects.single() as HideSymbols).symbolIds)
+        assertTrue(persisted.isEmpty())
+
+        latest.value = FetchedSnapshot(snapshot(car), 0)
+        runCurrent()
+        assertEquals(setOf("support-a"), persisted)
+
+        // 模擬 map layer 重綁後車子已停止分享
+        val effects2 = mutableListOf<MapEffect>()
+        var persisted2 = persisted
+        val latest2 = MutableStateFlow<FetchedSnapshot?>(FetchedSnapshot(snapshot(car.replace("true", "false")), 0))
+        backgroundScope.launch {
+            latest2.collectSupportSymbols(
+                clock = { currentTime },
+                initialShown = persisted2,
+                onShownChanged = { persisted2 = it },
+                send = effects2::add,
+            )
+        }
+        runCurrent()
+        assertEquals(listOf("support-a"), (effects2.single() as HideSymbols).symbolIds)
+        assertTrue(persisted2.isEmpty())
+    }
 }

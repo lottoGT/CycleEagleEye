@@ -162,6 +162,48 @@ describe('周邊物件標籤解析', () => {
       ['tower', null, null, 40],
     ]);
   });
+
+  it('沿海特色解析：風力發電機（wind_turbine）與魚塭（aquaculture）；排除太陽能與空資料不造假', () => {
+    const farItems = parseFarFeatures([
+      {
+        type: 'node',
+        id: 201,
+        lat: 24.12,
+        lon: 120.42,
+        tags: { power: 'generator', 'generator:source': 'wind', height: '78 m' },
+      },
+      {
+        type: 'node',
+        id: 202,
+        lat: 24.13,
+        lon: 120.43,
+        tags: { power: 'generator', 'generator:source': 'solar', name: '太陽能廠' },
+      },
+    ]);
+    expect(farItems).toHaveLength(1);
+    expect(farItems[0]).toMatchObject({ kind: 'wind_turbine', heightM: 78, maxFromRouteM: 1500 });
+
+    const nearItems = parseNearFeatures([
+      {
+        type: 'way',
+        id: 301,
+        bounds: { minlat: 23.15, minlon: 120.1, maxlat: 23.1506, maxlon: 120.1008 },
+        tags: { landuse: 'aquaculture', name: '七股魚塭' },
+      },
+      {
+        type: 'way',
+        id: 302,
+        bounds: { minlat: 23.151, minlon: 120.1, maxlat: 23.15105, maxlon: 120.10005 },
+        tags: { landuse: 'aquaculture' }, // 太小（~28 m²）應忽略
+      },
+    ]);
+    expect(nearItems).toHaveLength(1);
+    expect(nearItems[0]).toMatchObject({ kind: 'aquaculture', name: '七股魚塭', maxFromRouteM: 400 });
+
+    // 沒有 OSM 資料時回空陣列，不造假風車或魚塭
+    expect(parseFarFeatures([])).toEqual([]);
+    expect(parseNearFeatures([])).toEqual([]);
+  });
 });
 
 describe('applyLandmarkAssets：專屬素材對應表', () => {
@@ -193,6 +235,22 @@ describe('applyLandmarkAssets：專屬素材對應表', () => {
     expect(out.some((f) => f.assetId === 'wuling-monument')).toBe(true);
     // 沒經過嘉義水上，不該補北回歸線標誌
     expect(out.some((f) => f.assetId === 'tropic-of-cancer-marker')).toBe(false);
+    // 沒經過七股，不該補七股鹽山
+    expect(out.some((f) => f.assetId === 'qigu-salt-mountain')).toBe(false);
+  });
+
+  it('路線經過台17線七股段（2.5 km 內）會自動補上七股鹽山 salt_pile', () => {
+    const tai17Pts: RoutePoint[] = [
+      { lat: 23.145, lng: 120.116, eleM: 3, distM: 0, gradePct: 0 },
+      { lat: 23.165, lng: 120.116, eleM: 3, distM: 2220, gradePct: 0 },
+    ];
+    const sideIndex = new RouteSideIndex(tai17Pts);
+    const out = applyLandmarkAssets([], sideIndex);
+    const salt = out.find((f) => f.assetId === 'qigu-salt-mountain');
+    expect(salt).toBeDefined();
+    expect(salt?.kind).toBe('salt_pile');
+    expect(salt?.name).toBe('七股鹽山');
+    expect(salt?.heightM).toBe(20);
   });
 });
 
@@ -289,10 +347,12 @@ describe('OverpassSceneFetcher 與 areasOnly：重試、快取與拆分查詢', 
     expect(chunks.length).toBeGreaterThanOrEqual(1);
     expect(buildNearFeaturesQuery(chunks[0]!)).toContain('out bb tags qt');
     expect(buildNearFeaturesQuery(chunks[0]!)).toContain('"railway"="station"');
+    expect(buildNearFeaturesQuery(chunks[0]!)).toContain('"landuse"="aquaculture"');
     expect(buildNearFeaturesQuery(chunks[0]!)).toContain('around:550,');
     expect(buildNearFeaturesQuery(chunks[0]!)).toContain('around:75,');
     expect(buildNearFeaturesQuery(chunks[0]!)).toContain('"highway"~"^(traffic_signals|street_lamp)$"');
     expect(buildFarFeaturesQuery([{ key: 'k', south: 24, west: 121, north: 24.25, east: 121.25 }])).toContain('natural"="peak');
+    expect(buildFarFeaturesQuery([{ key: 'k', south: 24, west: 121, north: 24.25, east: 121.25 }])).toContain('"generator:source"="wind"');
     expect(buildCoastlineQuery([{ key: 'k', south: 24, west: 121, north: 24.25, east: 121.25 }])).toContain('natural"="coastline');
     expect(buildHuananRoadQuery()).toContain('華南路');
     const tunnelChunks = chunkRouteForTunnels(pts);

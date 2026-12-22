@@ -17,10 +17,20 @@ import { classifyChatSendError, type ChatDisableReason } from './logic.js';
 import { getOrCreateClientId, loadChatNickname, saveChatNickname } from './storage.js';
 import './chat.css';
 
+export interface HostSenderControl {
+  /** 目前是否以主辦人身分發言 */
+  activeAsHost: boolean;
+  /** 是否允許切換回觀眾身分（觀眾連結已登入主辦人為 true；主辦人觀戰室為 false） */
+  canSwitchToSpectator: boolean;
+  onChangeAsHost?: (asHost: boolean) => void;
+}
+
 export interface ChatComposerProps {
   onSend: (payload: SendChatRequest) => Promise<ChatMessage>;
   /** 觀戰者為 true（需要自填暱稱與 clientId）；車手與主辦人可傳 false */
   requireNickname?: boolean;
+  /** 選填：已登入主辦人時的身分標示或「主辦人／觀眾」切換 */
+  hostSender?: HostSenderControl;
   /** 彈幕開關狀態（傳入時顯示 Ø 按鈕） */
   danmakuEnabled?: boolean;
   onToggleDanmaku?: () => void;
@@ -40,6 +50,7 @@ export interface ChatComposerProps {
 export function ChatComposer({
   onSend,
   requireNickname = true,
+  hostSender,
   danmakuEnabled,
   onToggleDanmaku,
   windowClosed = false,
@@ -48,14 +59,20 @@ export function ChatComposer({
   compactLandscape = false,
   keyboardOpen = false,
   onKeyboardModeChange,
-  placeholder = '說點什麼為車手加油…',
+  placeholder,
 }: ChatComposerProps) {
+  const activeAsHost = Boolean(hostSender?.activeAsHost);
+  const effectiveRequireNickname = requireNickname && !activeAsHost;
+  const resolvedPlaceholder =
+    placeholder ?? (activeAsHost ? '以主辦人身分發言…' : '說點什麼為車手加油…');
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [disableReason, setDisableReason] = useState<ChatDisableReason | null>(null);
 
-  const [nickname, setNickname] = useState(() => (requireNickname ? loadChatNickname() : ''));
+  const [nickname, setNickname] = useState(() =>
+    requireNickname || hostSender?.canSwitchToSpectator ? loadChatNickname() : '',
+  );
   const [nickModalOpen, setNickModalOpen] = useState(false);
   const [nickDraft, setNickDraft] = useState('');
   const [nickError, setNickError] = useState<string | null>(null);
@@ -112,7 +129,7 @@ export function ChatComposer({
       setSending(true);
       setErrorMsg(null);
       try {
-        const payload: SendChatRequest = requireNickname
+        const payload: SendChatRequest = effectiveRequireNickname
           ? { text: trimmed, nickname: senderNickname, clientId: ensureClientId() }
           : { text: trimmed };
         await onSend(payload);
@@ -132,7 +149,7 @@ export function ChatComposer({
         setSending(false);
       }
     },
-    [sending, disabled, requireNickname, ensureClientId, onSend, compactLandscape, exitKeyboardMode],
+    [sending, disabled, effectiveRequireNickname, ensureClientId, onSend, compactLandscape, exitKeyboardMode],
   );
 
   const handleSubmit = (e: FormEvent) => {
@@ -141,7 +158,7 @@ export function ChatComposer({
     const trimmed = draft.trim();
     if (!trimmed) return;
 
-    if (requireNickname && !nickname) {
+    if (effectiveRequireNickname && !nickname) {
       setPendingText(trimmed);
       setNickDraft('');
       setNickError(null);
@@ -220,8 +237,8 @@ export function ChatComposer({
       : effectiveDisable === 'closed'
         ? '聊天室已關閉'
         : externalLocked
-          ? (lockedMessage ?? placeholder)
-          : placeholder;
+          ? (lockedMessage ?? resolvedPlaceholder)
+          : resolvedPlaceholder;
 
   const nearLimit = draft.length >= CHAT_MAX_CHARS - 10;
 
@@ -230,6 +247,7 @@ export function ChatComposer({
       ref={rootRef}
       className={compact ? 'ch-composer-wrap ch-composer-compact' : 'ch-composer-wrap'}
       data-disabled={disabled ? 'true' : undefined}
+      data-host-mode={activeAsHost ? 'true' : undefined}
       onFocus={handleFocusIn}
       onBlur={handleBlur}
     >
@@ -281,7 +299,45 @@ export function ChatComposer({
       ) : null}
 
       <form className="ch-composer" onSubmit={handleSubmit} aria-label="聊天輸入欄">
-        {requireNickname ? (
+        {hostSender && !hostSender.canSwitchToSpectator ? (
+          <span className="ch-host-identity" role="status" aria-label="以主辦人身分發言">
+            <span className="ch-badge-host">主辦</span>
+            <span className="ch-host-identity-txt">以主辦人身分發言</span>
+          </span>
+        ) : null}
+
+        {hostSender && hostSender.canSwitchToSpectator ? (
+          <div className="ch-role-switch" role="group" aria-label="發言身分切換">
+            <button
+              type="button"
+              className="ch-role-btn"
+              data-role="host"
+              aria-pressed={hostSender.activeAsHost}
+              disabled={disabled}
+              onClick={() => {
+                setNickModalOpen(false);
+                hostSender.onChangeAsHost?.(true);
+              }}
+              title="以主辦人身分發言（所有端顯示為主辦人橘色）"
+            >
+              <span className="ch-badge-host">主辦</span>
+              <span>主辦人</span>
+            </button>
+            <button
+              type="button"
+              className="ch-role-btn"
+              data-role="spectator"
+              aria-pressed={!hostSender.activeAsHost}
+              disabled={disabled}
+              onClick={() => hostSender.onChangeAsHost?.(false)}
+              title="以觀眾身分發言"
+            >
+              觀眾
+            </button>
+          </div>
+        ) : null}
+
+        {effectiveRequireNickname ? (
           <button
             type="button"
             className="ch-nick-pill"

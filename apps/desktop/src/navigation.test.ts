@@ -4,7 +4,9 @@ import {
   applyStravaOAuthNavigationDecision,
   classifyNavigationUrl,
   classifyStravaOAuthUrl,
+  classifyWindowOpenUrl,
   isAllowedLocalOrigin,
+  isShareLinkPath,
   isStravaAuthorizeUrl,
   isStravaOAuthAllowedPath,
   isThirdPartyLoginUrl,
@@ -87,6 +89,66 @@ describe('classifyNavigationUrl', () => {
     expect(classifyNavigationUrl('javascript:alert(1)', 3650, [statusUrl])).toBe('block');
     expect(classifyNavigationUrl('data:text/html,<h1>hi</h1>', 3650, [statusUrl])).toBe('block');
     expect(classifyNavigationUrl('not-a-url', 3650, [statusUrl])).toBe('block');
+  });
+});
+
+describe('isShareLinkPath 與 classifyWindowOpenUrl（_blank 另開決策）', () => {
+  it('只將 /join、/watch、/support 路徑（含子路徑）視為對外分享連結', () => {
+    expect(isShareLinkPath('/join')).toBe(true);
+    expect(isShareLinkPath('/join/rider-token-1')).toBe(true);
+    expect(isShareLinkPath('/watch')).toBe(true);
+    expect(isShareLinkPath('/watch/spec-token-2')).toBe(true);
+    expect(isShareLinkPath('/watch/spec-token-2/preview')).toBe(true);
+    expect(isShareLinkPath('/support')).toBe(true);
+    expect(isShareLinkPath('/support/extra')).toBe(true);
+
+    expect(isShareLinkPath('/host')).toBe(false);
+    expect(isShareLinkPath('/host/events/evt-1/replay')).toBe(false);
+    expect(isShareLinkPath('/host/events/evt-1/recap')).toBe(false);
+    expect(isShareLinkPath('/routes/new')).toBe(false);
+    expect(isShareLinkPath('/routes/r1/preview')).toBe(false);
+    expect(isShareLinkPath('/join-us')).toBe(false);
+    expect(isShareLinkPath('/watcher')).toBe(false);
+    expect(isShareLinkPath('/supports')).toBe(false);
+  });
+
+  it('本機 127.0.0.1 與 localhost 的分享連結一律交由系統瀏覽器開啟', () => {
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/join/invite-123', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/watch/watch-456', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/support#sup-789', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('http://localhost:3650/join/invite-123', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('http://localhost:3650/watch/watch-456', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('http://localhost:3650/support#sup-789', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/host/../join/invite-123', 3650)).toBe('open-external');
+  });
+
+  it('Funnel 公開 https 分享連結同樣交由系統瀏覽器開啟', () => {
+    expect(classifyWindowOpenUrl('https://your-mac.example.ts.net/join/invite-123', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('https://your-mac.example.ts.net/watch/watch-456', 3650)).toBe('open-external');
+    expect(classifyWindowOpenUrl('https://your-mac.example.ts.net/support#sup-789', 3650)).toBe('open-external');
+  });
+
+  it('主辦後台與路線頁的本機 _blank 連結維持 App 內開窗', () => {
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/host/events/evt-1/replay', 3650)).toBe('allow-internal');
+    expect(classifyWindowOpenUrl('http://localhost:3650/host/events/evt-1/replay', 3650)).toBe('allow-internal');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/host/events/evt-1/recap', 3650)).toBe('allow-internal');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/routes/new', 3650)).toBe('allow-internal');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/routes/r1/preview', 3650)).toBe('allow-internal');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/host?next=/join/abc', 3650)).toBe('allow-internal');
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3650/join/../host/events/evt-1/replay', 3650)).toBe(
+      'allow-internal',
+    );
+  });
+
+  it('不同埠、非本機 http 與危險協議仍一律封鎖，Strava OAuth 維持專用授權視窗', () => {
+    expect(classifyWindowOpenUrl('http://127.0.0.1:3300/join/invite-123', 3650)).toBe('block');
+    expect(classifyWindowOpenUrl('http://192.168.1.10:3650/watch/watch-456', 3650)).toBe('block');
+    expect(classifyWindowOpenUrl('http://example.com/support#sup-789', 3650)).toBe('block');
+    expect(classifyWindowOpenUrl('javascript:alert(1)', 3650)).toBe('block');
+    expect(classifyWindowOpenUrl('file:///etc/passwd', 3650)).toBe('block');
+    expect(classifyWindowOpenUrl('https://www.strava.com/oauth/authorize?client_id=1', 3650)).toBe(
+      'open-strava-oauth',
+    );
   });
 });
 

@@ -1,12 +1,13 @@
 import Toybox.Lang;
 
 //! Compact in-memory state populated by GET API.riderDash(eventId).
-//! Retains at most DASH_CHAT_LIMIT (5) chat messages to stay well within 128 KB DataField RAM.
+//! Keep six across polls even though each dash response carries at most five.
 //! No WatchUi, Graphics, or Communications dependencies.
 class CgelDashChatItem {
     public var id as String;
     public var sentAtMs as Long;
     public var highlightUntilTickMs as Long;
+    public var kind as String;
     public var senderLabel as String;
     public var text as String;
     public var isMechanical as Boolean;
@@ -15,6 +16,7 @@ class CgelDashChatItem {
         id as String,
         sentAtMs as Long,
         highlightUntilTickMs as Long,
+        kind as String,
         senderLabel as String,
         text as String,
         isMechanical as Boolean
@@ -22,6 +24,7 @@ class CgelDashChatItem {
         self.id = id;
         self.sentAtMs = sentAtMs;
         self.highlightUntilTickMs = highlightUntilTickMs;
+        self.kind = kind;
         self.senderLabel = senderLabel;
         self.text = text;
         self.isMechanical = isMechanical;
@@ -33,7 +36,7 @@ class CgelDashChatItem {
 }
 
 class CgelDashState {
-    public const MAX_CHAT_ITEMS as Number = 5;
+    public const MAX_CHAT_ITEMS as Number = 6;
     public const CHAT_HIGHLIGHT_MS as Long = 30000l;
     private const INITIAL_RECENT_WINDOW_MS as Long = 60000l;
 
@@ -80,7 +83,7 @@ class CgelDashState {
         return _chat.size();
     }
 
-    //! Returns chat items ordered oldest -> newest (at most 5).
+    //! Returns chat items ordered oldest -> newest.
     public function getChatMessages() as Array<CgelDashChatItem> {
         return _chat;
     }
@@ -181,6 +184,7 @@ class CgelDashState {
                     idStr,
                     sentAtMs,
                     highlightUntil,
+                    kindObj instanceof String ? kindObj : "",
                     senderLabel,
                     textObj as String,
                     isMech

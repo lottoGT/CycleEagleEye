@@ -33,7 +33,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.cgel.karoo.BuildConfig
 import com.cgel.karoo.core.PairOutcome
-import com.cgel.karoo.core.QuickChat
 import com.cgel.karoo.core.ResumeOutcome
 import com.cgel.karoo.core.RideSessionController
 import com.cgel.karoo.core.RiderColors
@@ -101,10 +100,6 @@ class MainActivity : Activity() {
     internal lateinit var switchCodeInput: EditText
     internal lateinit var switchButton: android.widget.Button
     internal lateinit var switchMessage: TextView
-    private lateinit var customQuickSection: LinearLayout
-    private val customQuickInputs = mutableListOf<EditText>()
-    private val customQuickCurrentLabels = mutableListOf<TextView>()
-    private lateinit var customQuickSaveMessage: TextView
     private var defaultServerUrl: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -279,8 +274,6 @@ class MainActivity : Activity() {
         root.addView(pairedSection)
         root.addView(switchEventSection)
         root.addView(serverUrlSection)
-        customQuickSection = buildCustomQuickSection()
-        root.addView(customQuickSection)
 
         scrollView = ScrollView(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -302,75 +295,6 @@ class MainActivity : Activity() {
             ViewCompat.onApplyWindowInsets(view, insets)
         }
         render(graph.session.state.value, graph.session.shareMetricsPending.value, graph.showPois.value)
-    }
-
-    private fun buildCustomQuickSection(): LinearLayout {
-        val section = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-            ).apply { topMargin = dp(20) }
-        }
-        section.addView(label("自訂快速話（最多 ${QuickChat.CUSTOM_MAX_CHARS} 字）", 18f, bold = true))
-        section.addView(label("Karoo 綁按鍵時會顯示「自訂快速話 1～3」；留白後按儲存即清除。", 14f).apply {
-            setTextColor(Color.LTGRAY)
-        })
-
-        val saved = graph.customQuickChats.value
-        for (slot in 1..QuickChat.CUSTOM_SLOT_COUNT) {
-            section.addView(label("自訂快速話 $slot", 16f).apply {
-                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
-            })
-            val input = EditText(this).apply {
-                inputType = InputType.TYPE_CLASS_TEXT
-                imeOptions = EditorInfo.IME_ACTION_DONE
-                isSingleLine = true
-                filters = arrayOf(InputFilter.LengthFilter(QuickChat.CUSTOM_MAX_CHARS))
-                hint = "輸入自訂快速話 $slot"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                setTextColor(Color.WHITE)
-                setHintTextColor(Color.GRAY)
-                setText(saved.getOrElse(slot - 1) { "" })
-                minHeight = dp(56)
-                setOnEditorActionListener { _, actionId, _ ->
-                    if (actionId == EditorInfo.IME_ACTION_DONE) {
-                        saveCustomQuickChats()
-                        true
-                    } else {
-                        false
-                    }
-                }
-            }
-            val currentLabel = label("", 14f)
-            customQuickInputs += input
-            customQuickCurrentLabels += currentLabel
-            section.addView(input)
-            section.addView(currentLabel)
-        }
-
-        section.addView(bigButton("儲存自訂快速話") { saveCustomQuickChats() })
-        customQuickSaveMessage = label("", 14f).apply {
-            setTextColor(Color.rgb(74, 222, 128))
-        }
-        section.addView(customQuickSaveMessage)
-        renderCustomQuickLabels(saved)
-        return section
-    }
-
-    private fun saveCustomQuickChats() {
-        val saved = (1..QuickChat.CUSTOM_SLOT_COUNT).map { slot ->
-            val input = customQuickInputs[slot - 1]
-            val normalized = graph.setCustomQuickChat(slot, input.text.toString())
-            if (input.text.toString() != normalized) {
-                input.setText(normalized)
-            }
-            input.clearFocus()
-            normalized
-        }
-        renderCustomQuickLabels(saved)
-        customQuickSaveMessage.text = "已儲存自訂快速話"
-        hideKeyboard()
     }
 
     private fun focusedEditText(): EditText? =
@@ -413,7 +337,7 @@ class MainActivity : Activity() {
     }
 
     private fun allEditTexts(): List<EditText> =
-        listOf(urlInput, codeInput, switchCodeInput) + customQuickInputs
+        listOf(urlInput, codeInput, switchCodeInput)
 
     private fun isTouchInside(ev: MotionEvent, view: View): Boolean {
         if (!view.isShown) return false
@@ -463,20 +387,6 @@ class MainActivity : Activity() {
             editText.setText(value)
         } finally {
             suppressAutoSubmit = prev
-        }
-    }
-
-    private fun renderCustomQuickLabels(values: List<String>) {
-        for (i in customQuickCurrentLabels.indices) {
-            val text = values.getOrElse(i) { "" }
-            val label = customQuickCurrentLabels[i]
-            if (text.isEmpty()) {
-                label.setTextColor(Color.GRAY)
-                label.text = "目前內容：未設定"
-            } else {
-                label.setTextColor(Color.LTGRAY)
-                label.text = "目前內容：$text"
-            }
         }
     }
 
@@ -543,9 +453,6 @@ class MainActivity : Activity() {
                     Triple(s, pending, show)
                 }.collect { (s, pending, show) -> render(s, pending, show) }
             }
-            launch {
-                g.customQuickChats.collect { renderCustomQuickLabels(it) }
-            }
             // 「上次成功 N 秒前」每秒更新
             launch {
                 while (isActive) {
@@ -577,7 +484,6 @@ class MainActivity : Activity() {
         pairedSection.visibility = if (paired && !showSwitch) View.VISIBLE else View.GONE
         switchEventSection.visibility = if (showSwitch) View.VISIBLE else View.GONE
         serverUrlSection.visibility = if (hasDefaultServerUrl && !showSwitch) View.VISIBLE else View.GONE
-        customQuickSection.visibility = if (!showSwitch) View.VISIBLE else View.GONE
     }
 
     internal fun enterSwitchEventScreen() {

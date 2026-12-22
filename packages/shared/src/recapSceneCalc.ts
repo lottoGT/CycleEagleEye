@@ -567,7 +567,7 @@ export interface FeatureCandidate extends RecapSceneFeature {
 }
 
 const GENERIC_BUILDING_KINDS = new Set<RecapFeatureKind>(['house', 'apartment', 'shed']);
-const FAR_FEATURE_KINDS = new Set<RecapFeatureKind>(['peak', 'lighthouse', 'viewpoint', 'tower']);
+const FAR_FEATURE_KINDS = new Set<RecapFeatureKind>(['peak', 'lighthouse', 'viewpoint', 'tower', 'wind_turbine']);
 
 /** 周邊物件重要性分數：專屬素材 > 地標／燈塔 > 有名山峰 > 觀景點／高塔 > 店家廟宇 > 一般建物 */
 export function featureImportance(f: FeatureCandidate): number {
@@ -578,6 +578,12 @@ export function featureImportance(f: FeatureCandidate): number {
       return 920;
     case 'lighthouse':
       return 900;
+    case 'salt_pile':
+      return 880;
+    case 'wind_turbine':
+      return 660 + (f.heightM ? Math.min(30, f.heightM / 3) : 0) - Math.min(50, off / 100);
+    case 'aquaculture':
+      return 500 + (f.areaM2 ? Math.min(40, f.areaM2 / 2500) : 0) - Math.min(40, off / 15);
     case 'peak':
       return 760 + (f.name ? 110 : 0) + (f.eleM !== null ? Math.min(80, Math.max(0, f.eleM / 50)) : 0) - Math.min(60, off / 250);
     case 'viewpoint':

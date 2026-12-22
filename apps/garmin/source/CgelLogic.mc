@@ -31,7 +31,7 @@ module CgelLogic {
         CONFLICT_RIDER_FINISHED
     }
 
-    //! Trim leading and trailing ASCII whitespace.
+    //! Trim leading and trailing ASCII and full-width whitespace.
     function trimString(raw as String?) as String {
         if (raw == null) {
             return "";
@@ -52,28 +52,59 @@ module CgelLogic {
         if (start >= end) {
             return "";
         }
-        var sub = raw.substring(start, end);
-        return (sub != null) ? sub : "";
+        return joinChars(chars, start, end);
+    }
+
+    function joinChars(chars as Array<Char>, start as Number, end as Number) as String {
+        var out = "";
+        for (var i = start; i < end; i++) {
+            out += chars[i].toString();
+        }
+        return out;
     }
 
     function isWhitespace(c as Char) as Boolean {
-        return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+        return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c.toNumber() == 0x3000;
     }
 
-    //! Normalize server URL: trim, strip trailing slashes, require http:// or https:// + host.
+    function isHashSeparator(c as Char) as Boolean {
+        return c == '#' || c.toNumber() == 0xFF03;
+    }
+
+    function containsHash(raw as String?) as Boolean {
+        if (raw == null) {
+            return false;
+        }
+        var chars = raw.toCharArray();
+        for (var i = 0; i < chars.size(); i++) {
+            if (isHashSeparator(chars[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    //! Normalize server URL: trim, strip trailing slashes, reject whitespace or '#', require http:// or https:// + host.
     function normalizeServerUrl(raw as String?) as String? {
         var s = trimString(raw);
         if (s.length() == 0) {
             return null;
         }
-        while (s.length() > 0) {
-            var last = s.substring(s.length() - 1, s.length());
-            if (last != null && last.equals("/")) {
-                var trimmed = s.substring(0, s.length() - 1);
-                s = (trimmed != null) ? trimmed : "";
-            } else {
-                break;
+        var chars = s.toCharArray();
+        var end = chars.size();
+        while (end > 0 && chars[end - 1] == '/') {
+            end--;
+        }
+        if (end == 0) {
+            return null;
+        }
+        for (var i = 0; i < end; i++) {
+            if (isWhitespace(chars[i]) || isHashSeparator(chars[i])) {
+                return null;
             }
+        }
+        if (end < chars.size()) {
+            s = joinChars(chars, 0, end);
         }
         if (s.length() <= 7) {
             return null;
@@ -92,10 +123,10 @@ module CgelLogic {
     //! Normalize pairing code: trim whitespace, require exactly 6 ASCII digits.
     function normalizePairingCode(raw as String?) as String? {
         var s = trimString(raw);
-        if (s.length() != 6) {
+        var chars = s.toCharArray();
+        if (chars.size() != 6) {
             return null;
         }
-        var chars = s.toCharArray();
         for (var i = 0; i < 6; i++) {
             var c = chars[i];
             if (c < '0' || c > '9') {
@@ -103,6 +134,95 @@ module CgelLogic {
             }
         }
         return s;
+    }
+
+    //! Parsed Garmin setup code: "<serverUrl>#<6-digit pairingCode>".
+    class SetupCode {
+        public var serverUrl as String;
+        public var pairingCode as String;
+
+        public function initialize(serverUrl as String, pairingCode as String) {
+            self.serverUrl = serverUrl;
+            self.pairingCode = pairingCode;
+        }
+    }
+
+    //! Resolved serverUrl + pairingCode from the two settings fields.
+    class ResolvedSettings {
+        public var serverUrl as String?;
+        public var pairingCode as String?;
+        public var hasInvalidInput as Boolean;
+
+        public function initialize(
+            serverUrl as String?,
+            pairingCode as String?,
+            hasInvalidInput as Boolean
+        ) {
+            self.serverUrl = serverUrl;
+            self.pairingCode = pairingCode;
+            self.hasInvalidInput = hasInvalidInput;
+        }
+    }
+
+    //! Parse Garmin setup code "<origin>#<6-digit code>".
+    //! Tolerates surrounding whitespace, trailing slash before '#', and full-width '＃'.
+    function parseSetupCode(raw as String?) as SetupCode? {
+        var s = trimString(raw);
+        if (s.length() == 0) {
+            return null;
+        }
+        var chars = s.toCharArray();
+        var len = chars.size();
+        var hashIdx = -1;
+        for (var i = 0; i < len; i++) {
+            if (isHashSeparator(chars[i])) {
+                if (hashIdx != -1) {
+                    return null;
+                }
+                hashIdx = i;
+            }
+        }
+        if (hashIdx <= 0 || hashIdx >= len - 1) {
+            return null;
+        }
+        var urlPart = joinChars(chars, 0, hashIdx);
+        var codePart = joinChars(chars, hashIdx + 1, len);
+        var serverUrl = normalizeServerUrl(urlPart);
+        var pairingCode = normalizePairingCode(codePart);
+        if (serverUrl == null || pairingCode == null) {
+            return null;
+        }
+        return new SetupCode(serverUrl, pairingCode);
+    }
+
+    //! Resolve settings from serverUrl and pairingCode fields.
+    //! Setup codes in either field take precedence over legacy separate values.
+    function resolveSettings(rawServerUrl as String?, rawPairingCode as String?) as ResolvedSettings {
+        var codeSetup = parseSetupCode(rawPairingCode);
+        if (codeSetup != null) {
+            return new ResolvedSettings(codeSetup.serverUrl, codeSetup.pairingCode, false);
+        }
+
+        var serverSetup = parseSetupCode(rawServerUrl);
+        if (serverSetup != null) {
+            return new ResolvedSettings(serverSetup.serverUrl, serverSetup.pairingCode, false);
+        }
+
+        var trimmedServer = trimString(rawServerUrl);
+        var trimmedCode = trimString(rawPairingCode);
+        var normalizedUrl = normalizeServerUrl(trimmedServer);
+        var badServerSetup = containsHash(trimmedServer);
+
+        if (trimmedCode.length() == 0) {
+            return new ResolvedSettings(normalizedUrl, null, badServerSetup);
+        }
+
+        var normalizedCode = normalizePairingCode(trimmedCode);
+        if (normalizedCode == null) {
+            return new ResolvedSettings(normalizedUrl, null, true);
+        }
+
+        return new ResolvedSettings(normalizedUrl, normalizedCode, badServerSetup);
     }
 
     function buildPairUrl(serverUrl as String) as String {

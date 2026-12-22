@@ -4,27 +4,126 @@ import Toybox.Position;
 import Toybox.System;
 import Toybox.Test;
 
+// Simulator font metrics in LARGE, MEDIUM, SMALL, TINY, XTINY order.
+(:test)
+function testChatLayout(logger as Test.Logger) as Boolean {
+    var heights = [43, 29, 25, 22, 15] as Array<Number>;
+    var widths = [43, 29, 25, 22, 15] as Array<Number>;
+    var banner = heights[4] + 3;
+    var plan = CgelDashLogic.chatLayout(246, 322 / 2 - banner, false, 6, heights, widths);
+    Test.assertEqualMessage(3, plan.rows, "530 combined with refresh banner");
+    Test.assertEqual(1, plan.body);
+    Test.assertEqual(4, plan.meta);
+    Test.assert(widths[plan.body] * 8 <= 246 - CgelDashLogic.CHAT_INSET);
+    Test.assert(plan.rows * (plan.overhead + heights[plan.body]) <= 322 / 2 - banner);
+    plan = CgelDashLogic.chatLayout(246, 322 * 3 / 4 - banner, true, 6, heights, widths);
+    Test.assertEqualMessage(4, plan.rows, "530 chat");
+    Test.assertEqual(1, plan.body);
+    Test.assertEqual(3, plan.meta);
+    // A connection alert leaves 134 px after the half dashboard and banner.
+    plan = CgelDashLogic.chatLayout(246, 134, false, 6, heights, widths);
+    Test.assertEqual(3, plan.rows);
+    Test.assertEqual(2, plan.body);
+    Test.assertEqual(0, CgelDashLogic.chatLayout(246, 143, false, 0, heights, widths).rows);
+    Test.assertEqual(2, CgelDashLogic.chatLayout(246, 143, false, 2, heights, widths).rows);
+    plan = CgelDashLogic.chatLayout(122, 30, true, 6, heights, widths);
+    Test.assertEqual(1, plan.rows);
+    Test.assertEqual(0, plan.overhead);
+
+    heights = [41, 25, 22, 19, 15] as Array<Number>;
+    widths = [28, 17, 15, 13, 10] as Array<Number>;
+    plan = CgelDashLogic.chatLayout(246, 322 / 2, false, 6, heights, widths);
+    Test.assertEqualMessage(3, plan.rows, "540 combined");
+    Test.assertEqual(1, plan.body);
+    plan = CgelDashLogic.chatLayout(246, 322 * 3 / 4, true, 6, heights, widths);
+    Test.assertEqualMessage(4, plan.rows, "540 chat");
+    Test.assertEqual(0, plan.body);
+
+    heights = [49, 31, 26, 24, 18] as Array<Number>;
+    widths = [33, 21, 18, 16, 12] as Array<Number>;
+    plan = CgelDashLogic.chatLayout(282, 470 / 2, false, 6, heights, widths);
+    Test.assertEqualMessage(4, plan.rows, "1040 combined");
+    Test.assertEqual(1, plan.body);
+    plan = CgelDashLogic.chatLayout(282, 470 * 3 / 4, true, 6, heights, widths);
+    Test.assertEqualMessage(6, plan.rows, "1040 chat");
+    Test.assertEqual(1, plan.body);
+    Test.assert(plan.rows * (plan.overhead + heights[plan.body]) <= 470 * 3 / 4);
+
+    heights = [61, 38, 33, 28, 21] as Array<Number>;
+    widths = [34, 21, 19, 16, 12] as Array<Number>;
+    plan = CgelDashLogic.chatLayout(480, 800 / 2, false, 6, heights, widths);
+    Test.assertEqualMessage(4, plan.rows, "1050 combined");
+    Test.assertEqual(0, plan.body);
+    plan = CgelDashLogic.chatLayout(480, 800 * 3 / 4, true, 6, heights, widths);
+    Test.assertEqualMessage(6, plan.rows, "1050 chat");
+    Test.assertEqual(0, plan.body);
+
+    Test.assertEqual(1, CgelDashLogic.chatLineLimit(24, 25, true));
+    Test.assertEqual(2, CgelDashLogic.chatLineLimit(25, 25, true));
+    Test.assertEqual(3, CgelDashLogic.chatLineLimit(50, 25, true));
+    Test.assertEqual(2, CgelDashLogic.chatLineLimit(50, 25, false));
+    return true;
+}
+
 //! Connect IQ (:test) unit tests for dashboard logic, 3s power, 90s power trace, lap NP,
 //! lap time, grade estimation, relative wind, layout switching, alerts, riderDash polling, and worst-case memory.
 
 (:test)
 function testLayoutModeAndFormatting(logger as Test.Logger) as Boolean {
+    Test.assertEqual(0, CgelDashLogic.resolveLayoutSetting(null, null));
+    Test.assertEqual(0, CgelDashLogic.resolveLayoutSetting(0, 0));
+    Test.assertEqual(2, CgelDashLogic.resolveLayoutSetting(0, 1));
+    Test.assertEqual(2, CgelDashLogic.resolveLayoutSetting(null, "blank"));
+    Test.assertEqual(1, CgelDashLogic.resolveLayoutSetting(1, 1));
+    Test.assertEqual(2, CgelDashLogic.resolveLayoutSetting(2, 0));
+    Test.assertEqual(3, CgelDashLogic.resolveLayoutSetting(3, 0));
+    Test.assertEqual(3, CgelDashLogic.resolveLayoutSetting(3, 1));
+    Test.assertEqual(CgelDashLogic.LAYOUT_ZOOM_DASH, CgelDashLogic.determineLayoutMode(246, 160, 322, CgelDashLogic.MODE_ZOOM_DASH));
+    Test.assertEqual(CgelDashLogic.LAYOUT_ZOOM_DASH, CgelDashLogic.determineLayoutMode(282, 234, 470, CgelDashLogic.MODE_ZOOM_DASH));
+    Test.assertEqual(CgelDashLogic.LAYOUT_ZOOM_DASH, CgelDashLogic.determineLayoutMode(246, 322, 322, CgelDashLogic.MODE_ZOOM_DASH));
+    Test.assertEqual(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(246, 119, 322, CgelDashLogic.MODE_ZOOM_DASH));
+    Test.assertEqual(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(159, 160, 322, CgelDashLogic.MODE_ZOOM_DASH));
+    Test.assertEqual(160, CgelDashLogic.dashboardHeight(CgelDashLogic.LAYOUT_ZOOM_DASH, 160));
+
+    // Zoom-power dashboard partition & graceful degradation
+    var zp540 = CgelDashLogic.zoomDashLayout(246, 160);
+    Test.assertMessage(zp540.showRightCol, "540 half shows right col");
+    Test.assertEqualMessage(2, zp540.gridRows, "540 half shows 2x2 grid");
+    Test.assertEqualMessage(246, zp540.leftW + zp540.rightW, "540 partition sums to width");
+    Test.assertMessage(zp540.leftW > zp540.rightW * 2, "left ~3/4, right ~1/4");
+    var zpNarrow = CgelDashLogic.zoomDashLayout(180, 160);
+    Test.assertMessage(!zpNarrow.showRightCol, "narrow field drops right col");
+    Test.assertEqualMessage(180, zpNarrow.leftW, "narrow field gives full width to left");
+    Test.assertEqualMessage(2, zpNarrow.gridRows, "narrow field tall enough keeps 2 rows");
+    var zpShort = CgelDashLogic.zoomDashLayout(246, 128);
+    Test.assertMessage(zpShort.showRightCol, "short wide field keeps right col");
+    Test.assertEqualMessage(1, zpShort.gridRows, "short field degrades to 1 row (SPD+DIST)");
+    var zpNarrowShort = CgelDashLogic.zoomDashLayout(180, 128);
+    Test.assertMessage(!zpNarrowShort.showRightCol && zpNarrowShort.gridRows == 1, "narrow+short drops right col and row 2");
+    Test.assertEqual(CgelDashLogic.LAYOUT_COMBINED, CgelDashLogic.determineLayoutMode(246, 322, 322, 0));
+    Test.assertEqual(161, CgelDashLogic.dashboardHeight(CgelDashLogic.LAYOUT_COMBINED, 322));
+    Test.assertEqual(120, CgelDashLogic.dashboardHeight(CgelDashLogic.LAYOUT_COMBINED, 200));
+    Test.assertEqual(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(246, 160, 322, 0));
+    Test.assertEqual(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(246, 79, 322, 0));
+    Test.assertEqual(CgelDashLogic.LAYOUT_CHAT, CgelDashLogic.determineLayoutMode(122, 63, 322, 1));
+    Test.assertEqual(0, CgelDashLogic.dashboardHeight(CgelDashLogic.LAYOUT_CHAT, 63));
+
     // edge540 (246x322)
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(246, 322, 322), "edge540 full");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(246, 160, 322), "edge540 half");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(246, 106, 322), "edge540 3-field compact");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(122, 63, 322), "edge540 small tile compact");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(246, 322, 322, CgelDashLogic.MODE_DASHBOARD), "edge540 full");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(246, 160, 322, CgelDashLogic.MODE_DASHBOARD), "edge540 half");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(246, 106, 322, CgelDashLogic.MODE_DASHBOARD), "edge540 3-field compact");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(122, 63, 322, CgelDashLogic.MODE_DASHBOARD), "edge540 small tile compact");
 
     // edge1040 (282x470)
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(282, 470, 470), "edge1040 full");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(282, 234, 470), "edge1040 half");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(282, 116, 470), "edge1040 compact");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(282, 470, 470, CgelDashLogic.MODE_DASHBOARD), "edge1040 full");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(282, 234, 470, CgelDashLogic.MODE_DASHBOARD), "edge1040 half");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_COMPACT, CgelDashLogic.determineLayoutMode(282, 116, 470, CgelDashLogic.MODE_DASHBOARD), "edge1040 compact");
 
     // edge1050 (480x800)
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(480, 800, 800), "edge1050 full");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(480, 399, 800), "edge1050 half");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(480, 600, 800), "exact 75% is full");
-    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(480, 599, 800), "below 75% is half");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(480, 800, 800, CgelDashLogic.MODE_DASHBOARD), "edge1050 full");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(480, 399, 800, CgelDashLogic.MODE_DASHBOARD), "edge1050 half");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_FULL, CgelDashLogic.determineLayoutMode(480, 600, 800, CgelDashLogic.MODE_DASHBOARD), "exact 75% is full");
+    Test.assertEqualMessage(CgelDashLogic.LAYOUT_HALF, CgelDashLogic.determineLayoutMode(480, 599, 800, CgelDashLogic.MODE_DASHBOARD), "below 75% is half");
 
     // Formatting
     Test.assertEqualMessage("1:23:45", CgelDashLogic.formatTimerHms(5025000), "timer H:MM:SS");
@@ -419,6 +518,7 @@ function testRiderDashPollingSingleFlightChatAndTimeUpdate(logger as Test.Logger
     Test.assertEqualMessage(260, dash.ftpW, "ftpW from riderDash");
     Test.assertEqualMessage("leader", dash.gapTo, "gapTo leader");
     Test.assertEqualMessage(2, dash.getChatCount(), "2 chat items");
+    Test.assertEqual("host", dash.getChatMessages()[0].kind);
     Test.assertEqualMessage("小美（觀戰）", dash.getChatMessages()[1].senderLabel, "spectator label");
     Test.assertMessage(dash.getChatMessages()[1].isHighlighted(44000l), "highlighted within 30s");
     Test.assertMessage(!dash.getChatMessages()[1].isHighlighted(46000l), "highlight expires after 30s");
@@ -451,14 +551,15 @@ function testRiderDashPollingSingleFlightChatAndTimeUpdate(logger as Test.Logger
             { "id" => "c3", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "阿明", "text" => "m3", "quickId" => null },
             { "id" => "c4", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "阿明", "text" => "m4", "quickId" => null },
             { "id" => "c5", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "阿明", "text" => "m5", "quickId" => null },
-            { "id" => "c6", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "阿明", "text" => "機械故障了", "quickId" => "mechanical" }
+            { "id" => "c6", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "阿明", "text" => "m6", "quickId" => null },
+            { "id" => "c7", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "阿明", "text" => "機械故障了", "quickId" => "mechanical" }
         ]
     } as Dictionary<Object, Object>);
 
-    // Chat capped at 5 (c2..c6), pairing startsAt updated & persisted, status becomes waiting start
-    Test.assertEqualMessage(5, dash.getChatCount(), "chat capped at 5");
+    // Chat capped at 6 across two polls (c2..c7), pairing startsAt updated & persisted, status becomes waiting start
+    Test.assertEqualMessage(6, dash.getChatCount(), "chat capped at 6");
     Test.assertEqualMessage("c2", dash.getChatMessages()[0].id, "oldest retained is c2");
-    Test.assertMessage(dash.getChatMessages()[4].isMechanical, "mechanical flagged");
+    Test.assertMessage(dash.getChatMessages()[5].isMechanical, "mechanical flagged");
     var savedPairing = store.pairing;
     Test.assertMessage(savedPairing != null && savedPairing.startsAtMs == newStartsAt, "startsAt persisted");
     Test.assertEqualMessage(CgelSession.STATUS_WAITING_START, session.getStatusKind(), "status updated to waiting start");
@@ -493,7 +594,7 @@ function testDashboardWorstCaseMemoryAndRender(logger as Test.Logger) as Boolean
     session.syncSettings("https://ride.example.com", "123456");
     http.respondLast(200, TestClock.makePairResponseDict("evt_mem", "tok_mem", startsAt, endsAt, "live"));
 
-    // Populate 5 max-length (60-char) chat messages + full dash state
+    // Populate 6 max-length (60-char) chat messages + full dash state
     var longMsg = "這是一則六十個字元的測試聊天訊息用來驗證車錶儀表板在最壞情況下的記憶體用量是否維持在安全範圍內喔喔喔喔喔喔喔喔喔喔喔喔";
     session.onDashTick(1000l);
     http.respondLast(200, {
@@ -513,6 +614,7 @@ function testDashboardWorstCaseMemoryAndRender(logger as Test.Logger) as Boolean
             { "id" => "m2", "sentAt" => clock.nowMs, "kind" => "spectator", "nickname" => "觀戰親友二號", "text" => longMsg, "quickId" => null },
             { "id" => "m3", "sentAt" => clock.nowMs, "kind" => "host", "nickname" => "主辦人", "text" => longMsg, "quickId" => null },
             { "id" => "m4", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "車手四號", "text" => longMsg, "quickId" => null },
+            { "id" => "m6", "sentAt" => clock.nowMs, "kind" => "support", "nickname" => "補給車", "text" => longMsg, "quickId" => null },
             { "id" => "m5", "sentAt" => clock.nowMs, "kind" => "rider", "nickname" => "車手五號", "text" => longMsg, "quickId" => "mechanical" }
         ]
     } as Dictionary<Object, Object>);
@@ -539,7 +641,7 @@ function testDashboardWorstCaseMemoryAndRender(logger as Test.Logger) as Boolean
     session.onComputeTick(800000l, true, new CgelFix(24.17d, 120.69d, Position.QUALITY_GOOD), 400.0f, 8.5f, 1.2f, 155, 245, 88);
 
     // Instantiate real view with 90s power trace populated + measure runtime delta
-    var view = new GodEyeRiderView(session, CgelDashLogic.BOTTOM_MODE_CHAT);
+    var view = new GodEyeRiderView(session, CgelDashLogic.MODE_COMBINED);
     view.setTestSensors(162, 88, 42700.0f, 28.4f / 3.6f, 0.0f, 6.5f, 250);
     var pm = view.getPowerMetrics();
     pm.onTimerStart();
@@ -555,24 +657,34 @@ function testDashboardWorstCaseMemoryAndRender(logger as Test.Logger) as Boolean
         "B (testVmUsed=" + stats.usedMemory.toString() + "B)"
     );
 
-    // Exercise all layouts (full light/dark, half, compact, blank bottom, no-FTP, no-power)
+    // Exercise all layouts (full light/dark, half, compact, chat only, dashboard only, zoom dash, no-FTP, no-power)
     var ds = System.getDeviceSettings();
     var sw = ds.screenWidth;
     var sh = ds.screenHeight;
     DashboardRenderTest.draw(view, sw, sh, sh, 90000l);
     DashboardRenderTest.draw(view, sw, (sh / 2) - 1, sh, 90000l);
     DashboardRenderTest.draw(view, sw, 79, sh, 90000l);
-    view.setBottomMode(CgelDashLogic.BOTTOM_MODE_BLANK);
+    view.setLayoutMode(CgelDashLogic.MODE_CHAT);
+    DashboardRenderTest.draw(view, sw, (sh * 3) / 4, sh, 90000l);
+    DashboardRenderTest.draw(view, 122, 63, sh, 90000l);
+    view.setLayoutMode(CgelDashLogic.MODE_DASHBOARD);
     DashboardRenderTest.draw(view, sw, sh, sh, 90000l);
+    view.setLayoutMode(CgelDashLogic.MODE_ZOOM_DASH);
+    DashboardRenderTest.draw(view, sw, sh / 2, sh, 90000l);
+    DashboardRenderTest.draw(view, 180, 128, sh, 90000l);
     // No FTP (no zones)
     view.setTestSensors(162, 88, 42700.0f, 28.4f / 3.6f, 0.0f, 6.5f, null);
+    DashboardRenderTest.draw(view, sw, sh / 2, sh, 90000l);
+    view.setLayoutMode(CgelDashLogic.MODE_DASHBOARD);
     DashboardRenderTest.draw(view, sw, sh, sh, 90000l);
     // No power (power disconnected)
     pm.onTimerReset();
     view.setTestSensors(162, 88, 42700.0f, 28.4f / 3.6f, 0.0f, 6.5f, 250);
     DashboardRenderTest.draw(view, sw, sh, sh, 90000l);
+    view.setLayoutMode(CgelDashLogic.MODE_ZOOM_DASH);
+    DashboardRenderTest.draw(view, sw, sh / 2, sh, 90000l);
 
-    // Heap delta of full session + 240 queue + 25-item upload batch + 5x60-char chats + 90s trace + view must stay under 64 KB
+    // Heap delta of full session + 240 queue + 25-item upload batch + 6x60-char chats + 90s trace + view must stay under 64 KB
     Test.assertMessage(heapDelta < 65536, "worst-case runtime heap delta must stay under 64KB");
     return true;
 }
@@ -780,4 +892,176 @@ class DashboardRenderTest {
         view.renderDashboard(dc, w, h, sh, Graphics.COLOR_BLACK, tickMs);
         System.println("Rendered " + w + "x" + h + " light/dark");
     }
+}
+
+// Duck-typed Activity.Info for exercising the actual DataField.compute path.
+(:test)
+class LayoutActivity {
+    public var timerState as Number = Toybox.Activity.TIMER_STATE_ON;
+    public var timerTime as Number = 1000;
+    public var currentLocation as Position.Location;
+    public var currentLocationAccuracy as Number = Position.QUALITY_GOOD;
+    public var currentHeartRate as Number = 150;
+    public var currentCadence as Number = 90;
+    public var currentPower as Number = 220;
+    public var currentHeading as Float = 0.0f;
+    public var currentSpeed as Float = 8.0f;
+    public var elapsedDistance as Float = 100.0f;
+    public var altitude as Float = 110.0f;
+
+    public function initialize() {
+        currentLocation = new Position.Location({:latitude => 24.1d, :longitude => 120.6d, :format => :degrees});
+    }
+}
+
+(:test)
+class LayoutUpload {
+    (:ciq3)
+    static function client() as MockBackgroundHttpClient {
+        return new MockBackgroundHttpClient();
+    }
+
+    (:modern)
+    static function client() as MockHttpClient {
+        return new MockHttpClient();
+    }
+
+    (:ciq3)
+    static function accept(http as MockBackgroundHttpClient, response as Dictionary<Object, Object>) as Void {
+        http.respondLast(200, response, null, null);
+    }
+
+    (:modern)
+    static function accept(http as MockHttpClient, response as Dictionary<Object, Object>) as Void {
+        http.respondLast(200, response);
+    }
+}
+
+(:test)
+function testZoomedPowerTraceAutoScale(logger as Test.Logger) as Boolean {
+    var ftp = 200; // Z1 <110, Z2 110..150, Z3 150..180, Z4 180..210, Z5 210..240, Z6 240..300, Z7 300..400
+
+    // (a) All 90s in Z2 -> range is Z2 only [110..150], fills full Y axis 0..1
+    var allZ2 = new Array<Number?>[90];
+    for (var i = 0; i < 90; i++) {
+        allZ2[i] = (i % 3 == 0) ? 110 : ((i % 3 == 1) ? 130 : 148);
+    }
+    var rZ2 = CgelDashLogic.computeZoomedPowerTrace(allZ2, ftp);
+    Test.assertMessage(rZ2.range.hasSamples && rZ2.range.hasZones, "all Z2 has samples and zones");
+    Test.assertEqualMessage(2, rZ2.range.minZone, "all Z2 minZone=2");
+    Test.assertEqualMessage(2, rZ2.range.maxZone, "all Z2 maxZone=2");
+    assertFloatNear(110.0f, rZ2.range.minWatts, "all Z2 minWatts=110");
+    assertFloatNear(150.0f, rZ2.range.maxWatts, "all Z2 maxWatts=150");
+    assertFloatNear(0.0f, rZ2.fractions[0], "110W at bottom of Z2");
+    assertFloatNear(0.5f, rZ2.fractions[1], "130W at middle of Z2");
+    assertFloatNear(0.95f, rZ2.fractions[2], "148W near top of Z2");
+    Test.assertEqualMessage(2, rZ2.zones[1], "zone[1]=2");
+
+    // (b) Z2 with a Z4 surge in the middle -> range Z2..Z4 (3 equal bands: Z2, Z3, Z4)
+    var withZ4 = new Array<Number?>[90];
+    for (var j = 0; j < 90; j++) {
+        withZ4[j] = (j >= 40 && j < 50) ? 195 : 130;
+    }
+    var rZ24 = CgelDashLogic.computeZoomedPowerTrace(withZ4, ftp);
+    Test.assertEqualMessage(2, rZ24.range.minZone, "Z2+Z4 minZone=2");
+    Test.assertEqualMessage(4, rZ24.range.maxZone, "Z2+Z4 maxZone=4");
+    assertFloatNear(110.0f, rZ24.range.minWatts, "Z2+Z4 minWatts=110");
+    assertFloatNear(210.0f, rZ24.range.maxWatts, "Z2+Z4 maxWatts=210");
+    assertFloatNear(0.5f / 3.0f, rZ24.fractions[0], "130W at midpoint of Z2 band (0.5/3)");
+    assertFloatNear(2.5f / 3.0f, rZ24.fractions[45], "195W at midpoint of Z4 band (2.5/3)");
+    Test.assertEqualMessage(4, rZ24.zones[45], "zone[45]=4");
+
+    // (c) Z4 shifts out of 90s ring buffer -> zooms back to Z2 only
+    var buf = new CgelPowerTraceBuffer();
+    for (var s = 1; s <= 10; s++) {
+        buf.add(195, s.toLong() * 1000l); // Z4 at sec 1..10
+    }
+    for (var s2 = 11; s2 <= 99; s2++) {
+        buf.add(130, s2.toLong() * 1000l); // Z2 at sec 11..99
+    }
+    // At sec 99, window is sec 10..99 -> sec 10 (195W Z4) is STILL at slot 0!
+    var seq99 = new Array<Number?>[90];
+    var end99 = buf.resolveEndSec(99000l);
+    for (var k = 0; k < 90; k++) {
+        seq99[k] = buf.getSampleAt(end99, k);
+    }
+    var rBeforeOut = CgelDashLogic.computeZoomedPowerTrace(seq99, ftp);
+    Test.assertEqualMessage(2, rBeforeOut.range.minZone, "at 99s Z4 still in window min=2");
+    Test.assertEqualMessage(4, rBeforeOut.range.maxZone, "at 99s Z4 still in window max=4");
+
+    // Push sec 100 (130W Z2) -> window is sec 11..100 -> Z4 just shifted out!
+    buf.add(130, 100000l);
+    var seq100 = new Array<Number?>[90];
+    var end100 = buf.resolveEndSec(100000l);
+    for (var k2 = 0; k2 < 90; k2++) {
+        seq100[k2] = buf.getSampleAt(end100, k2);
+    }
+    var rAfterOut = CgelDashLogic.computeZoomedPowerTrace(seq100, ftp);
+    Test.assertEqualMessage(2, rAfterOut.range.minZone, "at 100s Z4 exited -> min=2");
+    Test.assertEqualMessage(2, rAfterOut.range.maxZone, "at 100s Z4 exited -> max=2");
+    assertFloatNear(0.5f, rAfterOut.fractions[89], "zoomed back to Z2 midpoint 0.5");
+
+    // (d) No FTP -> linear auto-scale, no zones (never fabricates FTP)
+    var rNoFtp = CgelDashLogic.computeZoomedPowerTrace(withZ4, null);
+    Test.assertMessage(rNoFtp.range.hasSamples && !rNoFtp.range.hasZones, "no FTP -> linear mode");
+    Test.assertMessage(rNoFtp.range.minZone == null && rNoFtp.range.maxZone == null, "no FTP -> null zones");
+    assertFloatNear(0.0f, rNoFtp.range.minWatts, "no FTP minWatts=0");
+    assertFloatNear(195.0f * 1.15f, rNoFtp.range.maxWatts, "no FTP maxWatts=195*1.15");
+    assertFloatNear(195.0f / (195.0f * 1.15f), rNoFtp.fractions[45], "no FTP linear fraction");
+    Test.assertMessage(rNoFtp.zones[45] == null, "no FTP sample zone is null");
+
+    // (e) Window with null seconds (power dropouts) & all-null window
+    var withNulls = new Array<Number?>[90];
+    for (var m = 0; m < 90; m++) {
+        if (m >= 20 && m < 35) {
+            withNulls[m] = null;
+        } else {
+            withNulls[m] = (m == 60) ? 165 : 130; // Z2 & Z3
+        }
+    }
+    var rNulls = CgelDashLogic.computeZoomedPowerTrace(withNulls, ftp);
+    Test.assertEqualMessage(2, rNulls.range.minZone, "nulls ignored -> minZone=2");
+    Test.assertEqualMessage(3, rNulls.range.maxZone, "nulls ignored -> maxZone=3");
+    Test.assertMessage(rNulls.fractions[25] == null && rNulls.zones[25] == null, "null second stays null");
+    assertFloatNear(0.25f, rNulls.fractions[0], "Z2 mid in Z2..Z3 = 0.5/2");
+    assertFloatNear(0.75f, rNulls.fractions[60], "Z3 mid in Z2..Z3 = 1.5/2");
+
+    var allNull = new Array<Number?>[90];
+    var rEmpty = CgelDashLogic.computeZoomedPowerTrace(allNull, ftp);
+    Test.assertMessage(!rEmpty.range.hasSamples, "all-null -> hasSamples=false");
+    Test.assertMessage(rEmpty.fractions[0] == null, "all-null -> fractions[0] null");
+
+    // (f) Z1 bottom=0W and Z7 top=TRACE_MAX_RATIO*FTP (clamped)
+    var extreme = [0, 500] as Array<Number?>;
+    var rExt = CgelDashLogic.computeZoomedPowerTrace(extreme, ftp);
+    Test.assertEqualMessage(1, rExt.range.minZone, "0W -> Z1");
+    Test.assertEqualMessage(7, rExt.range.maxZone, "500W -> Z7");
+    assertFloatNear(0.0f, rExt.range.minWatts, "Z1 lower bound = 0W");
+    assertFloatNear(400.0f, rExt.range.maxWatts, "Z7 upper bound = 200% FTP");
+    assertFloatNear(0.0f, rExt.fractions[0], "0W -> 0.0");
+    assertFloatNear(1.0f, rExt.fractions[1], "500W -> clamped 1.0");
+    return true;
+}
+
+(:test)
+function testTelemetryInEveryLayout(logger as Test.Logger) as Boolean {
+    var start = 1796263200000l;
+    var clock = new TestClock(start + 10000l);
+    var info = new LayoutActivity() as Object;
+    for (var mode = 0; mode < 4; mode++) {
+        var http = LayoutUpload.client();
+        var session = new CgelSession(new MockStore(), http, clock.method(:getNowMs), clock.method(:isPhoneConnected), null);
+        session.syncSettings("https://ride.example.com", "123456");
+        LayoutUpload.accept(http, TestClock.makePairResponseDict("layout", "tok", start, start + 7200000l, "live"));
+        var view = new GodEyeRiderView(session, mode);
+        view.compute(info as Toybox.Activity.Info);
+        Test.assertEqual(2, http.requests.size());
+        Test.assertEqual("POST", http.requests[1].method);
+        Test.assertEqual(1, (http.requests[1].body["reports"] as Array).size());
+        view.setLayoutMode((mode + 1) % 4);
+        Test.assertEqual(1, session.getQueuedCount());
+        LayoutUpload.accept(http, { "accepted" => 1, "status" => "live" } as Dictionary<Object, Object>);
+        Test.assertEqual(0, session.getQueuedCount());
+    }
+    return true;
 }

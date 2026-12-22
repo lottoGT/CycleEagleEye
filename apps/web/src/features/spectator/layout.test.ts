@@ -2,11 +2,22 @@ import { showMobileRanking } from './MobileRanking.js';
 import { describe, expect, it } from 'vitest';
 import {
   CCTV_STATE_STORAGE_KEY,
+  WAR_ROOM_CHAT_COLLAPSED_STORAGE_KEY,
+  WAR_ROOM_CHAT_DEFAULT_VIEWPORT_RATIO,
+  WAR_ROOM_CHAT_HEIGHT_MAX_PX,
+  WAR_ROOM_CHAT_HEIGHT_MIN_PX,
+  WAR_ROOM_CHAT_HEIGHT_STORAGE_KEY,
+  WAR_ROOM_CHAT_MAX_VIEWPORT_RATIO,
   clampPortraitRatio,
+  clampWarRoomChatHeight,
   cyclePortraitSplit,
+  defaultWarRoomChatHeight,
+  isWarRoomViewport,
   loadLandscapeCctvState,
   loadPortraitRatio,
   loadPortraitSplitState,
+  loadWarRoomChatCollapsed,
+  loadWarRoomChatHeight,
   parseLandscapeCctvState,
   parsePortraitRatio,
   parsePortraitSplitState,
@@ -17,9 +28,12 @@ import {
   PORTRAIT_SPLIT_STORAGE_KEY,
   portraitSplitToRatio,
   resolveBroadcastLayout,
+  resolveSpectatorChatSendCred,
   saveLandscapeCctvState,
   savePortraitRatio,
   savePortraitSplitState,
+  saveWarRoomChatCollapsed,
+  saveWarRoomChatHeight,
   shouldShowHomeScreenHint,
   shouldSnapPortraitSplit,
   snapPortraitSplit,
@@ -44,10 +58,12 @@ describe('resolveBroadcastLayout', () => {
     expect(resolveBroadcastLayout({ width: 390, height: 844 })).toEqual({
       layout: 'portrait',
       compactLandscape: false,
+      warRoom: false,
     });
     expect(resolveBroadcastLayout({ width: 430, height: 932 })).toEqual({
       layout: 'portrait',
       compactLandscape: false,
+      warRoom: false,
     });
   });
 
@@ -55,30 +71,150 @@ describe('resolveBroadcastLayout', () => {
     expect(resolveBroadcastLayout({ width: 844, height: 390 })).toEqual({
       layout: 'landscape',
       compactLandscape: true,
+      warRoom: false,
     });
     expect(resolveBroadcastLayout({ width: 844, height: 330 })).toEqual({
       layout: 'landscape',
       compactLandscape: true,
+      warRoom: false,
     });
     expect(resolveBroadcastLayout({ width: 667, height: 375 })).toEqual({
       layout: 'landscape',
       compactLandscape: true,
+      warRoom: false,
     });
   });
 
-  it('always uses non-compact landscape on tablets and desktops regardless of aspect ratio', () => {
+  it('uses non-compact non-war-room landscape on tablets and narrower desktops', () => {
     expect(resolveBroadcastLayout({ width: 768, height: 1024 })).toEqual({
       layout: 'landscape',
       compactLandscape: false,
+      warRoom: false,
     });
     expect(resolveBroadcastLayout({ width: 1024, height: 768 })).toEqual({
       layout: 'landscape',
       compactLandscape: false,
+      warRoom: false,
+    });
+    expect(resolveBroadcastLayout({ width: 1199, height: 800 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: false,
+      warRoom: false,
+    });
+  });
+
+  it('enables war-room mode on wide landscape desktops (1280x800, 1440x900, 1920x1080)', () => {
+    expect(resolveBroadcastLayout({ width: 1200, height: 800 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: false,
+      warRoom: true,
+    });
+    expect(resolveBroadcastLayout({ width: 1280, height: 800 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: false,
+      warRoom: true,
     });
     expect(resolveBroadcastLayout({ width: 1440, height: 900 })).toEqual({
       layout: 'landscape',
       compactLandscape: false,
+      warRoom: true,
     });
+    expect(resolveBroadcastLayout({ width: 1920, height: 1080 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: false,
+      warRoom: true,
+    });
+  });
+
+  it('does not enable war-room mode on wide portrait displays or ultra-short windows', () => {
+    expect(resolveBroadcastLayout({ width: 1200, height: 1600 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: false,
+      warRoom: false,
+    });
+    expect(resolveBroadcastLayout({ width: 1200, height: 1200 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: false,
+      warRoom: false,
+    });
+    expect(resolveBroadcastLayout({ width: 1440, height: 480 })).toEqual({
+      layout: 'landscape',
+      compactLandscape: true,
+      warRoom: false,
+    });
+    expect(isWarRoomViewport({ width: Number.NaN, height: 900 })).toBe(false);
+  });
+});
+
+describe('war-room chat dock height & collapse persistence', () => {
+  it('computes proportional default heights (>= 30% viewport height) and clamps within safe bounds', () => {
+    expect(WAR_ROOM_CHAT_DEFAULT_VIEWPORT_RATIO).toBeGreaterThanOrEqual(0.3);
+    expect(defaultWarRoomChatHeight(800)).toBe(248);
+    expect(defaultWarRoomChatHeight(900)).toBe(279);
+    expect(defaultWarRoomChatHeight(1080)).toBe(335);
+    expect(defaultWarRoomChatHeight(800) / 800).toBeGreaterThanOrEqual(0.3);
+    expect(defaultWarRoomChatHeight(900) / 900).toBeGreaterThanOrEqual(0.3);
+    expect(defaultWarRoomChatHeight(1080) / 1080).toBeGreaterThanOrEqual(0.3);
+
+    expect(clampWarRoomChatHeight(50, 900)).toBe(WAR_ROOM_CHAT_HEIGHT_MIN_PX);
+    expect(clampWarRoomChatHeight(900, 1080)).toBe(WAR_ROOM_CHAT_HEIGHT_MAX_PX);
+    expect(clampWarRoomChatHeight(520, 700)).toBe(Math.floor(700 * WAR_ROOM_CHAT_MAX_VIEWPORT_RATIO));
+    expect(clampWarRoomChatHeight(300, 900)).toBe(300);
+  });
+
+  it('saves and loads war-room chat dock height and collapsed state', () => {
+    const store = memoryStorage();
+    expect(loadWarRoomChatHeight(900, store)).toBe(279);
+    saveWarRoomChatHeight(320, store);
+    expect(store.getItem(WAR_ROOM_CHAT_HEIGHT_STORAGE_KEY)).toBe('320');
+    expect(loadWarRoomChatHeight(900, store)).toBe(320);
+
+    expect(loadWarRoomChatCollapsed(store)).toBe(false);
+    saveWarRoomChatCollapsed(true, store);
+    expect(store.getItem(WAR_ROOM_CHAT_COLLAPSED_STORAGE_KEY)).toBe('1');
+    expect(loadWarRoomChatCollapsed(store)).toBe(true);
+  });
+
+  it('resolves chat send credentials for host view and logged-in host on spectator link', () => {
+    // Host replay/watch page always sends via host cookie
+    expect(
+      resolveSpectatorChatSendCred({
+        isHostAccess: true,
+        hostLoggedIn: true,
+        sendAsHost: false,
+        spectatorToken: null,
+      }),
+    ).toEqual({ kind: 'host' });
+
+    // Logged-in host opening /watch/:token defaults to host cookie when sendAsHost=true
+    expect(
+      resolveSpectatorChatSendCred({
+        isHostAccess: false,
+        hostLoggedIn: true,
+        sendAsHost: true,
+        spectatorToken: 'spec-tok',
+      }),
+    ).toEqual({ kind: 'host' });
+
+    // Logged-in host switching to spectator on /watch/:token sends via ?t=
+    expect(
+      resolveSpectatorChatSendCred({
+        isHostAccess: false,
+        hostLoggedIn: true,
+        sendAsHost: false,
+        spectatorToken: 'spec-tok',
+      }),
+    ).toEqual({ kind: 'spectator', token: 'spec-tok' });
+
+    // Regular spectator (not logged in as host) always sends via ?t=
+    expect(
+      resolveSpectatorChatSendCred({
+        isHostAccess: false,
+        hostLoggedIn: false,
+        sendAsHost: true,
+        spectatorToken: 'spec-tok',
+      }),
+    ).toEqual({ kind: 'spectator', token: 'spec-tok' });
   });
 });
 

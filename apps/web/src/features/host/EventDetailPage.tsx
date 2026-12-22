@@ -295,6 +295,16 @@ function EventDetail() {
               看回顧
             </Link>
           ) : null}
+          {displayStatus !== 'ended' ? (
+            <a
+              href={`/host/events/${encodeURIComponent(event.id)}/replay`}
+              target="_blank"
+              rel="noopener"
+              className="ui-btn"
+            >
+              開啟觀戰室
+            </a>
+          ) : null}
           <Link href={`/host/events/${event.id}/edit`} className="ui-btn">
             編輯
           </Link>

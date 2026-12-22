@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest version="3" xmlns:iq="http://www.garmin.com/xml/connectiq">
-    <iq:application id="1d6e44e9-c0af-4453-a31d-8b78e097142e" type="datafield" name="@Strings.AppName" entry="GodEyeRiderApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
+    <iq:application id="87c27896-dc15-4ff1-9c40-b58fc79c963c" type="datafield" name="@Strings.AppName" entry="GodEyeRiderApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.3.0">
         <iq:products>
             <iq:product id="edge530"/>
             <iq:product id="edge830"/>

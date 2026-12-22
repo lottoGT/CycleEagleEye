@@ -2159,15 +2159,59 @@
   }
 }
 
-/* 桌面剖面列含里程刻度、比例鈕及車手讀數，高約 70px，距底 8px，再留 8px 間隔。 */
-.sp-dashboard-root[data-intel-mode='desktop']:has(.sp-bottom-profile) {
+/* 桌面與戰情室剖面列含里程刻度、比例鈕及車手讀數，高約 70px，距底 8px，再留 8px 間隔。 */
+.sp-dashboard-root:is([data-intel-mode='desktop'], [data-intel-mode='war-room']):has(.sp-bottom-profile) {
   --ge-credit-offset: 86px;
 }
-.sp-dashboard-root[data-intel-mode='desktop']:has(.sp-bottom-profile) :is(.ge-mode-badge, .sp-map-right-tools) {
+.sp-dashboard-root:is([data-intel-mode='desktop'], [data-intel-mode='war-room']):has(.sp-bottom-profile) :is(.ge-mode-badge, .sp-map-right-tools) {
   bottom: var(--ge-credit-offset);
 }
-.sp-dashboard-root[data-intel-mode='desktop']:has(.sp-bottom-profile) .sp-traffic-hud {
+.sp-dashboard-root:is([data-intel-mode='desktop'], [data-intel-mode='war-room']):has(.sp-bottom-profile) .sp-traffic-hud {
   bottom: calc(var(--ge-credit-offset) + 64px);
+}
+
+/* 電腦寬螢幕戰情室中央地圖覆蓋層微調：避免標題條與左上圖層工具或展開鈕重疊 */
+.sp-dashboard-root[data-intel-mode='war-room'] .sp-title-bar {
+  left: 186px;
+  right: 12px;
+  transform: none;
+  width: fit-content;
+  max-width: calc(100% - 198px);
+  margin-inline: auto;
+}
+.sp-dashboard-root[data-intel-mode='war-room'][data-sidebar-collapsed='true'] .sp-title-bar {
+  right: 146px;
+  max-width: calc(100% - 332px);
+}
+.sp-dashboard-root[data-intel-mode='war-room'] .sp-cam {
+  max-width: calc(100% - 48px);
+}
+.sp-ranking-scheduled {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  background: var(--c-raised);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.sp-ranking-scheduled strong {
+  color: var(--c-ink);
+  font-size: 13.5px;
+}
+.sp-ranking-scheduled span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.id-cctv-hint {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
 }
 
 /* 窄螢幕／手機版（< 1100 px）上下分割舞台調整 */

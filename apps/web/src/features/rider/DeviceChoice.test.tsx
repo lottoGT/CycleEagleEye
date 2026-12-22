@@ -46,7 +46,7 @@ describe('DeviceChoice', () => {
     expect(html).toContain('Edge 540／840／1040／1050 等新款，要帶手機');
   });
 
-  it('renders GarminGuide inline when value is garmin unless guide is hidden', () => {
+  it('renders GarminGuide inline when value is garmin unless guide is hidden, even without garminStoreUrl', () => {
     const withGuide = renderToStaticMarkup(
       <DeviceChoice
         eventId="e1"
@@ -57,7 +57,20 @@ describe('DeviceChoice', () => {
       />,
     );
     expect(withGuide).toContain('到 Garmin 商店安裝');
+    expect(withGuide).toContain('複製 Garmin 設定碼');
     expect(withGuide).toContain('複製配對碼');
+
+    const withoutStoreUrl = renderToStaticMarkup(
+      <DeviceChoice
+        eventId="e1"
+        value="garmin"
+        pairingCode="123456"
+        garminStoreUrl=""
+        onChange={() => {}}
+      />,
+    );
+    expect(withoutStoreUrl).not.toContain('到 Garmin 商店安裝');
+    expect(withoutStoreUrl).toContain('複製 Garmin 設定碼');
 
     const withoutGuide = renderToStaticMarkup(
       <DeviceChoice
@@ -70,6 +83,7 @@ describe('DeviceChoice', () => {
       />,
     );
     expect(withoutGuide).not.toContain('到 Garmin 商店安裝');
+    expect(withoutGuide).not.toContain('複製 Garmin 設定碼');
   });
 });
 

@@ -641,7 +641,7 @@ const RIDE_DAY_TIPS: Record<ActiveDevice, string[]> = {
     '活動結束時間一到，車錶會自動停止回報。',
   ],
   garmin: [
-    '出發前確認車錶資料頁已加入「CycleEagleEye」，且 Garmin Connect App 裡已填好配對碼。',
+    '出發前確認車錶資料頁已加入「CycleEagleEye」，且 Garmin Connect App 裡已貼好設定碼。',
     '騎車時手機要帶著、藍牙開著，Garmin Connect App 不要關；這支手機的網頁不會定位。',
     '活動結束時間一到，就會自動停止回報。',
   ],

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { API, ROAD_ALERTS_ATTRIBUTION, TRAFFIC_ATTRIBUTION, SupportInvite, SupportJoinResponse, type ServerMessage } from '@cgel/shared';
 import { POSITION_MAX_AGE_MS } from '../../../../packages/shared/src/liveSnapshot.js';
 import { hostWithEvent, joinRider, json, offset, setup } from '../testing.js';
+import { SupportStore } from './store.js';
 
 async function fixture() {
   const ctx = setup();
@@ -21,6 +22,70 @@ async function fixture() {
   const snapshot = () => services.room.snapshotFor(event.id, null)!;
   return { ...ctx, event, links, cookie, invite, item, collection, create, join, joined, share, position, snapshot };
 }
+
+it('重建 store 保留分享起點但不保留座標，原 Traccar 識別碼可繼續回報', async () => {
+  const r = await fixture();
+  const since = r.clock.now();
+  await r.share(true);
+  await r.position();
+  r.clock.advance(2000);
+  await r.share(true); // 重複開啟不應重設起點。
+  const store = new SupportStore(r.services.events);
+  const vehicle = store.findByTrackerId(r.joined.trackerId)!;
+  const now = r.clock.now();
+  expect(store.list(r.event.id, now)).toEqual([{ ...r.invite, sharing: true, lastReportAt: since }]);
+  expect(store.visible(r.event.id, now)).toEqual([]);
+  expect(store.report(vehicle, { ...offset(100), ts: since - 1 }, now)).toBe('stale');
+  expect(store.report(vehicle, { ...offset(200), ts: since + 1 }, now)).toBe('ok');
+  expect(store.visible(r.event.id, now)).toMatchObject([{ id: r.invite.id, ...offset(200) }]);
+});
+
+it.each(['停止分享', '重開邀請', '清除活動'] as const)('%s後重建 store 仍下線，拒收原 Traccar 的位置', async action => {
+  const r = await fixture();
+  await r.share(true);
+  await r.position();
+  if (action === '停止分享') await r.share(false);
+  if (action === '重開邀請') await r.join();
+  if (action === '清除活動') r.services.room.support.clear(r.event.id);
+
+  const store = new SupportStore(r.services.events);
+  const vehicle = store.findByTrackerId(r.joined.trackerId)!;
+  const now = r.clock.advance(1000);
+  expect(store.list(r.event.id, now)).toMatchObject([{ sharing: false }]);
+  expect(store.report(vehicle, { ...offset(100), ts: now }, now)).toBe('offline');
+  expect(store.visible(r.event.id, now)).toEqual([]);
+});
+
+it('活動到 endsAt 即不顯示，未經 tick 就重建 store 也不恢復分享', async () => {
+  const r = await fixture();
+  const { id, endsAt } = r.event;
+  r.clock.set(endsAt - 1);
+  await r.share(true);
+  await r.position();
+  expect(r.services.room.support.visible(id, r.clock.now())).toHaveLength(1);
+  r.clock.set(endsAt);
+  expect(r.services.room.support.visible(id, endsAt)).toEqual([]);
+  const store = new SupportStore(r.services.events);
+  const vehicle = store.findByTrackerId(r.joined.trackerId)!;
+  expect(store.list(id, endsAt)).toMatchObject([{ sharing: false }]);
+  expect(store.report(vehicle, { ...offset(100), ts: endsAt }, endsAt)).toBe('offline');
+  expect(store.visible(id, endsAt)).toEqual([]);
+});
+
+it('重啟服務後原 Traccar 下一筆定位就能恢復快照，無須重新開啟分享', async () => {
+  const r = await fixture();
+  await r.share(true);
+  await r.position();
+  r.services.dispose();
+  const { app, services, clock } = setup({ db: r.services.events.db });
+  clock.set(r.clock.now() + 1000);
+  const snapshot = () => services.room.snapshotFor(r.event.id, null)!;
+  expect(snapshot().supportVehicles).toEqual([]);
+  const res = await app.request(API.traccar, json({ id: r.joined.trackerId, ...offset(900), timestamp: clock.now() }));
+  expect(await res.json()).toMatchObject({ accepted: 1 });
+  expect(snapshot().supportVehicles).toMatchObject([{ id: r.invite.id, ...offset(900) }]);
+  services.dispose();
+});
 
 it('僅主辦人管理，每場上限 10，刪除即撤銷邀請與既有憑證', async () => {
   const r = await fixture();

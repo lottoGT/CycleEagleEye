@@ -2,12 +2,13 @@
  * 渲染團騎紀念片手繪風公版（`recap-painted`）與個人照片版（`recap-personal`）：
  * 1. 使用陽明山 RecapScene fixture 渲染公版 `apps/video/out/recap-painted.mp4`；
  * 2. 除非指定 `--base-only`，否則再拿公版 MP4 加上 3 張測試照片渲染個人版 `apps/video/out/recap-personal.mp4`（不重算 3D）；
- * 3. 印出分鏡時間表、地名／山名時刻、特寫格號（含急彎處）與渲染耗時。
+ * 3. 印出分鏡時間表、地名／山名時刻與渲染耗時。
  *
  * 使用主機既有的 Google Chrome（chromeMode: 'chrome-for-testing'），不下載其他執行檔。
  * 注意：多位實作者平行渲染時 `--concurrency` 請維持 ≤ 2。
- * 用法（repo 根目錄）：npx tsx apps/video/scripts/render-painted.ts [--gl=angle] [--concurrency=2] [--base-only] [--skip-base]
+ * 用法（repo 根目錄）：npx tsx apps/video/scripts/render-painted.ts [--gl=angle] [--concurrency=2] [--base-only] [--skip-base] [--showcase] [--port=3971] [--out-dir=...]
  */
+import { buildReadmeShowcaseSceneFixture } from '../src/painted/fixtures/readmeShowcaseScene.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -62,6 +63,10 @@ function parseArgs(argv: string[]): {
 async function main(): Promise<void> {
   const { gl, concurrency, skipBase, baseOnly } = parseArgs(process.argv.slice(2));
 
+  const showcase = process.argv.includes('--showcase');
+  const port = Number(process.argv.find(a => a.startsWith('--port='))?.slice(7) ?? 3971);
+  if (!Number.isInteger(port) || port < 3950 || port > 3999) throw new Error('Expected --port=3950..3999');
+  const output = process.argv.find(a => a.startsWith('--out-dir='))?.slice(10);
   const chromePath = process.env.RECAP_CHROME_PATH || DEFAULT_CHROME_PATH;
   if (!fs.existsSync(chromePath)) {
     throw new Error(`Google Chrome not found at ${chromePath}`);
@@ -70,18 +75,18 @@ async function main(): Promise<void> {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const videoRoot = path.resolve(scriptDir, '..');
   const entryPoint = path.join(videoRoot, 'src/index.ts');
-  const outDir = path.join(videoRoot, 'out');
+  const outDir = output ? path.resolve(output) : path.join(videoRoot, 'out');
   fs.mkdirSync(outDir, { recursive: true });
 
-  const baseOutPath = path.join(outDir, BASE_MP4_NAME);
+  const baseName = showcase ? 'recap-showcase.mp4' : BASE_MP4_NAME;
+  const baseOutPath = path.join(outDir, baseName);
   const personalOutPath = path.join(outDir, PERSONAL_MP4_NAME);
 
-  const scene = YANGMINGSHAN_SCENE_FIXTURE;
+  const scene = showcase ? buildReadmeShowcaseSceneFixture() : YANGMINGSHAN_SCENE_FIXTURE;
   const timeline = buildPaintedTimeline(scene, RECAP_VIDEO_FPS);
   const timelineSummary = toTimelineSummary(timeline);
-  const photoPlan = buildPersonalPhotoPlan(timelineSummary, YANGMINGSHAN_TEST_PHOTOS);
 
-  console.log('=== Painted Timeline (v2) ===');
+  console.log('=== Painted Timeline ===');
   for (const seg of timeline.segments) {
     console.log(
       `  ${seg.kind.padEnd(16)} ${(seg.startMs / 1000).toFixed(2)}s -> ${(seg.endMs / 1000).toFixed(2)}s (frames ${seg.startFrame}..${seg.endFrame - 1})`,
@@ -91,12 +96,6 @@ async function main(): Promise<void> {
   for (const pt of timeline.placeTitles) {
     console.log(
       `  ${pt.name} (${pt.kind}, prio=${pt.priority}, dist=${pt.distM.toFixed(0)}m): ${(pt.startMs / 1000).toFixed(2)}s..${(pt.endMs / 1000).toFixed(2)}s (frames ${pt.startFrame}..${pt.endFrame})`,
-    );
-  }
-  console.log('=== Closeups ===');
-  for (const cu of timeline.closeups) {
-    console.log(
-      `  ${cu.riderName} (${cu.riderId}): ${(cu.startMs / 1000).toFixed(2)}s..${(cu.endMs / 1000).toFixed(2)}s (frames ${cu.startFrame}..${cu.endFrame})`,
     );
   }
 
@@ -123,6 +122,7 @@ async function main(): Promise<void> {
 
     const common = {
       serveUrl: tmpBundleDir,
+      port,
       browserExecutable: chromePath,
       chromeMode: 'chrome-for-testing' as const,
       chromiumOptions: { gl },
@@ -137,7 +137,7 @@ async function main(): Promise<void> {
       const paintedProps: RecapPaintedProps = { scene };
       const tBase0 = Date.now();
       console.log(
-        `[render] Starting ${BASE_MP4_NAME} (${timeline.totalFrames} frames, ${(timeline.totalDurationMs / 1000).toFixed(1)}s, gl=${gl}, concurrency=${concurrency}) ...`,
+        `[render] Starting ${baseName} (${timeline.totalFrames} frames, ${(timeline.totalDurationMs / 1000).toFixed(1)}s, gl=${gl}, concurrency=${concurrency}) ...`,
       );
       const baseComp = await selectComposition({
         ...common,
@@ -167,10 +167,10 @@ async function main(): Promise<void> {
       console.log(`[render] Finished ${baseOutPath} in ${baseElapsedSec}s (${baseMb} MB)`);
     }
 
-    if (baseOnly) {
+    if (baseOnly || showcase) {
       console.log('\n=== Painted Render Summary (base only) ===');
       console.log(`Bundle: ${bundleSec}s (gl=${gl}, concurrency=${concurrency})`);
-      console.log(`- ${BASE_MP4_NAME}: ${baseElapsedSec}s (${timeline.totalFrames} frames)`);
+      console.log(`- ${baseName}: ${baseElapsedSec}s (${timeline.totalFrames} frames)`);
       return;
     }
 
@@ -179,6 +179,7 @@ async function main(): Promise<void> {
     fs.mkdirSync(bundlePublicDir, { recursive: true });
     fs.copyFileSync(baseOutPath, path.join(bundlePublicDir, BASE_MP4_NAME));
 
+    const photoPlan = buildPersonalPhotoPlan(timelineSummary, YANGMINGSHAN_TEST_PHOTOS);
     const personalProps: RecapPersonalProps = {
       baseVideoSrc: BASE_MP4_NAME,
       photos: [...YANGMINGSHAN_TEST_PHOTOS],
@@ -219,7 +220,7 @@ async function main(): Promise<void> {
 
     console.log('\n=== Painted Render Summary ===');
     console.log(`Bundle: ${bundleSec}s (gl=${gl}, concurrency=${concurrency})`);
-    console.log(`- ${BASE_MP4_NAME}: ${baseElapsedSec}s (${timeline.totalFrames} frames)`);
+    console.log(`- ${baseName}: ${baseElapsedSec}s (${timeline.totalFrames} frames)`);
     console.log(`- ${PERSONAL_MP4_NAME}: ${personalElapsedSec}s (${photoPlan.outputTotalFrames} frames, ${personalMb} MB)`);
   } finally {
     fs.rmSync(tmpBundleDir, { recursive: true, force: true });
