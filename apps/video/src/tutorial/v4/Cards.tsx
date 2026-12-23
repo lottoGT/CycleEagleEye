@@ -195,7 +195,7 @@ export function Compare({ t }: { t: number }) {
                 paddingTop: 49,
               }}
             >
-              {i ? 'https://demo-mac.example.ts.net' : '只有這台電腦看得到'}
+              {i ? 'https://your-mac.example.ts.net' : '只有這台電腦看得到'}
             </div>
           </div>
         ))}

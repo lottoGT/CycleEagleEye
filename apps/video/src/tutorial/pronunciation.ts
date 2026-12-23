@@ -45,3 +45,13 @@ export function toSpokenText(text: string, rules: readonly PronunciationRule[] =
   }
   return out;
 }
+
+// Opt-in: these takes were checked with BreezyVoice. Preserve the macOS
+// voice table and previously recorded lessons.
+export const V4_BREEZY_RULES: readonly PronunciationRule[] = [
+  ...PRONUNCIATION_RULES.filter((rule) => !['GPX', 'Strava'].includes(rule.match)),
+  { match: 'GPX', say: 'G P X' },
+  { match: 'TCX', say: 'T C X' },
+  { match: 'FIT', say: 'F-I-T' },
+  { match: 'Strava', say: 'Strava', note: '英文原字單獨合成，重用確認過的音節' },
+];

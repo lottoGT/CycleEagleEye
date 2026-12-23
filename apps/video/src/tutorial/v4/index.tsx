@@ -12,6 +12,7 @@ import {
 } from 'remotion';
 import { Desktop, Subtitles, lime, ink, ice, clamp, type Rect } from '../common/Desktop.js';
 import type { Shot } from '../common/narration.js';
+import { FullPage, type Pages } from './FullPage.js';
 import { Compare, Guide, Strava } from './Cards.js';
 
 const labels = [
@@ -53,7 +54,7 @@ function Content({ shot, t }: { shot: Shot; t: number }) {
   };
   switch (id) {
     case 'S01':
-      return <Guide outro={false} step={t < at(3, 0.3) ? 0 : t < at(3, 0.62) ? 1 : 2} />;
+      return <Guide outro={false} step={t < c(4) ? 0 : t < c(5) ? 1 : 2} />;
     case 'S02':
       return view(
         [0, 'login', 640, 440, 2.7],
@@ -65,9 +66,8 @@ function Content({ shot, t }: { shot: Shot; t: number }) {
         [0, 'nav', 298, 110, 3.18, [273, 9, 49, 33]],
         [c(1) + 0.7, 'routes', 802, 135, 2.55],
         [c(2), 'routes', 828, 108, 3.6, [972, 109, 88, 36]],
-        [at(2, 0.38), 'routes', 828, 108, 3.6, [748, 109, 87, 36]],
-        [c(3), 'routes', 828, 108, 3.6, [844, 109, 120, 36]],
-        [shot.seconds - 1.2, 'routes', 828, 108, 3.6, [972, 109, 88, 36]],
+        [c(3), 'routes', 828, 108, 3.6, [748, 109, 87, 36]],
+        [c(4), 'routes', 828, 108, 3.6, [844, 109, 120, 36]],
       );
     case 'S04': {
       if (t < c(1) - 0.5) return view([0, 'routes', 828, 108, 3.6, [972, 109, 88, 36]]);
@@ -107,9 +107,8 @@ function Content({ shot, t }: { shot: Shot; t: number }) {
       return view(
         [c(3), 'point3', 1010, 128, 3.05, [917, 84, 347, 51]],
         [c(4) - 0.3, 'point3', 1010, 128, 3.05, [917, 145, 96, 36]],
-        [c(4) + 0.55, 'save', 640, 440, 3.1],
-        [Math.min(c(4) + 2, shot.seconds - 2.5), 'named', 640, 440, 3.1, [773, 480, 57, 36]],
-        [shot.seconds - 2.35, 'saved', 1010, 128, 3.05, [917, 145, 96, 36]],
+        [at(4, 0.35), 'named', 640, 440, 3.1, [773, 480, 57, 36]],
+        [cues[4]!.endMs / 1000 + 0.08, 'saved', 1010, 128, 3.05, [917, 145, 96, 36]],
       );
     }
     case 'S05':
@@ -163,28 +162,6 @@ function Content({ shot, t }: { shot: Shot; t: number }) {
         [at(3, 0.48), 'alerts', 949, 570, 2.95, [766, 548, 378, 61]],
       );
     }
-    case 'S07':
-      return view(
-        [0, 'newEvent', 935, 120, 2.85, [1073, 76, 87, 36]],
-        [c(2) - 0.25, typing('title', 7, c(2) - 0.25, at(2, 0.18)), 480, 248, 2.5, [135, 221, 690, 36]],
-        [at(2, 0.22), 'time', 480, 337, 2.5, [135, 264, 690, 36]],
-        [at(2, 0.43), 'time', 480, 369, 2.5, [135, 410, 690, 60]],
-        [at(2, 0.61), 'limit', 480, 441, 2.5, [135, 422, 690, 36]],
-        [at(2, 0.8), 'select', 480, 435, 2.5, [135, 422, 690, 36]],
-        [c(3), 'rules', 480, 438, 2.5, [135, 397, 690, 86]],
-        [c(4), 'create', 596, 733, 2.7, [753, 772, 87, 36]],
-        [c(4) + 2, 'share', 430, 123, 2.8, [120, 94, 233, 46]],
-      );
-    case 'S08':
-      return view(
-        [0, 'share', 427, 373, 2.6, [135, 370, 584, 71]],
-        [at(0, 0.57), 'share', 427, 428, 2.6, [135, 453, 584, 70]],
-        [c(1), 'share', 427, 281, 2.6, [135, 230, 391, 23]],
-        [c(2), 'share', 427, 392, 2.6, [135, 324, 584, 36]],
-        [at(3, 0.54), 'copy', 427, 411, 2.6, [591, 403, 49, 36]],
-        [c(4), 'qr', 427, 399, 1.9, [288, 301, 278, 276]],
-        [c(5), 'van', 427, 488, 2.85, [135, 400, 584, 81]],
-      );
     case 'S09':
       return <Compare t={t} />;
     case 'S10':
@@ -205,13 +182,13 @@ function Content({ shot, t }: { shot: Shot; t: number }) {
   }
 }
 
-function Scene({ shot, i }: { shot: Shot; i: number }) {
+function Scene({ shot, i, pages }: { shot: Shot; i: number; pages: Pages }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / fps;
-  const cue = shot.cues.filter((c) => c.startMs <= t * 1000 + 80).at(-1) ?? shot.cues[0]!;
+  const cue = shot.cues.filter((c) => c.startMs <= t * 1000).at(-1) ?? shot.cues[0]!;
   const hint =
-    i === 7 && t >= shot.cues[5]!.startMs / 1000
+    i === 7 && t >= shot.cues[6]!.startMs / 1000
       ? '補給車教學　詳見 V6'
       : i === 5 && t >= shot.cues[2]!.startMs / 1000
         ? '台 21 線範例　｜　出發前查閱 168 最新公告'
@@ -224,7 +201,11 @@ function Scene({ shot, i }: { shot: Shot; i: number }) {
         <div style={{ marginLeft: 'auto', color: ice, fontSize: 35 }}>{hint}</div>
       </div>
       <AbsoluteFill style={{ top: 112, height: 730, overflow: 'hidden' }}>
-        <Content shot={shot} t={t} />
+        {
+          shot.id === 'S07' || shot.id === 'S08'
+            ? <FullPage shot={shot} t={t} pages={pages} />
+            : <Content shot={shot} t={t} />
+        }
       </AbsoluteFill>
       <Subtitles cue={cue} />
       <div
@@ -240,8 +221,8 @@ function Scene({ shot, i }: { shot: Shot; i: number }) {
   );
 }
 
-type Props = { shots: Shot[] };
-function Movie({ shots }: Props) {
+type Props = { shots: Shot[]; pages: Pages };
+function Movie({ shots, pages }: Props) {
   const { fps } = useVideoConfig();
   return (
     <AbsoluteFill>
@@ -249,10 +230,10 @@ function Movie({ shots }: Props) {
         <Sequence
           key={shot.id}
           name={shot.id}
-          from={fps * shots.slice(0, i).reduce((a, s) => a + s.seconds, 0)}
-          durationInFrames={fps * shot.seconds}
+          from={shots.slice(0, i).reduce((a, s) => a + Math.round(fps * s.seconds), 0)}
+          durationInFrames={Math.round(fps * shot.seconds)}
         >
-          <Scene shot={shot} i={i} />
+          <Scene shot={shot} i={i} pages={pages} />
         </Sequence>
       ))}
     </AbsoluteFill>
@@ -266,9 +247,9 @@ registerRoot(() => (
     height={1080}
     fps={30}
     durationInFrames={5400}
-    defaultProps={{ shots: [] as Shot[] }}
+    defaultProps={{ shots: [] as Shot[], pages: {} as Pages }}
     calculateMetadata={({ props }) => ({
-      durationInFrames: 30 * props.shots.reduce((a, s) => a + s.seconds, 0),
+      durationInFrames: props.shots.reduce((a, s) => a + Math.round(30 * s.seconds), 0),
     })}
   />
 ));

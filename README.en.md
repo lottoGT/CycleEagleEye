@@ -39,7 +39,7 @@ Each video is 1–4 minutes long. YouTube links will be added once published.
 | **V1** | What is CycleEagleEye (Overview & 3D Spectator Room) | 3:42 | [YouTube](https://youtu.be/R3n94uPQCv4) |
 | **V2** | Host: Install & Launch | 2:48 | (To be added after upload) |
 | **V3** | Host: Password & Optional API Keys | 3:24 | (To be added after upload) |
-| **V4** | Host: Create Events, Draw Routes & Share Links | 2:44 | (To be added after upload) |
+| **V4** | Host: Create Events, Draw Routes & Share Links | 2:34 | [YouTube](https://youtu.be/lefQnYhlklY) |
 | **V5** | Riders: Karoo / Garmin Bike Computers & Traccar Phone Tracking | 2:43 | [YouTube](https://youtu.be/Q_flrTu2iqc) |
 | **V6** | Support Vehicles: Driver Location Sharing, Big Map & Chat | 2:08 | [YouTube](https://youtu.be/u2WOZMJ0yUs) |
 
@@ -254,9 +254,9 @@ All API keys are **optional** and configured via cards on the Setup page — no 
 
 ## 7. Hosts: Events, Routes, Sharing Links & Recap Videos
 
-> 🎬 [V4 Host Flow GIF in production] (planned path: `docs/tutorial/media/v4-host-flow.gif`)
+> ▶️ [Watch the V4 host tutorial (2:34, YouTube, Chinese narration with English subtitles)](https://youtu.be/lefQnYhlklY) — draw a route 0:37, create the event 1:17, share links 1:31
 
-> 🖼️ [Auto-updated Share Links Screenshot in production] (planned path: `docs/tutorial/media/v4-share-links.png`)
+![Event page share links: the rider invite and spectator links already use the public URL, with support vehicles below (demo URL)](docs/tutorial/media/v4-share-links.png)
 
 1. **Plan a Route**: Click points on the 2D editor (BRouter snaps along roads), upload GPX / TCX / FIT, or import from Strava.
 2. **Create an Event**: Set date/time, meetup point, ride rules, and attach the route.

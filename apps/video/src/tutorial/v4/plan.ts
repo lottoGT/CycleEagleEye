@@ -1,4 +1,4 @@
-export const lengths = [11, 13, 13, 20, 17, 14, 20, 22, 15, 20, 15];
+export const shotCount = 11;
 export const english = [
   ['By the end of this video,', 'you’ll be ready to host your first ride.'],
   ['Just three steps', 'Set a route, create the event, and share the links!'],

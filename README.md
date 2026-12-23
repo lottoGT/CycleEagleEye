@@ -41,7 +41,7 @@
 | **V1** | 這是什麼（用途＋觀戰室實況） | 3:42 | [YouTube](https://youtu.be/R3n94uPQCv4) |
 | **V2** | 主辦人：安裝與啟動 | 2:48 | （影片上架後補） |
 | **V3** | 主辦人：設定密碼與選填金鑰 | 3:24 | （影片上架後補） |
-| **V4** | 主辦人：開團、畫路線、傳連結 | 2:44 | （影片上架後補） |
+| **V4** | 主辦人：開團、畫路線、傳連結 | 2:34 | [YouTube](https://youtu.be/lefQnYhlklY) |
 | **V5** | 參加者：Karoo／Garmin 車錶與 Traccar 手機連線 | 2:43 | [YouTube](https://youtu.be/Q_flrTu2iqc) |
 | **V6** | 補給車：司機分享位置、大地圖與聊天 | 2:08 | [YouTube](https://youtu.be/u2WOZMJ0yUs) |
 
@@ -295,9 +295,9 @@ bash 安裝-Mac.command --dry-run --assume-missing
 
 ## 7. 主辦人：開團、畫路線、傳連結與紀念影片
 
-> 🎬 [V4 開團與畫路線 GIF 製作中]（預計路徑：`docs/tutorial/media/v4-host-flow.gif`）
+> ▶️ [看 V4 主辦人開團教學（2 分 34 秒，YouTube）](https://youtu.be/lefQnYhlklY)：畫路線 0:37、建立活動 1:17、分享連結 1:31
 
-> 🖼️ [自動換成對外網址的分享連結截圖製作中]（預計路徑：`docs/tutorial/media/v4-share-links.png`）
+![活動頁的分享連結：車手邀請連結與觀戰連結已自動換成對外網址，下方可新增補給車（示範網址）](docs/tutorial/media/v4-share-links.png)
 
 1. **準備路線**：在 2D 編輯器點選起終點自動沿著公路規劃、上傳 GPX／TCX／FIT 檔、或從 Strava 匯入。
 2. **新增活動**：設定日期時間、集合點、規則與免責條款，掛上路線。

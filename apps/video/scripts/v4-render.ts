@@ -19,11 +19,14 @@ const serveUrl = await bundle({
   }),
 });
 const browser = await openBrowser('chrome');
+const capture = (name: string) => JSON.parse(readFileSync(join(dir, 'assets', name + '.json'), 'utf8'));
 const options = {
   serveUrl,
   puppeteerInstance: browser,
   port: 3940,
-  inputProps: support ? { shots, karoo: existsSync(join(dir, 'assets', 'karoo.png')) } : { shots },
+  inputProps: support ? { shots, karoo: existsSync(join(dir, 'assets', 'karoo.png')) } : {
+    shots, pages: { eventForm: capture('eventForm'), eventLinks: capture('eventLinks') },
+  },
   timeoutInMilliseconds: 120000,
 };
 try {
@@ -33,7 +36,7 @@ try {
   let frame = 0;
   for (const [i, s] of shots.entries()) {
     const start = frame;
-    frame += s.seconds * 30;
+    frame += Math.round(s.seconds * 30);
     if (process.argv.length > 4 && !process.argv.slice(4).includes(s.id)) continue;
     console.log(s.id, new Date().toISOString());
     if (mode === 'render') {
@@ -51,7 +54,7 @@ try {
         x264Preset: 'veryfast',
       });
     } else if (mode === 'stills' || mode === 'proof') {
-      const indices = mode === 'proof' ? s.cues.map((_, j) => j) : [(support ? [2,2,3,2,3,3,2,3] : [3, 2, 2, 2, 2, 3, 2, 2, 2, 5, 1])[i]!];
+      const indices = mode === 'proof' ? s.cues.map((_, j) => j) : [(support ? [2,2,3,2,3,3,2,3] : [3, 2, 2, 2, 2, 3, 4, 2, 2, 5, 1])[i]!];
       for (const j of indices) {
         const cue = s.cues[j]!;
         const progress = support ? 0.67 : [0.5, 0.55, 0.48, 0.78, 0.55, 0.25, 0.34, 0.46, 0.4, 0.45, 0.72][i]!;

@@ -96,7 +96,7 @@ try {
         backendState: 'Running',
         funnelAllowed: true,
         funnelOn: funnel,
-        publicUrl: funnel ? 'https://demo-mac.example.ts.net' : null,
+        publicUrl: funnel ? 'https://your-mac.example.ts.net' : null,
       },
     };
     void page.send('Fetch.fulfillRequest', {
@@ -126,31 +126,48 @@ try {
       if (scroll) await page.evaluate(q(s) + '.scrollIntoView({block:"center"})');
     }
     await sleep(380);
+    await page.evaluate(`document.querySelectorAll('.setup-strip-login-item code').forEach(el => {
+      if (el.textContent.startsWith('http://')) el.textContent = '本機登入頁';
+    })`);
     await page.screenshot(join(assets, name + '.png'));
     const rect = s ? await box(s) : [];
     writeFileSync(join(work, name + '.json'), JSON.stringify(rect));
     console.log(name, rect.map(Math.round));
   };
-  // Capture each actual input state, so key timing can follow the voiceover.
-  const typing = async (name: string, value: string) => {
-    for (const [i, ch] of Array.from(value).entries()) {
-      await page.typeText(ch, 70);
-      await page.screenshot(join(assets, name + i + '.png'));
+  // Only the page surface, never the system screen. Store CSS pixels before scaling.
+  async function fullPage(name: string, selectors: Record<string, string>) {
+    await page.evaluate('document.activeElement.blur(); window.scrollTo(0,0)');
+    await sleep(500);
+    const size = await page.evaluate<{ width: number; height: number }>(
+      '({width:document.documentElement.scrollWidth,height:document.documentElement.scrollHeight})',
+    );
+    const fields: Record<string, number[]> = {};
+    for (const [key, selector] of Object.entries(selectors)) {
+      await wait(selector);
+      const rect = await box(selector);
+      if (!rect[2] || !rect[3]) throw Error('Invisible ' + key);
+      fields[key] = rect;
     }
-  };
+    const shot = await page.send<{ data: string }>('Page.captureScreenshot', {
+      format: 'png', captureBeyondViewport: true, clip: { x: 0, y: 0, ...size, scale: 1 },
+    });
+    const png = Buffer.from(shot.data, 'base64');
+    writeFileSync(join(assets, name + '.png'), png);
+    writeFileSync(join(assets, name + '.json'), JSON.stringify({ ...size, fields }, null, 2));
+    return png;
+  }
   await sleep(2200);
   if (server.exitCode !== null || router.exitCode !== null) throw Error('isolated service failed');
   await go('/host');
   await wait('input[type=password]');
   if (mode === 'draw') await snap('login', '.host-login');
   await click('input[type=password]');
-  if (mode === 'host') await typing('password', passcode);
-  else await page.typeText(passcode, 55);
+  await page.typeText(passcode, 55);
   if (mode === 'draw') await snap('password', '.host-login button[type=submit]');
   await page.pressEnter();
   await wait('.setup-strip');
   await sleep(450);
-  if (mode === 'draw') {
+  if (mode === 'draw' || mode === 'status') {
     await snap('status', '.setup-strip-chips');
     funnel = false;
     await go('/host/events');
@@ -158,6 +175,8 @@ try {
     funnel = true;
     await go('/host/events');
     await snap('nav', 'a[href="/routes"]');
+  }
+  if (mode === 'draw') {
     await click('a[href="/routes"]');
     await wait('.rp-list,main button');
     await snap('routes', '.rp-list-actions');
@@ -194,16 +213,13 @@ try {
   }
   if (mode === 'host' || mode === 'preview' || mode === 'layers' || mode === 'alerts') {
     ride = await demo(passcode);
-    const detail = '/host/events/' + ride.id;
     if (mode === 'host') {
-      await snap('newEvent', '.host-page-header button');
       await click('.host-page-header button');
       const title = 'input[placeholder*="北宜"]',
         meeting = 'input[placeholder*="捷運站"]';
       await wait(title);
       await click(title);
-      await typing('title', '週六晨騎示範團');
-      await snap('title', title);
+      await page.typeText('週六晨騎示範團');
       await click(meeting);
       await page.typeText('蘇澳車站前廣場');
       const date = new Date();
@@ -211,45 +227,41 @@ try {
       const day = date.toLocaleDateString('sv-SE');
       await page.evaluate(`document.querySelectorAll('input[type=datetime-local]').forEach((e,i)=>{
  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'${day}T'+(i?'11':'06')+':30');e.dispatchEvent(new Event('input',{bubbles:true}))})`);
-      await snap('time', '.host-field-row', true);
-      await snap('limit', 'input[type=number]', true);
       const routeSelect = 'select:has(option[value="' + ride.route.id + '"])';
       await wait(routeSelect);
       await page.evaluate(
         `(()=>{const e=${q(routeSelect)};e.value='${ride.route.id}';e.dispatchEvent(new Event('change',{bubbles:true}))})()`,
       );
-      await snap('select', routeSelect, true);
       await click('.host-templates input', 0);
       await click('.host-templates input', 1);
       await click('.host-templates-actions .ui-btn-primary');
-      await snap('rules', '.host-rule-list', true);
-      await snap('create', 'button[type=submit]', true);
-      await click('button[type=submit]');
+      await wait('.host-rule-list');
+      await fullPage('eventForm', {
+        title, meeting, time: '.host-field-row', route: routeSelect,
+        rules: '.host-rule-list', create: '.host-form-actions button[type=submit]',
+      });
+      await click('.host-form-actions button[type=submit]');
       await wait('.host-share-reminder');
       await sleep(2700);
-      await snap('share', '.host-share-reminder', true);
-      await page.screenshot(join(dir, 'v4-share-links.png'));
-      await click('.host-link button', 0);
-      await snap('copy', '.host-link button');
-      await click('.host-link button', 3);
-      await snap('qr', '.host-qr-wrap', true);
-      await click('.host-link button', 3);
-      await snap('van', 'section[aria-label=補給車]', true);
-      await go(detail);
-      await snap('extend', '.host-page-header .host-inline-actions');
-      await click('.host-page-header button', 1);
-      await sleep(500);
-      await snap('extended', '.host-page-header button');
-      await snap('chat', '.host-chat-stack', true);
-      await click('.ch-input');
-      await typing('post', '前方下坡，請保持車距！');
-      await snap('post', '.ch-composer', true);
-      await click('.ch-send-btn');
-      await sleep(700);
-      await snap('moderate', '.host-chat-act-mute', true);
-      await ride.finish();
-      await go(detail);
-      await snap('recap', 'a[href$="/recap"]');
+      // Replace the actual controls with inert display copies so React cannot
+      // restore the temporary invitations while Chrome takes the screenshot.
+      await page.evaluate(`(() => {
+        const inputs = document.querySelectorAll('.host-link-input');
+        if (inputs.length !== 2 || document.querySelector('.host-qr-wrap')) throw Error('Unexpected links');
+        inputs.forEach((input, i) => {
+          const safe = input.cloneNode(false);
+          safe.defaultValue = safe.value = 'https://your-mac.example.ts.net/' + (i ? 'watch' : 'join') + '/…';
+          input.replaceWith(safe);
+        });
+      })()`);
+      const png = await fullPage('eventLinks', {
+        rider: '.host-link:has(input[aria-label="車手邀請連結"])',
+        spectator: '.host-link:has(input[aria-label="觀戰連結"])',
+        reminder: '.host-share-reminder',
+        qr: '.host-link button[aria-expanded]',
+        support: 'section[aria-label="補給車"]',
+      });
+      writeFileSync(join(dir, 'v4-share-links.png'), png);
     } else if (mode === 'layers') {
       await go('/routes/' + ride.route.id + '/preview');
       await wait('.ge-play');

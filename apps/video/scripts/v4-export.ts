@@ -27,7 +27,7 @@ function checkVideo(file: string, seconds: number) {
     v.height !== 1080 ||
     v.codec_name !== 'h264' ||
     v.r_frame_rate !== '30/1' ||
-    Number(v.nb_frames) !== 30 * seconds ||
+    Number(v.nb_frames) !== Math.round(30 * seconds) ||
     Math.abs(+v.duration - seconds) > 0.01
   )
     throw Error('Unexpected video format: ' + file);
@@ -93,5 +93,16 @@ if (
 )
   throw Error('Check output size or soundtrack');
 execFileSync('ffmpeg', ['-loglevel', 'error', '-xerror', '-i', out, '-f', 'null', '-'], { stdio: 'inherit' });
+if (!support) {
+  // Check the dry narration too. The music alone can hide a long gap.
+  for (const [name, file] of [['voice', join(dir, 'narration.wav')], ['movie', out]] as const) {
+    const log = execFileSync('ffmpeg', [
+      '-nostats', '-i', file, '-vn', '-af', 'silencedetect=noise=-35dB:d=1.5,ametadata=mode=print:file=-',
+      '-f', 'null', '-',
+    ], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    writeFileSync(join(work, 'silencedetect-' + name + '.txt'), log || 'No silence >= 1.5s at -35 dB\n');
+    if (log.includes('lavfi.silence_start')) throw Error('Long silence: ' + name + '\n' + log);
+  }
+}
 writeFileSync(join(work, 'probe.json'), JSON.stringify(info, null, 2));
-renameSync(out, join(dir, support ? 'CycleEagleEye-V6-v3.mp4' : 'CycleEagleEye-V4-v3.mp4'));
+renameSync(out, join(dir, support ? 'CycleEagleEye-V6-v3.mp4' : 'CycleEagleEye-V4-v4.mp4'));
