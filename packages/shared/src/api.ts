@@ -9,6 +9,9 @@
 import type { EventRegion, QuickChatId } from './schemas.js';
 
 /** 開騎前測試定位成功後，多久提示車手先關閉 Traccar（規則見 schemas.ts 的 TrackerInfoResponse.lastPingAt） */
+/** CycleEagleEye 在 Garmin Connect IQ 商店的正式頁面（2026-12-23 上架）；沒設 GARMIN_STORE_URL 時用這個 */
+export const GARMIN_STORE_URL_DEFAULT = 'https://apps.garmin.com/apps/80d5a6ce-d0db-4717-91ff-a83e821d4b70';
+
 export const TRACKER_TEST_TURN_OFF_AFTER_MS = 3 * 60_000;
 
 export const API = {

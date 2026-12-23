@@ -6,9 +6,9 @@ Road cycling group ride coordinator and 3D spectator room.
 
 CycleEagleEye (CEE, pronounced like *see*) lets riders easily share their live location while on the road, so friends and family at home or work can follow the ride in 3D, check live roadside CCTV cameras, and cheer in chat — where rider replies fly across the screen as danmaku!
 
-[![Spectator room highlight: the mobile 3D spectator room showing each rider's live speed and power, standings, the support van and the elevation profile (click to watch the V1 overview video)](docs/tutorial/media/v1-spectator.gif)](https://youtu.be/GhjttlnOvgQ)
+[![Spectator room highlight: the mobile 3D spectator room showing each rider's live speed and power, standings, the support van and the elevation profile (click to watch the V1 overview video)](docs/tutorial/media/v1-spectator.gif)](https://youtu.be/R3n94uPQCv4)
 
-▶️ [Watch the V1 overview video (3:42, YouTube, Chinese narration with English subtitles)](https://youtu.be/GhjttlnOvgQ) — demo data; satellite imagery EOX Sentinel-2 cloudless CC BY 4.0
+▶️ [Watch the V1 overview video (3:42, YouTube, Chinese narration with English subtitles)](https://youtu.be/R3n94uPQCv4) — demo data; satellite imagery EOX Sentinel-2 cloudless CC BY 4.0
 
 - [I am a Rider: How to Connect →](#4-riders-how-to-connect)
 - [I am a Host: Install & Launch →](#5-hosts-install--launch)
@@ -36,17 +36,18 @@ Each video is 1–4 minutes long. YouTube links will be added once published.
 
 | # | Topic | Duration | Link |
 |---|---|---:|---|
-| **V1** | What is CycleEagleEye (Overview & 3D Spectator Room) | 3:42 | [YouTube](https://youtu.be/GhjttlnOvgQ) |
+| **V1** | What is CycleEagleEye (Overview & 3D Spectator Room) | 3:42 | [YouTube](https://youtu.be/R3n94uPQCv4) |
 | **V2** | Host: Install & Launch | 2:48 | (To be added after upload) |
 | **V3** | Host: Password & Optional API Keys | 3:24 | (To be added after upload) |
 | **V4** | Host: Create Events, Draw Routes & Share Links | 2:44 | (To be added after upload) |
-| **V5** | Riders: Connecting Bike Computers, Traccar & Phone Browser | 3:07 | (To be added after upload) |
+| **V5** | Riders: Karoo / Garmin Bike Computers & Traccar Phone Tracking | 2:43 | [YouTube](https://youtu.be/Q_flrTu2iqc) |
+| **V6** | Support Vehicles: Driver Location Sharing, Big Map & Chat | 2:08 | [YouTube](https://youtu.be/u2WOZMJ0yUs) |
 
 ---
 
 ## 4. Riders: How to Connect
 
-> 🎬 [V5 Rider Connection GIF in production] (planned path: `docs/tutorial/media/v5-rider-connect.gif`; YouTube chapter timestamps to be added after upload)
+> ▶️ [Watch the V5 rider connection tutorial (2:43, YouTube, Chinese narration with English subtitles)](https://youtu.be/Q_flrTu2iqc) — Karoo 0:40, Garmin 1:12, Traccar phone 1:55
 
 Open the **Rider Invite Link** from the host, enter your name and a 4+ character recovery PIN (to restore your session if you switch phones or close the tab), choose your privacy toggles, agree to the ride rules, and pick a tracking device. **Riders do not need to install Tailscale.**
 
@@ -266,6 +267,7 @@ All API keys are **optional** and configured via cards on the Setup page — no 
 When the public URL is enabled, your computer gets a root host address (for example, `https://your-mac.example.ts.net`). **Do not share this root host URL directly with riders or spectators**:
 
 - **For riders**: Share the **Rider Invite Link** (`/join/…`) from the event detail page so riders can join and report GPS telemetry.
+- **For support-vehicle drivers**: Share each vehicle's invite link from the Support Vehicles panel (see the [V6 support vehicle tutorial](https://youtu.be/u2WOZMJ0yUs)).
 - **For spectators**: Share the **Spectator Watch Link** (`/watch/…`) from the event detail page for the live 3D watch room.
 - **For host login**: Open `http://127.0.0.1:3300/host` on the host computer, or `<public-url>/host` (for example, `https://your-mac.example.ts.net/host`) from another computer or phone.
 

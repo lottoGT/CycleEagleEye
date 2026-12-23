@@ -8,9 +8,9 @@
 
 車友出門騎車輕鬆回報位置，在家或上班的親友打開連結就能 3D 追車、看沿線即時路況、在聊天室加油；車友回話還會變成彈幕飛過畫面！
 
-[![觀戰室精華：手機 3D 觀戰室即時顯示每位車友的時速與功率、名次、補給車與坡度圖（點擊觀看 V1 介紹影片）](docs/tutorial/media/v1-spectator.gif)](https://youtu.be/GhjttlnOvgQ)
+[![觀戰室精華：手機 3D 觀戰室即時顯示每位車友的時速與功率、名次、補給車與坡度圖（點擊觀看 V1 介紹影片）](docs/tutorial/media/v1-spectator.gif)](https://youtu.be/R3n94uPQCv4)
 
-▶️ [看 V1 介紹影片（3 分 42 秒，YouTube）](https://youtu.be/GhjttlnOvgQ)　畫面為示範資料，衛星底圖 EOX Sentinel-2 cloudless CC BY 4.0
+▶️ [看 V1 介紹影片（3 分 42 秒，YouTube）](https://youtu.be/R3n94uPQCv4)　畫面為示範資料，衛星底圖 EOX Sentinel-2 cloudless CC BY 4.0
 
 - [我是車友：怎麼連上 →](#4-車友怎麼連上看這節就好)
 - [我是主辦人：安裝與啟動 →](#5-主辦人安裝與啟動)
@@ -38,17 +38,18 @@
 
 | 編號 | 主題 | 長度 | 連結 |
 |---|---|---:|---|
-| **V1** | 這是什麼（用途＋觀戰室實況） | 3:42 | [YouTube](https://youtu.be/GhjttlnOvgQ) |
+| **V1** | 這是什麼（用途＋觀戰室實況） | 3:42 | [YouTube](https://youtu.be/R3n94uPQCv4) |
 | **V2** | 主辦人：安裝與啟動 | 2:48 | （影片上架後補） |
 | **V3** | 主辦人：設定密碼與選填金鑰 | 3:24 | （影片上架後補） |
 | **V4** | 主辦人：開團、畫路線、傳連結 | 2:44 | （影片上架後補） |
-| **V5** | 參加者：車錶／Traccar／手機網頁連線教學 | 3:07 | （影片上架後補） |
+| **V5** | 參加者：Karoo／Garmin 車錶與 Traccar 手機連線 | 2:43 | [YouTube](https://youtu.be/Q_flrTu2iqc) |
+| **V6** | 補給車：司機分享位置、大地圖與聊天 | 2:08 | [YouTube](https://youtu.be/u2WOZMJ0yUs) |
 
 ---
 
 ## 4. 車友：怎麼連上（看這節就好）
 
-> 🎬 [V5 車友連線教學 GIF 製作中]（預計路徑：`docs/tutorial/media/v5-rider-connect.gif`；YouTube 三段章節時間軸於影片上架後補）
+> ▶️ [看 V5 車友連線教學（2 分 43 秒，YouTube）](https://youtu.be/Q_flrTu2iqc)：Karoo 0:40、Garmin 1:12、手機 Traccar 1:55
 
 點開主辦人分享的**車手邀請連結**後，填寫名字、設定一組 4 字以上的「取回密碼」（換手機或重開網頁時找回身分用）、調整隱私開關並同意規則，就能選擇回報位置的方式。**車友的手機不用安裝 Tailscale**。
 
@@ -307,6 +308,7 @@ bash 安裝-Mac.command --dry-run --assume-missing
 開啟對外網址後，系統會有一組主機根網址（例如 `https://your-mac.example.ts.net`），**不要直接把這個主機網址分享給車友或親友**：
 
 - **給車友**：分享活動詳細頁的「**車手邀請連結**」（`/join/…`），點開才能加入活動並回報位置。
+- **給補給車司機**：分享「補給車」區塊裡每台車的邀請連結（流程見 [V6 補給車教學影片](https://youtu.be/u2WOZMJ0yUs)）。
 - **給親友**：分享活動詳細頁的「**觀戰連結**」（`/watch/…`），點開才能看 3D 即時戰況。
 - **主辦人自己登入**：在主辦人電腦本機打開 `http://127.0.0.1:3300/host`，或從別台電腦／手機打開 `<對外網址>/host`（例如 `https://your-mac.example.ts.net/host`）。
 

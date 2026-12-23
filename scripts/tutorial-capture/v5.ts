@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,7 +24,9 @@ const fakeKarooApk = join(temp, 'cgel-karoo.apk');
 writeFileSync(fakeKarooApk, 'demo');
 const passcode = randomUUID().slice(0, 12);
 
-const keys = process.argv[3]
+const garminOnly = process.argv[3] === '--garmin-only';
+const storeUrl = process.env.GARMIN_STORE_URL ?? 'https://apps.garmin.com/apps/80d5a6ce-d0db-4717-91ff-a83e821d4b70';
+const keys = !garminOnly && process.argv[3]
   ? parseEnv(
       readFileSync(process.argv[3], 'utf8')
         .split('\n')
@@ -45,7 +47,7 @@ const server = spawn(process.execPath, ['--import', 'tsx', 'apps/server/src/inde
     PORT: String(SERVER_PORT),
     HOST: '127.0.0.1',
     KAROO_APK_PATH: fakeKarooApk,
-    GARMIN_STORE_URL: 'https://apps.garmin.com/apps/demo-beta',
+    GARMIN_STORE_URL: storeUrl,
     BROUTER_AUTO_START: '0',
     BROUTER_URL: 'http://127.0.0.1:3939',
     TDX_CLIENT_ID: keys.TDX_CLIENT_ID,
@@ -67,27 +69,10 @@ process.once('exit', stop);
 
 // Prepare static Karoo/Garmin simulator renders into assets/ (cropped cleanly, no real device connection).
 function prepareDeviceAssets() {
-  const garminSrcDir = '/Volumes/AI-SSD/God-eye-rider/Garmin/上架/v4';
-  for (const [srcName, dstName] of [
-    ['edge1040-full-light.png', 'garmin-1040-light.png'],
-    ['edge1040-full-dark.png', 'garmin-1040-dark.png'],
-  ] as const) {
-    const src = join(garminSrcDir, srcName);
-    if (existsSync(src)) {
-      execFileSync('ffmpeg', [
-        '-v',
-        'error',
-        '-y',
-        '-i',
-        src,
-        '-vf',
-        'crop=754:1462:18:60',
-        join(assets, dstName),
-      ]);
-      console.log('prepared', dstName);
-    }
-  }
-  const karooDashSrc = '/Volumes/AI-SSD/God-eye-rider/教學影片/V1-v3.2-旁白/assets/dash.png';
+  // Garmin is composed separately from the zoom dashboard, never restore legacy screens.
+  const karooDashSrc = '/Volumes/AI-SSD/God-eye-rider/驗收截圖/T-20261222-01/zoom-b-z2-to-z4.png';
+  const karooMapSrc = '/Volumes/AI-SSD/God-eye-rider/教學影片/V1-v3.3-Karoo實機/assets/karoo-map.mp4';
+  if (existsSync(karooMapSrc)) copyFileSync(karooMapSrc, join(assets, 'karoo-map.mp4'));
   if (existsSync(karooDashSrc)) {
     copyFileSync(karooDashSrc, join(assets, 'karoo-dash.png'));
     console.log('prepared karoo-dash.png');
@@ -99,10 +84,10 @@ function prepareDeviceAssets() {
   }
 }
 
-prepareDeviceAssets();
+if (!garminOnly) prepareDeviceAssets();
 
 const chrome = await launchChrome({ port: CHROME_PORT });
-try {
+capture: try {
   const page = await openPage(chrome.port, {
     width: 412,
     height: 860,
@@ -172,6 +157,7 @@ try {
       `(()=>{const el=${q(s)};if(!el)return [];const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height]})()`,
     );
   const snap = async (name: string, s?: string, scroll = false) => {
+    if (garminOnly && !name.startsWith('garmin-')) return;
     if (s) {
       await wait(s);
       if (scroll) {
@@ -180,6 +166,13 @@ try {
       }
     }
     await sleep(420);
+    if (name.startsWith('garmin-')) {
+      await page.evaluate(`
+        document.querySelector('.rd-garmin-setup-code').textContent = 'https://demo.example#482915';
+        document.querySelectorAll('.rd-garmin-manual-url').forEach(el => el.textContent = 'https://demo.example');
+        document.querySelectorAll('.tg-code').forEach(el => el.textContent = '482915');
+      `);
+    }
     await page.screenshot(join(assets, `${name}.png`));
     const rect = s ? await box(s) : [];
     writeFileSync(join(work, `${name}.json`), JSON.stringify(rect));
@@ -329,15 +322,19 @@ try {
   await click('.rd-karoo-install summary');
   await sleep(350);
   await maskPairingCode();
+  const href = await page.evaluate<string>(`${q('.rd-karoo-install-body a')}.href`);
+  if (href !== storeUrl) throw Error('Unexpected Garmin store link');
   await snap('garmin-install', '.rd-karoo-install-body a', true);
 
   await page.evaluate(`
-    const code = document.querySelector('.rd-garmin-code-inline');
+    const code = document.querySelector('.rd-garmin-setup-row');
     if (code) code.scrollIntoView({ block: 'center' });
   `);
   await sleep(350);
   await maskPairingCode();
-  await snap('garmin-pair', '.rd-garmin-code-inline');
+  await snap('garmin-pair', '.rd-garmin-setup-row');
+
+  if (garminOnly) break capture;
 
   // --- S08: TraccarGuidePage (/ride/:eventId/traccar) ---
   await go(`/ride/${preEvent.id}/traccar`);

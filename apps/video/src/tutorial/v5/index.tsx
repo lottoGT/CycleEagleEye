@@ -42,8 +42,8 @@ const hints = [
   'Karoo 3　/　Garmin Edge',
   '首次連 Wi-Fi 自動裝　/　配對碼 482915（示意）',
   '上方 1/4 儀表板＋下方原生地圖',
-  'Connect IQ 商店 Beta 送審中',
-  'Edge 1040 模擬器畫面　/　1 格整頁',
+  'Connect IQ 商店已上架',
+  'Edge 1040　/　1 格整頁示意',
   '手機網頁定位已停用 → 免費 Traccar Client',
   '地圖 © OpenStreetMap 貢獻者',
   '開騎前 30 分鐘開啟・時間到自動停',
@@ -77,7 +77,7 @@ function Content({ shot, t, flags }: { shot: Shot; t: number; flags: V5DeviceFla
     case 'S04':
       return <KarooSetupCard t={t} step={t < c(3) ? 0 : t < c(4) ? 1 : 2} hasRealPair={flags.karooPair} />;
     case 'S05':
-      return <KarooRideCard step={t < c(2) ? 0 : t < c(3) ? 1 : 2} flags={flags} />;
+      return <KarooRideCard step={t < c(2) ? 0 : t + 0.08 < c(3) ? 1 : 2} />;
     case 'S06':
       return <GarminSetupCard step={t < c(2) ? 0 : t < c(3) ? 1 : 2} />;
     case 'S07':
@@ -121,7 +121,7 @@ function Scene({ shot, i, flags }: { shot: Shot; i: number; flags: V5DeviceFlags
       <div style={{ display: 'flex', alignItems: 'center', height: 112, padding: '0 62px', gap: 32 }}>
         <div style={{ fontSize: 36, fontWeight: 800, color: lime }}>CycleEagleEye　/　V5</div>
         <div style={{ fontSize: 48, fontWeight: 800 }}>{labels[i]}</div>
-        <div style={{ marginLeft: 'auto', color: ice, fontSize: 34 }}>{hints[i]}</div>
+        <div style={{ marginLeft: 'auto', color: ice, fontSize: 34 }}>{shot.id === 'S05' && shot.cues.indexOf(cue) >= 3 ? '上半頁儀表板＋下半頁聊天' : hints[i]}</div>
       </div>
       <AbsoluteFill style={{ top: 112, height: 730, overflow: 'hidden' }}>
         <Content shot={shot} t={t} flags={flags} />
@@ -143,8 +143,6 @@ function Scene({ shot, i, flags }: { shot: Shot; i: number; flags: V5DeviceFlags
 type Props = {
   shots: Shot[];
   karooPair?: boolean;
-  karooMap?: boolean;
-  karooChat?: boolean;
 };
 
 function Movie({ shots }: Props) {
@@ -152,8 +150,6 @@ function Movie({ shots }: Props) {
   const input = getInputProps<Props>();
   const flags: V5DeviceFlags = {
     karooPair: Boolean(input.karooPair),
-    karooMap: Boolean(input.karooMap),
-    karooChat: Boolean(input.karooChat),
   };
   return (
     <AbsoluteFill>

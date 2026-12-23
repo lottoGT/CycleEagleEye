@@ -104,6 +104,6 @@ if (
 
 execFileSync('ffmpeg', ['-loglevel', 'error', '-xerror', '-i', out, '-f', 'null', '-'], { stdio: 'inherit' });
 writeFileSync(join(work, 'probe.json'), JSON.stringify(info, null, 2));
-const finalPath = join(dir, 'CycleEagleEye-V5-v3.mp4');
+const finalPath = join(dir, 'CycleEagleEye-V5-v6.mp4');
 renameSync(out, finalPath);
 console.log(`[v5-export] OK -> ${finalPath} (${(+info.format.size / 1024 / 1024).toFixed(2)} MB, ${total}s)`);

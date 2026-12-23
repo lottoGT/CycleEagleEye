@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { BROUTER_SETUP_FILE_ENV, PACKAGED_ENV, SUPERVISED_ENV, type PublicConfig, type RuntimeMode } from '@cgel/shared';
+import { BROUTER_SETUP_FILE_ENV, GARMIN_STORE_URL_DEFAULT, PACKAGED_ENV, SUPERVISED_ENV, type PublicConfig, type RuntimeMode } from '@cgel/shared';
 import { fileURLToPath } from 'node:url';
 
 const env = process.env;
@@ -93,8 +93,8 @@ export const config = {
   },
   stravaClientId: env.STRAVA_CLIENT_ID ?? '',
   stravaClientSecret: env.STRAVA_CLIENT_SECRET ?? '',
-  /** Garmin Connect IQ 商店的資料欄位頁面（公開網址，不是金鑰）；空 = 加入頁不顯示 Garmin 安裝按鈕 */
-  garminStoreUrl: env.GARMIN_STORE_URL ?? '',
+  /** Garmin Connect IQ 商店的資料欄位頁面（公開網址，不是金鑰）；沒設 = 官方商店頁，設成空字串 = 加入頁不顯示 Garmin */
+  garminStoreUrl: env.GARMIN_STORE_URL ?? GARMIN_STORE_URL_DEFAULT,
   /** 紀念影片產生器：錄影用的 Chrome、網頁網址前綴、ffmpeg 與背景工作的 nice 值 */
   recapChromePath: env.RECAP_CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   recapVideoBaseUrl: env.RECAP_VIDEO_BASE_URL ?? `http://127.0.0.1:${Number(env.PORT ?? 3300)}`,

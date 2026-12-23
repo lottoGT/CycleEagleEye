@@ -747,6 +747,29 @@ class DashScreenshotTest {
         saveZoom("zoom-half-a-all-z2.png", allZ2Model, w = 478, h = 360)
         saveZoom("zoom-half-b-z2-to-z4.png", z2ToZ4Model, w = 478, h = 360)
 
+        // V5：同一頁放兩個獨立欄位，各佔一半（縮放功率＋約騎聊天）。
+        val split = Bitmap.createBitmap(480, 800, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(split)
+        val theme = DashTheme.light()
+        canvas.save()
+        canvas.clipRect(0, 0, 480, 400)
+        ZoomDashRenderer(480, 400, theme, regularTypeface = regular, boldTypeface = bold)
+            .draw(canvas, z2ToZ4Model)
+        canvas.restore()
+        canvas.translate(0f, 400f)
+        val chat = listOf(
+            DashChatMessage("v1", now - 120_000L, "host", "主辦人", "前方路口請慢行", null),
+            DashChatMessage("v2", now - 60_000L, "support", "補給車", "橋下等大家補水", null),
+            DashChatMessage("v3", now - 5_000L, "rider", "小光", "收到，橋下見！", null),
+        ).map { DashChatItem(it, it.sentAt, 0L) }
+        ChatRenderer(480, 400, theme, regularTypeface = regular, boldTypeface = bold)
+            .draw(canvas, chat, now, selfRiderName = "小光", fallback = null)
+        assertEquals(theme.chatRiderBg, split.getPixel(470, 420))
+        File(outDir, "karoo-chat.png").outputStream().use {
+            assertTrue(split.compress(Bitmap.CompressFormat.PNG, 100, it))
+        }
+        split.recycle()
+
         // 基本像素與文字驗證：
         // (a) 與 (c) 只畫出 Z2 標籤，(b) 畫出 Z2/Z3/Z4，(d2) 沒 FTP 不畫任何 Z 標籤
         fun collectTexts(model: ZoomDashModel, w: Int = 474, h: Int = 191): List<String> {

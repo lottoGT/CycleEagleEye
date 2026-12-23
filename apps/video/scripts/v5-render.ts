@@ -30,8 +30,6 @@ const options = {
   inputProps: {
     shots,
     karooPair: existsSync(join(assets, 'karoo-pair.png')),
-    karooMap: existsSync(join(assets, 'karoo-map.png')),
-    karooChat: existsSync(join(assets, 'karoo-chat.png')),
   },
   timeoutInMilliseconds: 120000,
 };

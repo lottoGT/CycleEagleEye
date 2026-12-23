@@ -46,8 +46,12 @@ const result = lengths.slice(0, count).map((base, i) => {
   const lead = Math.max(LEAD_IN_SEC, (seconds - durationSec(audio)) * 0.42);
   const inputs = lines.map(({ cues }, k) => ({
     cues: cues.map((c) => c.zh),
-    weights: cues.map((c, n) => estimateSpokenWeight(c.spoken, n === cues.length - 1)),
-    valleys: detectPauseValleys(processed[k]!.samples, rate),
+    // Measured relative phrase lengths. English names and model lists otherwise
+    // pull the predicted boundaries away from the actual pauses in these takes.
+    weights: k === 0 && id === 'S06' ? [3.05, 6.05, 4.3]
+      : k === 0 && id === 'S07' ? [3.39, 1.52, 3.99, 3.92, 3.77]
+      : cues.map((c, n) => estimateSpokenWeight(c.spoken, n === cues.length - 1)),
+    valleys: k === 0 && id === 'S07' ? [] : detectPauseValleys(processed[k]!.samples, rate),
     startSec: lead + spans[k]!.startSec,
     durationSec: durationSec(processed[k]!),
   }));
@@ -91,7 +95,7 @@ execFileSync('ffmpeg', [
   '-stream_loop',
   '-1',
   '-i',
-  'apps/video/public/local-assets/tutorial/music/kevin-macleod-limit-70.ogg',
+  process.env.V5_MUSIC ?? 'apps/video/public/local-assets/tutorial/music/kevin-macleod-limit-70.ogg',
   '-filter_complex',
   `[0:a]aresample=48000,pan=stereo|c0=c0|c1=c0[v];[1:a]aresample=48000,volume=0.115,afade=t=in:d=0.7,afade=t=out:st=${fadeOutStart}:d=3[m];[v][m]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.93:level=0:latency=1`,
   '-c:a',

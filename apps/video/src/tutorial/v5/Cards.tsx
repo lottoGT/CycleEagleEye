@@ -1,11 +1,9 @@
 import React from 'react';
-import { AbsoluteFill, Img, staticFile } from 'remotion';
+import { AbsoluteFill, Img, OffthreadVideo, staticFile } from 'remotion';
 import { clamp, ice, ink, lime, type Rect } from '../common/Desktop.js';
 
 export type V5DeviceFlags = {
   karooPair: boolean;
-  karooMap: boolean;
-  karooChat: boolean;
 };
 
 const BG = 'linear-gradient(115deg,#103944,#0c2834)';
@@ -118,7 +116,7 @@ export function IntroCard({ t, highlightSecond }: { t: number; highlightSecond: 
 /** S03: Chapter 1 why bike computers are best */
 export function ChapterOneCard({ t, step }: { t: number; step: number }) {
   const items = [
-    ['① 90 秒功率走勢圖', '心電圖式直條，依 Coggan 7 區上色，一眼看出力節奏。', true],
+    ['① 90 秒功率走勢圖', '依區間自動縮放、分區上色，\n一眼看出力節奏。', true],
     ['② 車錶即時收聊天', '訊息靜靜顯示不遮擋畫面；Karoo 還能一頁儀表板＋聊天各半。', false],
     ['③ 手機放口袋就好', '不用一直開螢幕，專心看路又省電。', false],
   ] as const;
@@ -151,7 +149,7 @@ export function ChapterOneCard({ t, step }: { t: number; step: number }) {
             >
               <div>
                 <div style={{ fontSize: 44, fontWeight: 850 }}>{title}</div>
-                <div style={{ fontSize: 35, lineHeight: 1.42, marginTop: 18, color: on ? '#10313d' : ice }}>
+                <div style={{ fontSize: 35, lineHeight: 1.42, marginTop: 18, color: on ? '#10313d' : ice, whiteSpace: 'pre-line' }}>
                   {desc}
                 </div>
               </div>
@@ -323,13 +321,7 @@ export function KarooSetupCard({
 }
 
 /** S05: Karoo in-ride (top 1/4 dashboard + native map with support van + non-intrusive chat) */
-export function KarooRideCard({
-  step,
-  flags,
-}: {
-  step: 0 | 1 | 2;
-  flags: V5DeviceFlags;
-}) {
+export function KarooRideCard({ step }: { step: 0 | 1 | 2 }) {
   return (
     <AbsoluteFill
       style={{
@@ -347,8 +339,8 @@ export function KarooRideCard({
           style={{
             width: 396,
             height: 644,
-            borderRadius: 36,
-            border: `8px solid ${step < 2 ? lime : '#356774'}`,
+            borderRadius: 22,
+            border: `8px solid ${lime}`,
             background: '#0c1f28',
             overflow: 'hidden',
             display: 'flex',
@@ -356,49 +348,23 @@ export function KarooRideCard({
             boxShadow: '0 14px 36px #0008',
           }}
         >
-          {flags.karooMap ? (
-            <Img src={staticFile('karoo-map.png')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+          {step === 2 ? (
+            <Img src={staticFile('karoo-chat.png')} style={{ width: '100%', height: '100%' }} />
           ) : (
-            <>
-              <div
+            <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+              <OffthreadVideo muted src={staticFile('karoo-map.mp4')} style={{ width: '100%', height: '100%' }} />
+              <Img
+                src={staticFile('karoo-dash.png')}
                 style={{
-                  background: 'white',
-                  padding: 4,
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  width: '100%',
+                  height: '25%',
                   borderBottom: `5px solid ${step === 0 ? '#f03721' : '#0b222c'}`,
                 }}
-              >
-                <Img src={staticFile('karoo-dash.png')} style={{ width: '100%', display: 'block' }} />
-              </div>
-              <div
-                style={{
-                  flex: 1,
-                  padding: 28,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  background: '#0f2b36',
-                }}
-              >
-                <div
-                  style={{
-                    border: `4px dashed ${step === 1 ? lime : '#84a9b6'}`,
-                    borderRadius: 20,
-                    padding: '28px 20px',
-                    width: '100%',
-                  }}
-                >
-                  <div style={{ fontSize: 34, fontWeight: 850, color: lime }}>待補 Karoo 3 實機圖</div>
-                  <div style={{ fontSize: 32, color: ice, marginTop: 14, lineHeight: 1.4 }}>
-                    原生地圖與補給車
-                    <br />
-                    含路線與車友點位
-                  </div>
-                  <div style={{ fontSize: 32, color: '#9bc0cc', marginTop: 14 }}>karoo-map.png</div>
-                </div>
-              </div>
-            </>
+              />
+            </div>
           )}
         </div>
       </div>
@@ -416,7 +382,9 @@ export function KarooRideCard({
         >
           <div style={{ fontSize: 42, fontWeight: 850 }}>上方 1/4 約騎儀表板（1 欄置頂）</div>
           <div style={{ fontSize: 34, marginTop: 10, color: step === 0 ? '#10313d' : ice }}>
-            3 秒功率＋90 秒彩色走勢圖｜底排：總距離・坡度・單圈 NP・單圈時間
+            3 秒大字功率＋90 秒功率圖，右欄：順逆風・心率・踏頻
+            <br />
+            下排：速度・距離・坡度・單圈 NP
           </div>
         </div>
 
@@ -455,24 +423,18 @@ export function KarooRideCard({
               車錶僅顯示聊天，發話請用手機網頁聊天室
             </div>
           </div>
-          {flags.karooChat && (
-            <Img
-              src={staticFile('karoo-chat.png')}
-              style={{ height: 180, borderRadius: 14, border: '3px solid #fff6', flexShrink: 0 }}
-            />
-          )}
         </div>
       </div>
     </AbsoluteFill>
   );
 }
 
-/** S06: Garmin install & pair (Beta review placeholder + supported models) */
+/** S06: Garmin install & pair (store link + supported models) */
 export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
-  // step 0: Beta store + models live, step 1: 530/830 batch, step 2: paste code in Garmin Connect App
+  // step 0: Connect IQ store + models live, step 1: 530/830 batch, step 2: paste code in Garmin Connect App
   const scale = 650 / 860;
   const phoneFile = step === 2 ? 'garmin-pair.png' : 'garmin-install.png';
-  const focus: Rect = step === 2 ? [63, 415, 174, 30] : [31, 406, 350, 48];
+  const focus: Rect = step === 2 ? [31, 386, 350, 88] : [31, 406, 350, 48];
   return (
     <AbsoluteFill
       style={{
@@ -485,7 +447,7 @@ export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
       }}
     >
       {/* Left: Supported models & 4-step flow */}
-      <div style={{ flex: 1, maxWidth: 880, display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div style={{ flex: 1, maxWidth: 1060, display: 'flex', flexDirection: 'column', gap: 22 }}>
         <div
           style={{
             padding: '24px 32px',
@@ -498,8 +460,8 @@ export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
           }}
         >
           <div>
-            <div style={{ fontSize: 38, fontWeight: 850, color: lime }}>Connect IQ 商店・Beta 送審中</div>
-            <div style={{ fontSize: 32, color: ice, marginTop: 6 }}>正式上架後，直接點加入頁按鈕安裝</div>
+            <div style={{ fontSize: 38, fontWeight: 850, color: lime }}>Connect IQ 商店</div>
+            <div style={{ fontSize: 32, color: ice, marginTop: 6 }}>首次使用，點加入頁「到 Garmin 商店安裝」</div>
           </div>
           <div
             style={{
@@ -512,7 +474,7 @@ export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
               fontWeight: 850,
             }}
           >
-            BETA
+            已上架
           </div>
         </div>
 
@@ -531,7 +493,9 @@ export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
             <div style={{ fontSize: 32, lineHeight: 1.4, marginTop: 10, color: step === 0 ? '#10313d' : ice }}>
               Edge 540／840／1040／1050
               <br />
-              550／850／1060／Explore／MTB
+              550／850／1060／MTB
+              <br />
+              Explore 2／3／3 Plus
             </div>
           </div>
           <div
@@ -562,9 +526,9 @@ export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
             border: step === 2 ? '4px solid #fff9' : '3px solid #356774',
           }}
         >
-          <div style={{ fontSize: 36, fontWeight: 850 }}>每次活動配對步驟</div>
+          <div style={{ fontSize: 36, fontWeight: 850 }}>每次活動重新配對（示意碼 482915）</div>
           <div style={{ fontSize: 32, lineHeight: 1.42, marginTop: 8, color: step === 2 ? '#10313d' : ice }}>
-            複製 6 位數配對碼 482915 → Garmin Connect App → CycleEagleEye → 設定貼上
+            複製 Garmin 設定碼 → Garmin Connect App → CycleEagleEye → 設定 → 貼到「配對碼」欄
           </div>
         </div>
       </div>
@@ -604,12 +568,12 @@ export function GarminSetupCard({ step }: { step: 0 | 1 | 2 }) {
 
 /** S07: Garmin in-ride full-page big-font dashboard + spare page tip */
 export function GarminRideCard({ step, dark }: { step: 0 | 1 | 2 | 3; dark: boolean }) {
-  // step 0: power + 90s graph, step 1: 2x2 + bottom TIME, step 2: spare page tip, step 3: phone+BT & limits
+  // step 0: power + 90s graph, step 1: right-side metrics, step 2: spare page tip, step 3: phone+BT & limits
   const imgW = 350;
   const imgH = Math.round(imgW * (1462 / 754)); // ~678 px
   // Highlight rects relative to cropped 754x1462 Edge 1040 image
   const zoneBox: Rect | null =
-    step === 0 ? [95, 195, 562, 415] : step === 1 ? [95, 905, 562, 235] : null;
+    step === 0 ? [88, 192, 436, 484] : step === 1 ? [516, 192, 160, 964] : null;
   const s = imgW / 754;
   return (
     <AbsoluteFill
@@ -646,9 +610,9 @@ export function GarminRideCard({ step, dark }: { step: 0 | 1 | 2 | 3; dark: bool
               top: zoneBox[1] * s,
               width: zoneBox[2] * s,
               height: zoneBox[3] * s,
-              border: '6px solid #f03721',
+              border: '4px solid #f03721',
               borderRadius: 16,
-              boxShadow: '0 0 0 3px #fff9',
+              boxShadow: '0 0 0 1px #fff9',
             }}
           />
         )}
@@ -658,16 +622,16 @@ export function GarminRideCard({ step, dark }: { step: 0 | 1 | 2 | 3; dark: bool
       <div style={{ flex: 1, maxWidth: 1180, display: 'flex', flexDirection: 'column', gap: 16 }}>
         {[
           [
-            '整頁大字儀表板（1 格整頁）',
-            '3 秒大字功率＋90 秒 7 色走勢圖＋2×2 四格數據（速・風・踏頻・心率・坡度）',
+            '版面選「儀表板（縮放功率）」',
+            '3 秒平均功率用大字顯示，90 秒功率圖依區間自動縮放',
           ],
           [
-            '底部單圈 NP・總距離・右下目前時間',
-            '也可在設定切換顯示最新車隊聊天訊息（新訊息亮底提醒）',
+            '右欄看風向、風速、心率和踏頻',
+            '左下四格依序是速度、距離、坡度和單圈 NP',
           ],
           [
             '不想看這頁？另開一頁放著！',
-            'Garmin 必佔一格資料欄位才能回報——翻回原本頁面，定位一樣照常跑',
+            '保留一格 CycleEagleEye 資料欄位，切回其他頁面也會繼續回報位置',
           ],
           [
             '騎乘提醒與平台限制',
