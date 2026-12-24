@@ -47,8 +47,8 @@ export const BUILDING_ASSETS: AssetDefinition[] = [
     kind: 'building',
     nameZh: '檳榔攤',
     zones: ['urban', 'plain'],
-    footprintM: { width: 3.4, depth: 3.0 },
-    heightM: 3.4,
+    footprintM: { width: 5.0, depth: 3.2 },
+    heightM: 5.5,
     license: {
       source: 'procedural',
       url: null,
@@ -186,8 +186,8 @@ export const BUILDING_ASSETS: AssetDefinition[] = [
     kind: 'landmark',
     nameZh: '武嶺',
     zones: ['mountain'],
-    footprintM: { width: 9.5, depth: 6.0 },
-    heightM: 4.4,
+    footprintM: { width: 9.0, depth: 5.4 },
+    heightM: 4.7,
     license: {
       source: 'procedural',
       url: null,
@@ -203,8 +203,8 @@ export const BUILDING_ASSETS: AssetDefinition[] = [
     kind: 'landmark',
     nameZh: '台灣地理中心碑',
     zones: ['plain', 'mountain'],
-    footprintM: { width: 6.0, depth: 4.5 },
-    heightM: 8.2,
+    footprintM: { width: 6.6, depth: 4.8 },
+    heightM: 5.6,
     license: {
       source: 'procedural',
       url: null,

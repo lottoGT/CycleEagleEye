@@ -4,7 +4,6 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { getPainterlyGradientMap } from '../toon/toonMaterial.js';
 import type { ToonWeather } from '../toon/types.js';
 import { getWeatherPalette } from '../toon/weatherMath.js';
 import {
@@ -67,9 +66,8 @@ export function PaintedCoastalFeatures({
   }, [hasAny, windTurbines.length, aquacultures.length, allAerators.length, saltPiles.length]);
 
   const mats = useMemo(() => {
-    const gradientMap = getPainterlyGradientMap();
     return {
-      toon: new THREE.MeshToonMaterial({ vertexColors: true, color: '#ffffff', gradientMap }),
+      toon: new THREE.MeshLambertMaterial({ vertexColors: true, color: '#ffffff', flatShading: true }),
       splash: new THREE.MeshBasicMaterial({
         vertexColors: true,
         color: '#ffffff',
@@ -198,11 +196,15 @@ export function PaintedCoastalFeatures({
           <instancedMesh
             ref={towerRef}
             args={[geoms.tower, mats.toon, windTurbines.length]}
+            castShadow
+            receiveShadow
             frustumCulled={false}
           />
           <instancedMesh
             ref={rotorRef}
             args={[geoms.rotor, mats.toon, windTurbines.length]}
+            castShadow
+            receiveShadow
             frustumCulled={false}
           />
         </>
@@ -211,6 +213,7 @@ export function PaintedCoastalFeatures({
         <instancedMesh
           ref={pondRef}
           args={[geoms.pond, mats.toon, aquacultures.length]}
+          receiveShadow
           frustumCulled={false}
         />
       )}
@@ -219,11 +222,15 @@ export function PaintedCoastalFeatures({
           <instancedMesh
             ref={aeratorBodyRef}
             args={[geoms.aeratorBody, mats.toon, allAerators.length]}
+            castShadow
+            receiveShadow
             frustumCulled={false}
           />
           <instancedMesh
             ref={aeratorWheelRef}
             args={[geoms.aeratorWheel, mats.toon, allAerators.length]}
+            castShadow
+            receiveShadow
             frustumCulled={false}
           />
           <instancedMesh
@@ -237,6 +244,8 @@ export function PaintedCoastalFeatures({
         <instancedMesh
           ref={saltRef}
           args={[geoms.salt, mats.toon, saltPiles.length]}
+          castShadow
+          receiveShadow
           frustumCulled={false}
         />
       )}

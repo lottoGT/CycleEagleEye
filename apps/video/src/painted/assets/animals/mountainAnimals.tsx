@@ -248,7 +248,7 @@ function RoadsideRockProp() {
   );
 }
 
-export function FormosanMacaque({ frame, fps, seed, reactFrame }: AssetRenderProps) {
+export function FormosanMacaque({ perched, frame, fps, seed, reactFrame }: AssetRenderProps) {
   const pose = macaquePose(frame, reactFrame, fps, seed);
   const mats = usePainterlyMaterials({
     fur: '#9f9680',
@@ -264,10 +264,10 @@ export function FormosanMacaque({ frame, fps, seed, reactFrame }: AssetRenderPro
 
   return (
     <group>
-      {pose.onGuardrail ? <MountainGuardrailProp /> : <RoadsideRockProp />}
+      {!perched && (pose.onGuardrail ? <MountainGuardrailProp /> : <RoadsideRockProp />)}
 
       {/* 坐姿台灣獼猴（整體比例 1.18×，清楚展現粉暖臉部、抓癢手勢與轉頭追蹤） */}
-      <group position={[px, py, pz]} rotation={[0, pose.torsoYaw, 0]} scale={1.18}>
+      <group position={[px, perched ? 0 : py, pz]} rotation={[0, pose.torsoYaw, 0]} scale={1.18}>
         <group rotation={[pose.torsoLean, 0, 0]} scale={[1, pose.breathScaleY, 1]}>
           {/* 圓潤臀部與身體 */}
           <mesh position={[0, 0.22, -0.02]} scale={[1.05, 0.92, 0.98]} material={mats.fur}>

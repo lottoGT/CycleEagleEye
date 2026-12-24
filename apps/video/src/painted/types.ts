@@ -52,6 +52,66 @@ export interface ActivityTimeVideoMsSample {
   videoMs: number;
 }
 
+/** 單一車手在坡頂的真實通過紀錄（僅來自實際軌跡，絕不推測或補造） */
+export interface SummitRiderPassing {
+  riderId: string;
+  name: string;
+  color: string;
+  /** 實際通過坡頂的活動時間（epoch ms） */
+  passMs: number;
+  /** 通過前後的實際速度（m/s） */
+  speedMps: number;
+  /** 該車手所在連續軌跡段的首末時間與尾端里程 */
+  trackFirstMs: number;
+  trackLastMs: number;
+  trackEndDistM: number;
+}
+
+/** 坡頂特寫中的單一鏡頭槽位（單人、自然同批、或人數達上限時的小組同框） */
+export interface SummitSpotlightSlot {
+  index: number;
+  /** 相對於整個影片輸出時間軸的起訖格 */
+  startFrame: number;
+  endFrame: number;
+  durationFrames: number;
+  mode: 'solo' | 'natural_group' | 'staggered_group';
+  riders: readonly SummitRiderPassing[];
+}
+
+/** 插入至手繪影片時間軸的單一坡頂逐人特寫段落 */
+export interface ScheduledSummitSpotlight {
+  index: number;
+  climbGainM: number;
+  climbLengthM: number;
+  climbAvgGradePct: number;
+  climbCategory: string;
+  /** detectClimbs 偵測出的原始坡頂里程（公尺） */
+  summitDistM: number;
+  /** 實際拍攝與判定通過的錨點里程（若有鄰近專屬地標則對齊地標里程） */
+  anchorDistM: number;
+  /** 是否與終點相距 <= 300 m 而合併為同一個坡頂段落 */
+  isFinishMerged: boolean;
+  landmarkAssetId: string | null;
+  landmarkLat: number | null;
+  landmarkLng: number | null;
+  landmarkSideM: number | null;
+  /** 真實坡頂名稱（無真實地名時為 null，不造假） */
+  name: string | null;
+  /** 真實坡頂海拔（無海拔資料時為 null，不造假） */
+  eleM: number | null;
+  /** 插入點在基底時間軸（未插入前）的格號 */
+  baseInsertFrame: number;
+  /** 插入後在輸出影片時間軸的起訖格（左閉右開） */
+  outputStartFrame: number;
+  outputEndFrame: number;
+  durationFrames: number;
+  slots: readonly SummitSpotlightSlot[];
+}
+
+export type OutputFrameMapping =
+  | { kind: 'base'; baseFrame: number }
+  | { kind: 'summit'; spotlight: ScheduledSummitSpotlight; localFrame: number; baseInsertFrame: number };
+
 export interface PaintedTimeline {
   /** 位置平滑取樣超過車手截斷時間時，沿用最後公開位置，避免淡出前倒退。 */
   holdAtTrackCut?: boolean;
@@ -72,6 +132,15 @@ export interface PaintedTimeline {
   /** 終點慶祝結束的影片時刻（無位置照片的插入點） */
   finishEndMs: number;
   finishEndFrame: number;
+  /** 插入的坡頂逐人特寫段落（無合格爬坡時為空陣列或省略） */
+  summitSpotlights?: readonly ScheduledSummitSpotlight[];
+  /** 基底（未插入坡頂前）3D 結束格與總格數，供鏡頭計算基底軌跡再拼接 */
+  baseFinishEndFrame?: number;
+  baseTotalFrames?: number;
+  /** 未插入坡頂前的基底時間軸參照（僅供執行期鏡頭軌跡計算，不序列化進摘要） */
+  baseTimeline?: PaintedTimeline;
+  /** 輸出格號對應回基底格號或坡頂特寫段落 */
+  mapOutputFrame?: (outputFrame: number) => OutputFrameMapping;
   /** 純函式：主集團騎到指定里程 distM 時對應的影片毫秒 */
   videoMsAtRouteDist: (distM: number) => number;
   /** 輔助查詢：指定影片毫秒對應的活動真實時間（epoch ms） */
@@ -92,6 +161,10 @@ export interface PaintedTimelineSummary {
 }
 
 export interface RecapPaintedProps {
+  /** 示範片覆寫特寫場景倍率，仍套用等效時速上限。 */
+  closeupSpeed?: number;
+  /** 選用 12 秒三鏡頭低多邊形街景樣片軌道（不影響正式影片與時間軸） */
+  sampleReel?: boolean | { startDistM?: number; closeupSpeed?: number };
   scene: RecapScene;
   /** 可選領騎人 ID：有設定且在線上時，鏡頭與時間軸跟隨領騎人 */
   leaderRiderId?: string | null;

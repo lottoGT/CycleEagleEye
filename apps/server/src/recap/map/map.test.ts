@@ -164,6 +164,29 @@ describe('Overpass 回應解析', () => {
     expect(assembleOuterRings([[[0, 0], [0, 1]], [[5, 5], [5, 6]]])).toEqual([]);
   });
 
+  it('多段河道與河心島可由反向、亂序的 way 拼合，缺段不補直線', () => {
+    function members(role: string, radius: number) {
+      const ring: LatLngTuple[] = Array.from({ length: 24 }, (_, i) => {
+        const a = i * Math.PI / 12;
+        const p = offset(radius * Math.cos(a), radius * Math.sin(a));
+        return [p.lat, p.lng];
+      });
+      return ring.map((_, i) => {
+        const j = (i * 7) % ring.length;
+        const line = [ring[j]!, ring[(j + 1) % ring.length]!];
+        return { type: 'way' as const, role, geometry: geom(i % 2 ? line.reverse() : line, false) };
+      });
+    }
+    const outer = members('outer', 300);
+    const relation: OverpassMapElement = { type: 'relation', id: 92, tags: { natural: 'water', type: 'multipolygon' },
+      members: [...outer, ...members('inner', 100)] };
+    const { areas } = parseMapElements([relation]);
+    expect(areas).toHaveLength(1);
+    expect(areas[0]!.ring).toHaveLength(24);
+    expect(areas[0]!.holes).toHaveLength(1);
+    expect(parseMapElements([{ ...relation, members: outer.slice(1) }]).areas).toEqual([]);
+  });
+
   it('inner 環不在任何 outer 內：不當成洞出現', () => {
     const elements: OverpassMapElement[] = [
       {

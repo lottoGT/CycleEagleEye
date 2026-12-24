@@ -2,10 +2,10 @@
 
 > **給人類**：把下面這句話貼給會操作終端機的 AI 助理（Claude Code、Codex、Cursor 等），它會照這份文件一步一步幫你裝：
 >
-> 「請照 https://github.com/lottoGT/cycle-god-eye-live 的 DEPLOY_WITH_AI.md 幫我安裝 CycleEagleEye」
+> 「請照 https://github.com/lottoGT/CycleEagleEye 的 DEPLOY_WITH_AI.md 幫我安裝 CycleEagleEye」
 >
 > **For humans**: paste the sentence above (or "Please install CycleEagleEye by following DEPLOY_WITH_AI.md in
-> https://github.com/lottoGT/cycle-god-eye-live") into an AI agent that can run terminal commands.
+> https://github.com/lottoGT/CycleEagleEye") into an AI agent that can run terminal commands.
 
 這份文件寫給 AI agent 照做。使用者大多不會寫程式，請用**繁體中文**、簡短地說明每一步在做什麼。
 This document is written for AI agents. The user is usually not a programmer: explain each step briefly in the user's
@@ -33,7 +33,7 @@ language (Traditional Chinese by default).
 If your shell tool does not keep variables between calls, re-run this header (every block below already includes it).
 
 ```bash
-REPO=lottoGT/cycle-god-eye-live
+REPO=lottoGT/CycleEagleEye
 DEST=/Applications                       # 安裝位置 / install location
 APP_NAME="CycleEagleEye.app"
 WORK="${TMPDIR:-/tmp}/cgel-install"      # 下載暫存 / download scratch dir
@@ -62,7 +62,7 @@ df -g "$HOME" | awk 'NR==2 {print $4 " GB free"}'   # 要 2 GB 以上 / need >= 
 ### A2. 找最新版 / Find the latest release
 
 ```bash
-REPO=lottoGT/cycle-god-eye-live; WORK="${TMPDIR:-/tmp}/cgel-install"
+REPO=lottoGT/CycleEagleEye; WORK="${TMPDIR:-/tmp}/cgel-install"
 mkdir -p "$WORK"
 curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" -o "$WORK/release.json"
 grep -o '"tag_name": *"[^"]*"' "$WORK/release.json"
@@ -117,7 +117,7 @@ if [ -e "$DEST/$APP_NAME" ]; then defaults read "$DEST/$APP_NAME/Contents/Info" 
 ### A5. 從 dmg 複製到「應用程式」/ Copy the app out of the dmg
 
 ```bash
-REPO=lottoGT/cycle-god-eye-live; DEST=/Applications; APP_NAME="CycleEagleEye.app"; WORK="${TMPDIR:-/tmp}/cgel-install"
+REPO=lottoGT/CycleEagleEye; DEST=/Applications; APP_NAME="CycleEagleEye.app"; WORK="${TMPDIR:-/tmp}/cgel-install"
 DMG_NAME="$(grep -- '-arm64\.dmg$' "$WORK/SHA256SUMS.txt" | head -1 | sed 's/^[0-9a-f]\{64\} [ *]//')"
 MNT="$WORK/mnt"; mkdir -p "$MNT"
 hdiutil attach -nobrowse -readonly -mountpoint "$MNT" "$WORK/$DMG_NAME"
@@ -184,8 +184,8 @@ mv "$WORK" ~/.Trash/cgel-install-$(date +%Y%m%d%H%M%S)
 **Forks and DIY are welcome** (MIT). This path installs Homebrew, Node 24 and Java 21 with a guided script.
 
 ```bash
-git clone https://github.com/lottoGT/cycle-god-eye-live.git
-cd cycle-god-eye-live
+git clone https://github.com/lottoGT/CycleEagleEye.git
+cd CycleEagleEye
 bash 安裝-Mac.command --dry-run      # 先看會做什麼 / preview only
 bash 安裝-Mac.command                # 互動式安裝精靈 / interactive installer
 ```
@@ -273,4 +273,4 @@ then move the app and the folders above to the Trash.
 
 給使用者複製的一句話 / The one sentence for users:
 
-**「請照 https://github.com/lottoGT/cycle-god-eye-live 的 DEPLOY_WITH_AI.md 幫我安裝 CycleEagleEye」**
+**「請照 https://github.com/lottoGT/CycleEagleEye 的 DEPLOY_WITH_AI.md 幫我安裝 CycleEagleEye」**

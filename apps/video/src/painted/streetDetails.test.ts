@@ -69,6 +69,9 @@ it('標示場景超商與宗教場所；跨圖塊找屋頂，同名的地圖標�
   expect(places.get('0,0')).toMatchObject([{ kind: 'temple', x: 511, y: 19.6 }]);
   expect(places.get('1,0')).toMatchObject([{ kind: 'convenience_store', y: 10 }, { name: '另一處', y: 10 }]);
   expect(indexStreetPlaces(world, [], [], () => 0, new Set()).size).toBe(0);
+  // A POI on the carriageway must not instantiate a temple in either lane.
+  expect(indexStreetPlaces(world, [feature], [label], () => 0, new Set(), undefined, () => 4 ** 2).size).toBe(0);
+  expect(indexStreetPlaces(world, [], [label], () => 0, new Set(), undefined, () => 12 ** 2).size).toBe(1);
 });
 
 describe('紅綠燈與三種宗教場所造型／名牌避讓', () => {

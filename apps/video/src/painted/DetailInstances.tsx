@@ -54,8 +54,8 @@ export function DetailInstances({ make, transforms, gain = 1 }: {
     batch.boundingSphere = null;
   }, [transforms]);
   return (
-    <instancedMesh ref={mesh} args={[geometry, undefined, capacity]}>
-      <meshLambertMaterial vertexColors color={[gain, gain, gain]} />
+    <instancedMesh ref={mesh} args={[geometry, undefined, capacity]} castShadow receiveShadow>
+      <meshLambertMaterial vertexColors flatShading color={[gain, gain, gain]} />
     </instancedMesh>
   );
 }

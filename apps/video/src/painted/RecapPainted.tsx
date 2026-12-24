@@ -18,7 +18,9 @@ import {
   PaintedOutroCard,
   PowerBoardCard,
 } from './PaintedBoards.js';
+import { paintedRoadScene } from './riderMotion.js';
 import { computePaintedCameraTrack } from './paintedDirector.js';
+import { computeSampleReelTrack } from './sampleReel.js';
 import { PaintedOverlays } from './PaintedOverlays.js';
 import { PaintedScene3D } from './PaintedScene3D.js';
 import { buildLocalRiderTrails } from '../map3d/cometTrails.js';
@@ -47,9 +49,14 @@ export function RecapPainted(props: RecapPaintedProps) {
   const mapLayer = props.map ?? null;
   const isFreeRide = Array.isArray(mapLayer?.riderTrails);
   const adapted = useMemo(
-    () => adaptMap3dScene(scene, leaderRiderId, isFreeRide),
+    () => paintedRoadScene(adaptMap3dScene(scene, leaderRiderId, isFreeRide)),
     [scene, leaderRiderId, isFreeRide],
   );
+  const localTrailsById = useMemo(() => {
+    if (!isFreeRide || !mapLayer?.riderTrails) return undefined;
+    const trails = buildLocalRiderTrails(mapLayer.riderTrails, scene.riders, adapted);
+    return new Map(trails.map((t) => [t.riderId, t]));
+  }, [isFreeRide, mapLayer?.riderTrails, scene.riders, adapted]);
   const timeline = useMemo(
     () =>
       buildPaintedTimeline(scene, fps, adapted, {
@@ -57,39 +64,48 @@ export function RecapPainted(props: RecapPaintedProps) {
         riderId,
         freeRide: isFreeRide,
         privacyEndpointM: props.privacyEndpointM,
+        localTrailsById,
       }),
-    [scene, fps, adapted, leaderRiderId, riderId, isFreeRide, props.privacyEndpointM],
+    [scene, fps, adapted, leaderRiderId, riderId, isFreeRide, props.privacyEndpointM, localTrailsById],
   );
   const heightAt = useMemo(
     () => makeHeightAt({ near: adapted.nearTerrain, mid: adapted.midTerrain, far: adapted.farTerrain }),
     [adapted],
   );
-  const localTrailsById = useMemo(() => {
-    if (!isFreeRide || !mapLayer?.riderTrails) return undefined;
-    const trails = buildLocalRiderTrails(mapLayer.riderTrails, scene.riders, adapted);
-    return new Map(trails.map((t) => [t.riderId, t]));
-  }, [isFreeRide, mapLayer?.riderTrails, scene.riders, adapted]);
   const riderEvalOpts = useMemo(
     () => (localTrailsById ? { localTrailsById, heightAt } : undefined),
     [localTrailsById, heightAt],
   );
-  const mapIndex = useMemo(() => (mapLayer ? buildMapWorldIndex(mapLayer, adapted) : null), [mapLayer, adapted]);
-  const cameraTrack = useMemo(
-    () =>
-      computePaintedCameraTrack(adapted, timeline, {
-        riderId,
-        heightAt,
-        ...(isFreeRide && riderEvalOpts
-          ? {
-              freeRide: true,
-              riderOpts: riderEvalOpts,
-              evaluateRiders: (videoMs: number) =>
-                evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, 1, riderEvalOpts),
-            }
-          : {}),
-      }),
-    [adapted, timeline, riderId, heightAt, isFreeRide, riderEvalOpts],
-  );
+  const mapIndex = useMemo(() => {
+    if (!mapLayer) return null;
+    const index = buildMapWorldIndex(mapLayer, adapted);
+    mapLayer.roads.forEach((road, i) => {
+      if ('oneway' in road) Object.assign(index.roads[i]!, { oneway: road.oneway });
+    });
+    return index;
+  }, [mapLayer, adapted]);
+  const cameraTrack = useMemo(() => {
+    const base = computePaintedCameraTrack(adapted, timeline, {
+      riderId,
+      heightAt,
+      mapIndex,
+      closeupSpeed: props.closeupSpeed,
+      ...(isFreeRide && riderEvalOpts
+        ? {
+            freeRide: true,
+            riderOpts: riderEvalOpts,
+            evaluateRiders: (videoMs: number) =>
+              evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, 1, riderEvalOpts),
+          }
+        : {}),
+    });
+    if (!props.sampleReel) return base;
+    const cfg = typeof props.sampleReel === 'object' ? props.sampleReel : {};
+    return computeSampleReelTrack(adapted, timeline, base, heightAt, mapIndex, {
+      ...cfg,
+      closeupSpeed: cfg.closeupSpeed ?? props.closeupSpeed,
+    }, riderEvalOpts).track;
+  }, [adapted, timeline, riderId, heightAt, isFreeRide, riderEvalOpts, mapIndex, props.closeupSpeed, props.sampleReel]);
 
   const komSeg = timeline.segments.find((s) => s.kind === 'board-kom');
   const markerSegs = timeline.segments.filter((s) => s.kind === 'board-marker');
@@ -106,6 +122,7 @@ export function RecapPainted(props: RecapPaintedProps) {
             width={width}
             height={height}
             dpr={1}
+            shadows
             camera={{ fov: 52, near: 0.6, far: 35000 }}
             gl={{
               antialias: true,
@@ -144,6 +161,8 @@ export function RecapPainted(props: RecapPaintedProps) {
             fps={fps}
             width={width}
             height={height}
+            mapIndex={mapIndex}
+            syncHudToTracking={Boolean(props.sampleReel)}
             riderEvalOpts={riderEvalOpts}
           />
         </AbsoluteFill>

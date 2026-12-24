@@ -977,6 +977,7 @@ export function PaintedOutroCard({
           {[...new Set([...mapAttributions, ...scene.attributions])].map((attr, idx) => (
             <div key={idx}>{attr}</div>
           ))}
+          <div style={{ fontSize: 36, color: '#587189', marginTop: 4 }}>街景與車流為示意</div>
         </div>
       </div>
     </ShareableWatercolorBackdrop>

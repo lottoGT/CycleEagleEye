@@ -15,10 +15,22 @@ import {
   AnimalGalleryPreview,
   COMPOSITION_ASSET_GALLERY_ANIMALS,
 } from './painted/assets/animals/AnimalGalleryPreview.js';
+import {
+  ASSET_SHEET_TOTAL_FRAMES,
+  COMPOSITION_PAINTED_ASSET_SHEET,
+  LowpolyAssetSheet,
+} from './painted/LowpolyAssetSheet.js';
+import {
+  COMPOSITION_PAINTED_VIOLATIONS_SHEET,
+  LowpolyViolationsSheet,
+  VIOLATIONS_SHEET_TOTAL_FRAMES,
+} from './painted/LowpolyViolationsSheet.js';
 import { defaultRecapPaintedProps, RecapPainted } from './painted/RecapPainted.js';
 import { defaultRecapPersonalProps, RecapPersonal } from './painted/RecapPersonal.js';
 import { buildPaintedTimeline, buildPersonalPhotoPlan } from './painted/timeline.js';
 import type { RecapPaintedProps, RecapPersonalProps } from './painted/types.js';
+import { buildLocalRiderTrails } from './map3d/cometTrails.js';
+import { adaptMap3dScene } from './map3d/raceProgress.js';
 import { COMPOSITION_RECAP_MAP3D } from './map3d/constants.js';
 import { defaultRecapMap3dProps, map3dTotalFrames, RecapMap3d, type RecapMap3dProps } from './map3d/RecapMap3d.js';
 import { FULL_PROTOTYPE_FRAMES } from './toon/routeMath.js';
@@ -32,6 +44,14 @@ import { calculateV1PrototypeMetadata, defaultV1PrototypeProps, V1Prototype } fr
 import { TUTORIAL_SCRIPTS, tutorialCompositionId } from './tutorial/scripts/index.js';
 import { calculateTutorialMetadata, defaultTutorialProps, TutorialVideo } from './tutorial/TutorialVideo.js';
 import { TUTORIAL_FPS, TUTORIAL_HEIGHT, TUTORIAL_WIDTH } from './tutorial/timing.js';
+import {
+  calculateV2Metadata,
+  COMPOSITION_V2_ARCH,
+  COMPOSITION_V2_INSTALL,
+  defaultV2Props,
+  V2ArchitectureStill,
+  V2Movie,
+} from './tutorial/v2/V2Video.js';
 
 /** 影片模板的 composition id（apps/server 的渲染子行程用這個名稱選取） */
 export const COMPOSITION_TOON_PROTOTYPE = 'toon-prototype';
@@ -70,11 +90,19 @@ export function RemotionRoot() {
         calculateMetadata={({ props }) => {
           const p = props as unknown as RecapPaintedProps;
           const scene = p.scene ?? defaultRecapPaintedProps.scene;
-          const tl = buildPaintedTimeline(scene, RECAP_VIDEO_FPS, undefined, {
+          const freeRide = Array.isArray(p.map?.riderTrails);
+          const leader = p.riderId ?? p.leaderRiderId ?? null;
+          const adapted = freeRide ? adaptMap3dScene(scene, leader, true) : undefined;
+          const localTrailsById =
+            freeRide && p.map?.riderTrails && adapted
+              ? new Map(buildLocalRiderTrails(p.map.riderTrails, scene.riders, adapted).map((t) => [t.riderId, t]))
+              : undefined;
+          const tl = buildPaintedTimeline(scene, RECAP_VIDEO_FPS, adapted, {
             leaderRiderId: p.leaderRiderId ?? null,
             riderId: p.riderId ?? null,
-            freeRide: Array.isArray(p.map?.riderTrails),
+            freeRide,
             privacyEndpointM: p.privacyEndpointM,
+            localTrailsById,
           });
           return { durationInFrames: Math.max(1, tl.totalFrames) };
         }}
@@ -126,6 +154,22 @@ export function RemotionRoot() {
         width={RECAP_VIDEO_WIDTH}
         height={RECAP_VIDEO_HEIGHT}
       />
+      <Composition
+        id={COMPOSITION_PAINTED_ASSET_SHEET}
+        component={LowpolyAssetSheet}
+        durationInFrames={ASSET_SHEET_TOTAL_FRAMES}
+        fps={RECAP_VIDEO_FPS}
+        width={480}
+        height={480}
+      />
+      <Composition
+        id={COMPOSITION_PAINTED_VIOLATIONS_SHEET}
+        component={LowpolyViolationsSheet}
+        durationInFrames={VIOLATIONS_SHEET_TOTAL_FRAMES}
+        fps={RECAP_VIDEO_FPS}
+        width={640}
+        height={480}
+      />
       {Object.keys(TUTORIAL_SCRIPTS).map((videoId) => (
         <Composition
           key={videoId}
@@ -165,6 +209,24 @@ export function RemotionRoot() {
         height={TUTORIAL_HEIGHT}
         defaultProps={defaultV1PrototypeProps}
         calculateMetadata={calculateV1PrototypeMetadata}
+      />
+      <Composition
+        id={COMPOSITION_V2_INSTALL}
+        component={V2Movie}
+        durationInFrames={TUTORIAL_FPS * 174}
+        fps={TUTORIAL_FPS}
+        width={TUTORIAL_WIDTH}
+        height={TUTORIAL_HEIGHT}
+        defaultProps={defaultV2Props}
+        calculateMetadata={calculateV2Metadata}
+      />
+      <Composition
+        id={COMPOSITION_V2_ARCH}
+        component={V2ArchitectureStill}
+        durationInFrames={1}
+        fps={TUTORIAL_FPS}
+        width={TUTORIAL_WIDTH}
+        height={TUTORIAL_HEIGHT}
       />
     </>
   );

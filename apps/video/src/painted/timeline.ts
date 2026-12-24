@@ -8,6 +8,7 @@
  * - 終點慶祝後接續手繪 2D 排行榜卡片（登山王／站點榜／功率榜／耐力榜）與片尾卡。
  */
 import { RECAP_PHOTOS_PER_RIDER_LIMIT, type RecapScene } from '@cgel/shared';
+import type { LocalRiderTrail } from '../map3d/cometTrails.js';
 import { adaptMap3dScene } from '../map3d/raceProgress.js';
 import { computeRideDurationMs as computeSharedRideDurationMs } from '../shared/rideDuration.js';
 import {
@@ -23,18 +24,24 @@ import {
   PAINTED_OUTRO_MS,
   PAINTED_PHOTO_TIME_BUFFER_MS,
   RECAP_PHOTO_PAUSE_MS,
+  RECAP_PLACE_TITLE_MIN_GAP_MS,
   RECAP_VIDEO_FPS,
 } from './constants.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
+import { buildSummitSpotlights } from './summitSpotlight.js';
 import type {
   ActivityTimeVideoMsSample,
   DistVideoMsSample,
+  OutputFrameMapping,
   PaintedTimeline,
+  PaintedTimelineSegment,
   PaintedTimelineSummary,
   PersonalPhotoInsert,
   PersonalPhotoPlan,
   PersonalVideoSlice,
   RecapPersonalPhoto,
+  ScheduledPlaceTitle,
+  ScheduledSummitSpotlight,
 } from './types.js';
 
 function clamp(v: number, min: number, max: number): number {
@@ -142,11 +149,259 @@ export interface BuildPaintedTimelineOptions {
   stepMs?: number;
   privacyEndpointM?: number;
   freeRide?: boolean;
+  /** 自由騎乘／已分段隱私軌跡（選填），供坡頂通過判定避免跨段內插 */
+  localTrailsById?: ReadonlyMap<string, LocalRiderTrail>;
+}
+
+/** 依已排定的坡頂插入段，將輸出格號對應回基底格號或坡頂特寫槽位 */
+function createOutputFrameMapper(
+  spotlights: readonly ScheduledSummitSpotlight[],
+): (outputFrame: number) => OutputFrameMapping {
+  return (outputFrame: number) => {
+    let priorShift = 0;
+    for (const sp of spotlights) {
+      if (outputFrame < sp.outputStartFrame) {
+        return { kind: 'base', baseFrame: outputFrame - priorShift };
+      }
+      if (outputFrame < sp.outputEndFrame) {
+        return {
+          kind: 'summit',
+          spotlight: sp,
+          localFrame: outputFrame - sp.outputStartFrame,
+          baseInsertFrame: sp.baseInsertFrame,
+        };
+      }
+      priorShift += sp.durationFrames;
+    }
+    return { kind: 'base', baseFrame: outputFrame - priorShift };
+  };
+}
+
+/** 將基底時間軸上插入的坡頂段落同步套用到 segments、placeTitles、查表與反查函式 */
+function applySummitSpotlightsToTimeline(
+  base: UniformTimeline,
+  spotlights: readonly ScheduledSummitSpotlight[],
+): UniformTimeline {
+  if (spotlights.length === 0) return base;
+
+  const fps = base.fps;
+  const totalInsertedFrames = spotlights.reduce((sum, sp) => sum + sp.durationFrames, 0);
+  const shiftBeforeFrame = (baseFrame: number): number => {
+    let added = 0;
+    for (const sp of spotlights) {
+      if (sp.baseInsertFrame < baseFrame) added += sp.durationFrames;
+    }
+    return added;
+  };
+
+  // 1. 段落包絡：intro 不變；內含坡頂的 ride／ascend 延長對應格數；finish 與排行榜、outro 整段後移
+  const segments: PaintedTimelineSegment[] = base.segments.map((seg) => {
+    const startFrame = seg.startFrame + shiftBeforeFrame(seg.startFrame);
+    const endFrame = seg.endFrame + shiftBeforeFrame(seg.endFrame);
+    return {
+      ...seg,
+      startFrame,
+      endFrame,
+      durationFrames: endFrame - startFrame,
+      startMs: (startFrame / fps) * 1000,
+      endMs: (endFrame / fps) * 1000,
+    };
+  });
+
+  const finishSeg = segments.find((s) => s.kind === 'finish')!;
+  const ascendSeg = segments.find((s) => s.kind === 'ascend')!;
+  const totalFrames = base.totalFrames + totalInsertedFrames;
+  const totalDurationMs = (totalFrames / fps) * 1000;
+  const finishEndFrame = finishSeg.endFrame;
+  const finishEndMs = finishSeg.endMs;
+  const arrivalFrame = base.arrivalFrame + shiftBeforeFrame(base.arrivalFrame + 1);
+
+  // 2. 里程 → 影片毫秒：在每個坡頂插入點兩側加入緊鄰邊界點，避免照片插播內插落入坡頂特寫中途
+  const shiftMsForDist = (distM: number): number => {
+    let addedFrames = 0;
+    for (const sp of spotlights) {
+      if (distM >= sp.anchorDistM) addedFrames += sp.durationFrames;
+    }
+    return (addedFrames / fps) * 1000;
+  };
+
+  const videoMsAtRouteDist = (distM: number): number => {
+    const rawMs = base.videoMsAtRouteDist(distM);
+    let addedFrames = 0;
+    let floorMs = 0;
+    let ceilMs = Infinity;
+    for (const sp of spotlights) {
+      if (distM >= sp.anchorDistM) {
+        addedFrames += sp.durationFrames;
+        floorMs = Math.max(floorMs, (sp.outputEndFrame / fps) * 1000);
+      } else {
+        ceilMs = Math.min(ceilMs, (sp.outputStartFrame / fps) * 1000);
+      }
+    }
+    const shifted = rawMs + (addedFrames / fps) * 1000;
+    return clamp(shifted, floorMs, ceilMs);
+  };
+
+  const rawDistSamples: DistVideoMsSample[] = base.distToVideoMsSamples.map((s) => ({
+    distM: s.distM,
+    videoMs: videoMsAtRouteDist(s.distM),
+  }));
+  for (const sp of spotlights) {
+    const beforeDist = Math.max(0, sp.anchorDistM - 0.01);
+    const beforeMs = (sp.outputStartFrame / fps) * 1000;
+    const afterMs = (sp.outputEndFrame / fps) * 1000;
+    if (beforeDist < sp.anchorDistM) {
+      rawDistSamples.push({ distM: beforeDist, videoMs: beforeMs });
+    }
+    rawDistSamples.push({ distM: sp.anchorDistM, videoMs: afterMs });
+  }
+  rawDistSamples.sort((a, b) => a.distM - b.distM || a.videoMs - b.videoMs);
+  const distToVideoMsSamples: DistVideoMsSample[] = [];
+  for (const s of rawDistSamples) {
+    const last = distToVideoMsSamples[distToVideoMsSamples.length - 1];
+    if (last && Math.abs(s.distM - last.distM) < 1e-6) {
+      last.videoMs = Math.max(last.videoMs, s.videoMs);
+    } else {
+      distToVideoMsSamples.push({
+        distM: s.distM,
+        videoMs: last ? Math.max(last.videoMs, s.videoMs) : s.videoMs,
+      });
+    }
+  }
+
+  // 3. 活動時間 ↔ 影片毫秒：同步平移並加上緊鄰邊界點，讓無 GPS 照片依拍攝時間對齊不落入坡頂中途
+  const splitActMsList = spotlights.map((sp) => ({
+    sp,
+    actMs: base.activityTimeAtVideoMs((sp.baseInsertFrame / fps) * 1000),
+    beforeMs: (sp.outputStartFrame / fps) * 1000,
+    afterMs: (sp.outputEndFrame / fps) * 1000,
+  }));
+
+  const videoMsAtActivityTime = (actMs: number): number => {
+    const rawMs = base.videoMsAtActivityTime(actMs);
+    let addedFrames = 0;
+    let floorMs = 0;
+    let ceilMs = Infinity;
+    for (const item of splitActMsList) {
+      if (actMs >= item.actMs) {
+        addedFrames += item.sp.durationFrames;
+        floorMs = Math.max(floorMs, item.afterMs);
+      } else {
+        ceilMs = Math.min(ceilMs, item.beforeMs);
+      }
+    }
+    return clamp(rawMs + (addedFrames / fps) * 1000, floorMs, ceilMs);
+  };
+
+  const rawActSamples: ActivityTimeVideoMsSample[] = (base.activityTimeToVideoMsSamples ?? []).map((s) => ({
+    activityMs: s.activityMs,
+    videoMs: videoMsAtActivityTime(s.activityMs),
+  }));
+  for (const item of splitActMsList) {
+    rawActSamples.push({ activityMs: item.actMs - 1, videoMs: item.beforeMs });
+    rawActSamples.push({ activityMs: item.actMs, videoMs: item.afterMs });
+  }
+  rawActSamples.sort((a, b) => a.activityMs - b.activityMs || a.videoMs - b.videoMs);
+  const activityTimeToVideoMsSamples: ActivityTimeVideoMsSample[] = [];
+  for (const s of rawActSamples) {
+    const last = activityTimeToVideoMsSamples[activityTimeToVideoMsSamples.length - 1];
+    if (last && Math.abs(s.activityMs - last.activityMs) < 1e-6) {
+      last.videoMs = Math.max(last.videoMs, s.videoMs);
+    } else {
+      activityTimeToVideoMsSamples.push({
+        activityMs: s.activityMs,
+        videoMs: last ? Math.max(last.videoMs, s.videoMs) : s.videoMs,
+      });
+    }
+  }
+
+  const baseVideoMsAtOutputVideoMs = (outputVideoMs: number): number => {
+    let priorShiftMs = 0;
+    for (const sp of spotlights) {
+      const spStartMs = (sp.outputStartFrame / fps) * 1000;
+      const spEndMs = (sp.outputEndFrame / fps) * 1000;
+      if (outputVideoMs < spStartMs) {
+        return outputVideoMs - priorShiftMs;
+      }
+      if (outputVideoMs < spEndMs) {
+        return (sp.baseInsertFrame / fps) * 1000;
+      }
+      priorShiftMs += (sp.durationFrames / fps) * 1000;
+    }
+    return outputVideoMs - priorShiftMs;
+  };
+
+  const activityTimeAtVideoMs = (outputVideoMs: number): number =>
+    base.activityTimeAtVideoMs(baseVideoMsAtOutputVideoMs(outputVideoMs));
+
+  const progressAtVideoMs = (outputVideoMs: number): number =>
+    base.progressAtVideoMs(baseVideoMsAtOutputVideoMs(outputVideoMs));
+
+  // 4. 地名大字同步平移：絕不與坡頂特寫重疊，並保持既有字卡長度與最小間隔
+  const placeTitles: ScheduledPlaceTitle[] = [];
+  const minGapFrames = Math.round((RECAP_PLACE_TITLE_MIN_GAP_MS / 1000) * fps);
+  for (const pt of base.placeTitles) {
+    const durFrames = pt.endFrame - pt.startFrame;
+    const durMs = pt.endMs - pt.startMs;
+    const startShift = shiftBeforeFrame(pt.startFrame + 1);
+    let outStart = pt.startFrame + startShift;
+    let outEnd = outStart + durFrames;
+
+    // 若跨越任一坡頂段落，嘗試移至該坡頂段落之後（不超出升空結束前）
+    let blocked = false;
+    for (const sp of spotlights) {
+      if (outStart < sp.outputEndFrame && outEnd > sp.outputStartFrame) {
+        outStart = sp.outputEndFrame + Math.round(fps * 0.25);
+        outEnd = outStart + durFrames;
+        if (outEnd > ascendSeg.endFrame) {
+          blocked = true;
+          break;
+        }
+      }
+    }
+    if (blocked) continue;
+    const prev = placeTitles[placeTitles.length - 1];
+    if (prev && outStart - prev.endFrame < minGapFrames) continue;
+
+    placeTitles.push({
+      ...pt,
+      startFrame: outStart,
+      endFrame: outEnd,
+      startMs: (outStart / fps) * 1000,
+      endMs: (outStart / fps) * 1000 + durMs,
+    });
+  }
+
+  // 避免未使用的 shiftMsForDist 提示
+  void shiftMsForDist;
+
+  return {
+    ...base,
+    totalDurationMs,
+    totalFrames,
+    segments,
+    placeTitles,
+    distToVideoMsSamples,
+    activityTimeToVideoMsSamples,
+    finishEndMs,
+    finishEndFrame,
+    arrivalFrame,
+    summitSpotlights: spotlights,
+    baseFinishEndFrame: base.finishEndFrame,
+    baseTotalFrames: base.totalFrames,
+    baseTimeline: base,
+    mapOutputFrame: createOutputFrameMapper(spotlights),
+    videoMsAtRouteDist,
+    activityTimeAtVideoMs,
+    videoMsAtActivityTime,
+    progressAtVideoMs,
+  };
 }
 
 /**
  * 建立團騎紀念片手繪風公版完整時間軸（純函式）。
  * - 3D 騎乘段（intro / ride / ascend）與 3D 地圖版共用等速時間軸與地名排程；
+ * - 若路線有合格爬坡且有車手真實通過紀錄，在主時間軸上插入坡頂逐人特寫（無合格爬坡時完全不變）；
  * - 終點慶祝後保留手繪 2D 排行榜卡片（登山王／站點榜／功率榜／耐力榜）與片尾。
  */
 export function buildPaintedTimeline(
@@ -174,7 +429,7 @@ export function buildPaintedTimeline(
     { kind: 'outro', durationMs: PAINTED_OUTRO_MS },
   ];
 
-  return buildUniformTimeline(scene, fps, adapted, {
+  const base = buildUniformTimeline(scene, fps, adapted, {
     leaderRiderId,
     riderId,
     stepMs: opts?.stepMs,
@@ -183,6 +438,27 @@ export function buildPaintedTimeline(
     finishDurationMs: PAINTED_FINISH_MS,
     postFinishSegments,
   });
+
+  const rideSeg = base.segments.find((s) => s.kind === 'ride')!;
+  const finishSeg = base.segments.find((s) => s.kind === 'finish')!;
+  // 留出終點慶祝前至少 1.35 秒的全隊抵達升空畫面，避免坡頂特寫雲霧剛散就立刻切煙火
+  const maxSummitInsertFrame = Math.min(
+    base.arrivalFrame,
+    finishSeg.startFrame - Math.round(fps * 1.35),
+  );
+  const spotlights = buildSummitSpotlights(
+    scene,
+    adapted,
+    {
+      fps,
+      rideStartFrame: rideSeg.startFrame,
+      arrivalFrame: maxSummitInsertFrame,
+      videoMsAtRouteDist: base.videoMsAtRouteDist,
+    },
+    { localTrailsById: opts?.localTrailsById },
+  );
+
+  return applySummitSpotlightsToTimeline(base, spotlights);
 }
 
 /** 將 PaintedTimeline 轉為可透過 JSON inputProps 傳遞的精簡摘要 */

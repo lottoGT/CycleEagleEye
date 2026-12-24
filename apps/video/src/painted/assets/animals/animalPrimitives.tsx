@@ -6,7 +6,6 @@
  */
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { getPainterlyGradientMap } from '../../../toon/toonMaterial.js';
 import type { AssetLicense } from '../types.js';
 
 export function makeProceduralAnimalLicense(references: string[] = []): AssetLicense {
@@ -18,16 +17,15 @@ export function makeProceduralAnimalLicense(references: string[] = []): AssetLic
   };
 }
 
-/** 建立並自動 dispose 一組手繪水彩階調 MeshToonMaterial */
+/** 建立並自動 dispose 一組低多邊形卡通風 MeshLambertMaterial（flatShading，承接真實陰影） */
 export function usePainterlyMaterials<K extends string>(
   palette: Record<K, string>,
-): Record<K, THREE.MeshToonMaterial> {
+): Record<K, THREE.MeshLambertMaterial> {
   const paletteKey = JSON.stringify(palette);
   const mats = useMemo(() => {
-    const gradientMap = getPainterlyGradientMap();
-    const out = {} as Record<K, THREE.MeshToonMaterial>;
+    const out = {} as Record<K, THREE.MeshLambertMaterial>;
     for (const [k, hex] of Object.entries(palette) as [K, string][]) {
-      out[k] = new THREE.MeshToonMaterial({ color: hex, gradientMap });
+      out[k] = new THREE.MeshLambertMaterial({ color: hex, flatShading: true });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -103,7 +101,7 @@ export function CuteEye({
     <group position={position}>
       <mesh>
         <sphereGeometry args={[radius, 10, 8]} />
-        <meshToonMaterial color={irisColor} />
+        <meshLambertMaterial color={irisColor} />
       </mesh>
       <mesh position={[radius * 0.28, radius * 0.32, radius * 0.78]}>
         <sphereGeometry args={[radius * 0.34, 8, 6]} />

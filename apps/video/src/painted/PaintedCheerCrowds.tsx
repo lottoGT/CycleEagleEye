@@ -4,6 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { sampleRouteAtDistance } from '../toon/routeMath.js';
 import { getPainterlyGradientMap } from '../toon/toonMaterial.js';
 import type { ToonWeather } from '../toon/types.js';
 import { getWeatherPalette } from '../toon/weatherMath.js';
@@ -16,8 +17,11 @@ import {
   createSpectatorArmGeometry,
   createSpectatorBaseGeometry,
   createSpectatorShirtGeometry,
+  formatRiderCheerSign,
   type CheerSpectatorPlacement,
 } from './cheerCrowds.js';
+import { PAINTED_ROAD_HALF_WIDTH_M, PAINTED_ROUTE_TANGENT_WINDOW_M } from './constants.js';
+import type { SummitSpotlightCameraInfo } from './paintedDirector.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
 
 interface PaintedCheerCrowdsProps {
@@ -27,9 +31,122 @@ interface PaintedCheerCrowdsProps {
   cameraPosition: readonly [number, number, number];
   subjectPosition: readonly [number, number, number] | null;
   weather: ToonWeather;
+  /** 坡頂逐人特寫期間：縮小並外移舉牌，且指名牌僅在本人槽位顯示，其餘改通用加油字 */
+  summitSpotlight?: SummitSpotlightCameraInfo;
 }
 
 const SIGN_VISIBLE_MAX_DIST_M = 420;
+const SUMMIT_GENERIC_SIGNS = ['加油！', '衝啊～'] as const;
+const FINISH_ARCH_POST_HEIGHT_M = 8.4;
+
+/**
+ * 坡頂特寫段落內單一路人的固定可見度（僅 0 或 1，完全不依車手位置縮放）：
+ * - 距鏡頭過近（< 12 m）→ 隱藏；
+ * - 站在鏡頭與坡頂車手通道（anchorDistM - 10..+4 m、右車道 1.1..3.1 m）之間 → 隱藏；
+ * - 舉牌視線會穿過終點木拱門彩旗區（避免標語被彩旗裁切一半）→ 隱藏該持牌人與其舉牌；
+ * - 其餘路人整段維持完整顯示（1），絕不隨車手位置縮放。
+ */
+export function resolveSummitSpectatorVisibility(
+  spectator: CheerSpectatorPlacement,
+  adapted: Pick<AdaptedPaintedScene, 'route' | 'totalRouteDistM' | 'finishPoint'>,
+  cameraPosition: readonly [number, number, number],
+  summitSpotlight: Pick<SummitSpotlightCameraInfo, 'anchorDistM' | 'hasLandmark'>,
+): 0 | 1 {
+  const camHorizDist = Math.hypot(cameraPosition[0] - spectator.x, cameraPosition[2] - spectator.z);
+  if (camHorizDist < 12) return 0;
+
+  // 1. 檢查路人是否擋在固定坡頂鏡頭與車手通過通道之間（僅檢查鏡頭→車手前方段 0.05..0.96，背後的路人不受影響）
+  for (let delta = -10; delta <= 4; delta += 2) {
+    const dist = Math.max(0, Math.min(adapted.totalRouteDistM, summitSpotlight.anchorDistM + delta));
+    const rp = sampleRouteAtDistance(adapted.route, dist, PAINTED_ROUTE_TANGENT_WINDOW_M);
+    for (const lane of [1.1, 2.1, 3.1]) {
+      const rx = rp.x + rp.rx * lane;
+      const rz = rp.z + rp.rz * lane;
+      const dx = rx - cameraPosition[0];
+      const dz = rz - cameraPosition[2];
+      const len2 = Math.max(0.01, dx * dx + dz * dz);
+      const tRaw = ((spectator.x - cameraPosition[0]) * dx + (spectator.z - cameraPosition[2]) * dz) / len2;
+      if (tRaw > 0.05 && tRaw < 0.96) {
+        const perp = Math.hypot(
+          spectator.x - cameraPosition[0] - dx * tRaw,
+          spectator.z - cameraPosition[2] - dz * tRaw,
+        );
+        if (perp < 4.5) return 0;
+      }
+    }
+  }
+
+  // 2. 若為舉牌人，檢查鏡頭望向牌面的射線是否穿過終點彩旗拱門上方彩旗區（避免舉牌被彩旗遮住一半）
+  if (spectator.action === 'sign' && spectator.signText) {
+    const fin = adapted.finishPoint;
+    const finSample = sampleRouteAtDistance(adapted.route, fin.distM, PAINTED_ROUTE_TANGENT_WINDOW_M);
+    const halfSpan = PAINTED_ROAD_HALF_WIDTH_M + 0.8;
+    const bx = spectator.x - Math.sin(spectator.facingYaw) * 2.6;
+    const bz = spectator.z - Math.cos(spectator.facingYaw) * 2.6;
+    const distBoost = Math.max(1.0, Math.min(1.85, camHorizDist / 95));
+    const boardScale = Math.max(0.45, Math.max(1.05, spectator.scale * 0.52) * distBoost * 0.42);
+    const by = spectator.y + 2.1 * spectator.scale * 0.72 + 0.9 * boardScale;
+    const rdx = bx - cameraPosition[0];
+    const rdy = by - cameraPosition[1];
+    const rdz = bz - cameraPosition[2];
+    const denom = rdx * finSample.tx + rdz * finSample.tz;
+    if (Math.abs(denom) > 1e-4) {
+      const u = ((fin.x - cameraPosition[0]) * finSample.tx + (fin.z - cameraPosition[2]) * finSample.tz) / denom;
+      if (u > 0.05 && u < 0.98) {
+        const ix = cameraPosition[0] + rdx * u;
+        const iy = cameraPosition[1] + rdy * u;
+        const iz = cameraPosition[2] + rdz * u;
+        const localX = (ix - fin.x) * finSample.rx + (iz - fin.z) * finSample.rz;
+        const localY = iy - fin.y;
+        if (
+          Math.abs(localX) <= halfSpan + 0.5 &&
+          localY >= FINISH_ARCH_POST_HEIGHT_M - 3.6 &&
+          localY <= FINISH_ARCH_POST_HEIGHT_M + 1.2
+        ) {
+          return 0;
+        }
+      }
+    }
+  }
+
+  return 1;
+}
+
+/** 計算單一路人在該格的最終縮放值（非坡頂主線不變；坡頂特寫固定為完整大小或 0，不隨車手縮放） */
+export function resolveCheerSpectatorScale(
+  spectator: CheerSpectatorPlacement,
+  adapted: Pick<AdaptedPaintedScene, 'route' | 'totalRouteDistM' | 'finishPoint'>,
+  cameraPosition: readonly [number, number, number],
+  subjectPosition: readonly [number, number, number] | null,
+  summitSpotlight?: Pick<SummitSpotlightCameraInfo, 'anchorDistM' | 'hasLandmark'>,
+): number {
+  if (!summitSpotlight) {
+    return spectator.scale * cheerVisibility(spectator, cameraPosition, subjectPosition);
+  }
+  const vis = resolveSummitSpectatorVisibility(spectator, adapted, cameraPosition, summitSpotlight);
+  if (vis === 0) return 0;
+  return spectator.scale * (spectator.action === 'sign' ? 0.82 : 1);
+}
+
+/** 解析坡頂特寫槽位內實際應顯示的舉牌文字：指名牌只出現在本人的槽位，否則換通用加油字 */
+export function resolveSummitCheerSignText(
+  signText: string,
+  riders: ReadonlyArray<{ riderId: string; name: string }>,
+  summitSpotlight?: Pick<SummitSpotlightCameraInfo, 'riders'>,
+  styleIdx = 0,
+): string {
+  if (!summitSpotlight) return signText;
+  const activeIds = new Set(summitSpotlight.riders.map((r) => r.riderId));
+  for (const r of riders) {
+    const clean = r.name.trim();
+    if (!clean) continue;
+    const namedSign = formatRiderCheerSign(clean);
+    if (signText === namedSign || signText.includes(clean)) {
+      return activeIds.has(r.riderId) ? signText : SUMMIT_GENERIC_SIGNS[styleIdx % SUMMIT_GENERIC_SIGNS.length]!;
+    }
+  }
+  return signText;
+}
 
 export function PaintedCheerCrowds({
   adapted,
@@ -38,6 +155,7 @@ export function PaintedCheerCrowds({
   cameraPosition,
   subjectPosition,
   weather,
+  summitSpotlight,
 }: PaintedCheerCrowdsProps) {
   const palette = getWeatherPalette(weather);
   const { spectators } = useMemo(() => buildCheerCrowdPlacements(adapted), [adapted]);
@@ -77,19 +195,25 @@ export function PaintedCheerCrowds({
     };
   }, []);
 
-  // 每組 (signText, styleIdx) 只建立一次 CanvasTexture 與 Material
+  // 每組 (signText, styleIdx) 只建立一次 CanvasTexture 與 Material（預含坡頂通用替換字）
   const signMaterials = useMemo(() => {
     const map = new Map<string, { tex: THREE.CanvasTexture; mat: THREE.MeshBasicMaterial }>();
-    for (const s of signBearers) {
-      const key = `${s.signText}|${s.signStyleIdx}`;
-      if (map.has(key)) continue;
-      const tex = createCheerSignTexture(s.signText!, s.signStyleIdx);
+    const addEntry = (text: string, styleIdx: number) => {
+      const key = `${text}|${styleIdx}`;
+      if (map.has(key)) return;
+      const tex = createCheerSignTexture(text, styleIdx);
       const mat = new THREE.MeshBasicMaterial({
         map: tex,
         transparent: true,
         side: THREE.DoubleSide,
       });
       map.set(key, { tex, mat });
+    };
+    for (const s of signBearers) {
+      addEntry(s.signText!, s.signStyleIdx);
+      for (const fallback of SUMMIT_GENERIC_SIGNS) {
+        addEntry(fallback, s.signStyleIdx);
+      }
     }
     return map;
   }, [signBearers]);
@@ -146,14 +270,23 @@ export function PaintedCheerCrowds({
 
     for (let i = 0; i < spectators.length; i++) {
       const s = spectators[i]!;
-      const scale = s.scale * cheerVisibility(s, cameraPosition, subjectPosition);
+      const scale = resolveCheerSpectatorScale(
+        s,
+        adapted,
+        cameraPosition,
+        subjectPosition,
+        summitSpotlight,
+      );
+      const sideShiftM = summitSpotlight && s.action === 'sign' ? 2.6 : 0;
+      const sx = s.x - Math.sin(s.facingYaw) * sideShiftM;
+      const sz = s.z - Math.cos(s.facingYaw) * sideShiftM;
       const bob =
         s.action === 'jump'
           ? Math.abs(Math.sin(timeSec * 4.4 + s.phase)) * 0.58 * scale
           : Math.abs(Math.sin(timeSec * 2.4 + s.phase)) * 0.08 * scale;
       const swayZ = Math.sin(timeSec * 2.8 + s.phase) * 0.05;
 
-      dummy.position.set(s.x, s.y + bob, s.z);
+      dummy.position.set(sx, s.y + bob, sz);
       dummy.rotation.set(0, s.facingYaw, swayZ);
       dummy.scale.setScalar(scale);
       dummy.updateMatrix();
@@ -165,8 +298,8 @@ export function PaintedCheerCrowds({
       const sinY = Math.sin(s.facingYaw);
       for (const side of [-1, 1] as const) {
         const localX = side * 0.25 * scale;
-        const shX = s.x + localX * cosY;
-        const shZ = s.z - localX * sinY;
+        const shX = sx + localX * cosY;
+        const shZ = sz - localX * sinY;
         const shY = s.y + bob + 1.28 * scale;
 
         let roll = side * 0.35;
@@ -216,7 +349,7 @@ export function PaintedCheerCrowds({
     for (const ref of [baseRef, shirtRef, armRef, flagPoleRef, flagPennantRef]) {
       if (ref.current) ref.current.instanceMatrix.needsUpdate = true;
     }
-  }, [spectators, timeSec, palette.windSpeed, cameraPosition, subjectPosition]);
+  }, [adapted, spectators, timeSec, palette.windSpeed, cameraPosition, subjectPosition, summitSpotlight]);
 
   if (spectators.length === 0) return null;
 
@@ -274,14 +407,28 @@ export function PaintedCheerCrowds({
         </>
       )}
       {visibleSigns.map(({ s, yaw, pitch, bobY, distBoost }) => {
-        const entry = signMaterials.get(`${s.signText}|${s.signStyleIdx}`);
+        const displayText = resolveSummitCheerSignText(
+          s.signText!,
+          adapted.riders,
+          summitSpotlight,
+          s.signStyleIdx,
+        );
+        const entry = signMaterials.get(`${displayText}|${s.signStyleIdx}`);
         if (!entry) return null;
-        const visibility = cheerVisibility(s, cameraPosition, subjectPosition);
+        const visibility = summitSpotlight
+          ? resolveSummitSpectatorVisibility(s, adapted, cameraPosition, summitSpotlight)
+          : cheerVisibility(s, cameraPosition, subjectPosition);
         if (visibility < 0.01) return null;
-        const boardScale = Math.max(1.05, s.scale * 0.52) * distBoost * visibility;
-        const boardY = s.y + (2.1 * s.scale + bobY) * visibility + 0.9 * boardScale;
+        const summitScale = summitSpotlight ? 0.42 : 1.0;
+        const boardScale = Math.max(0.45, Math.max(1.05, s.scale * 0.52) * distBoost * visibility * summitScale);
+        const sideShiftM = summitSpotlight ? 2.6 : 0;
+        const outDirX = -Math.sin(s.facingYaw);
+        const outDirZ = -Math.cos(s.facingYaw);
+        const bx = s.x + outDirX * sideShiftM;
+        const bz = s.z + outDirZ * sideShiftM;
+        const boardY = s.y + (2.1 * s.scale * (summitSpotlight ? 0.72 : 1) + bobY * summitScale) * visibility + 0.9 * boardScale;
         return (
-          <group key={s.id} position={[s.x, boardY, s.z]} rotation={[0, yaw, 0]}>
+          <group key={s.id} position={[bx, boardY, bz]} rotation={[0, yaw, 0]}>
             <mesh
               position={[-0.85 * boardScale, -1.05 * boardScale, -0.05]}
               geometry={geoms.signPole}

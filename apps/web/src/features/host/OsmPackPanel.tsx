@@ -186,7 +186,7 @@ export function useOsmPack(): UseOsmPackResult {
     remove: async () => {
       const ok = await confirmDialog({
         title: '移除離線地圖資料？',
-        message: '移除後查地圖會改回依賴公用資料站，要再下載時需要重新載入約 150 MB。',
+        message: '移除後查地圖會改回依賴公用資料站，要再下載時需要重新載入約 185 MB。',
         confirmLabel: '移除',
         danger: true,
       });

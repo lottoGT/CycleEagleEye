@@ -1,4 +1,5 @@
 import type { RecapMapLabel, RecapSceneFeature } from '@cgel/shared';
+import { PAINTED_ROAD_HALF_WIDTH_M } from './constants.js';
 import { insideFootprint } from './paintedMap.js';
 import { isWorshipPlaceKind, type WorshipPlaceKind } from './streetPlaceLabels.js';
 import * as THREE from 'three';
@@ -23,11 +24,16 @@ export function indexStreetPlaces(
   heightAt: (x: number, z: number) => number,
   excludedBuildings: ReadonlySet<number>,
   modeled?: ReadonlySet<RecapSceneFeature>,
+  distToRouteSq?: (x: number, z: number) => number,
 ) {
   const byTile = new Map<string, StreetPlace[]>();
   const places: StreetPlace[] = [];
   const add = (kind: StreetPlaceKind, name: string | null, lat: number, lng: number, hasModel = false) => {
     const { x, z } = latLngToLocal(world.frame, lat, lng);
+    // A label can sit on the road centre even if the building is set back.
+    // Skip only the fallback mesh (5.4 × 4.6 m at 1.25×), never move the POI.
+    if (!hasModel && isWorshipPlaceKind(kind) && distToRouteSq &&
+        distToRouteSq(x, z) < (PAINTED_ROAD_HALF_WIDTH_M + 4.5) ** 2) return;
     const dup = places.some((p) => {
       if (kind === 'convenience_store') {
         return p.kind === 'convenience_store' && Math.hypot(p.x - x, p.z - z) < 1;

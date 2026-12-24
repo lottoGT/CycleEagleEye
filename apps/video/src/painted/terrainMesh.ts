@@ -107,29 +107,69 @@ export interface TerrainMeshData {
   subdividedCells: number;
 }
 
-/** 路面平整後的高度：d（距路）< NEAR 貼齊路面下 0.25 m，到 FAR 平滑回到原高度 */
-export function carveHeight(yOrig: number, distSq: number, roadY: number): number {
-  const farSq = TERRAIN_CARVE_FAR_M * TERRAIN_CARVE_FAR_M;
+/** 由路肩到原地形的平滑混合權重。 */
+function shoulderBlend(d: number, start: number, end: number) {
+  const t = Math.max(0, Math.min(1, (d - start) / (end - start)));
+  return t * t * (3 - 2 * t);
+}
+
+// Let parallel roads share the level shoulder on low-relief terrain. Preserve
+// steep banks and the existing profile on rides without mapped roads.
+const STREET_FAR_M = 60;
+export function carveHeight(yOrig: number, distSq: number, roadY: number, streets = false): number {
+  const farSq = (streets ? STREET_FAR_M : TERRAIN_CARVE_FAR_M) ** 2;
   if (distSq >= farSq) return yOrig;
   const d = Math.sqrt(distSq);
-  const t = Math.max(0, Math.min(1, (d - TERRAIN_CARVE_NEAR_M) / (TERRAIN_CARVE_FAR_M - TERRAIN_CARVE_NEAR_M)));
-  const smooth = t * t * (3 - 2 * t);
+  let smooth = shoulderBlend(d, TERRAIN_CARVE_NEAR_M, TERRAIN_CARVE_FAR_M);
+  if (streets) {
+    const bank = shoulderBlend(Math.abs(roadY - yOrig), 6, 12);
+    smooth = smooth * bank + shoulderBlend(d, 32, STREET_FAR_M) * (1 - bank);
+  }
   return (roadY - 0.25) * (1 - smooth) + yOrig * smooth;
+}
+
+/**
+ * 地圖圖塊網格（tileMesh）相對平整地形的抬升量：
+ * - 主路線路面帶下方（<= 4.8 m）壓低至 +0.04 m：一方面維持嚴格高於近景地形（0 m），
+ *   避免市區人行道與草地交界（d ≈ 6–7 m）因圖塊穿入底層地形產生不規則鋸齒；
+ *   另一方面比主路面帶（roadY + 0.44 = carvedAt + 0.69 m）仍低 0.65 m，
+ *   配合 96 格細化與主路面 renderOrder=2，山路急彎凹處仍絕不刺穿主路面；
+ * - 離開路面帶（>= 8.5 m）回到 +0.30 m，正常覆蓋地形底面。
+ */
+export function paintedTileGroundLiftM(distToRouteSq: number, offRoadLiftM = 0.3): number {
+  const d = Math.sqrt(Math.max(0, distToRouteSq));
+  const t = shoulderBlend(d, 4.8, 8.5);
+  return 0.04 * (1 - t) + offRoadLiftM * t;
 }
 
 export function buildLocalTerrainMeshData(
   grid: ToonTerrainGrid,
   route: readonly ToonRoutePoint[],
-  opts: { subdivide?: boolean } = {},
+  opts: { subdivide?: boolean; streets?: boolean } = {},
 ): TerrainMeshData {
   const { cols, rows, minX, maxX, minZ, maxZ, heights } = grid;
-  const dense = buildPaintedDenseRoute(route, 6);
+  const dense = buildPaintedDenseRoute(route, 3);
   const index = new RouteSpatialIndex(dense);
   const cellW = (maxX - minX) / Math.max(1, cols - 1);
   const cellH = (maxZ - minZ) / Math.max(1, rows - 1);
-  const n = opts.subdivide === false ? 1 : Math.max(1, Math.min(TERRAIN_SUBDIVIDE_MAX, Math.ceil(Math.max(cellW, cellH) / TERRAIN_SUBDIVIDE_TARGET_CELL_M)));
   const halfDiag = Math.hypot(cellW, cellH) / 2;
-  const subdivideRadiusSq = (TERRAIN_CARVE_FAR_M + halfDiag) ** 2;
+  const subdivideRadiusSq = ((opts.streets ? STREET_FAR_M : TERRAIN_CARVE_FAR_M) + halfDiag) ** 2;
+  let n = opts.subdivide === false ? 1 : Math.max(1, Math.min(TERRAIN_SUBDIVIDE_MAX, Math.ceil(Math.max(cellW, cellH) / TERRAIN_SUBDIVIDE_TARGET_CELL_M)));
+  if (n > 4) {
+    let subCount = 0;
+    for (let r = 0; r < rows - 1; r++) {
+      const cz = minZ + ((r + 0.5) / (rows - 1)) * (maxZ - minZ);
+      for (let c = 0; c < cols - 1; c++) {
+        const cx = minX + ((c + 0.5) / (cols - 1)) * (maxX - minX);
+        const nr = index.nearest(cx, cz);
+        if (nr !== null && nr.distSq < subdivideRadiusSq) subCount++;
+      }
+    }
+    // 長距離路線（40+ km）限制總細分面數，避免單一近景地形超過數十萬三角造成雙分頁 GPU/VRAM 壓力
+    if (subCount * n * n > 90_000) {
+      n = Math.max(4, Math.floor(Math.sqrt(90_000 / Math.max(1, subCount))));
+    }
+  }
 
   const pos: number[] = [];
   const uv: number[] = [];
@@ -140,7 +180,7 @@ export function buildLocalTerrainMeshData(
   };
   const carvedAt = (x: number, z: number, yOrig: number): number => {
     const nr = index.nearest(x, z);
-    return nr && nr.distSq < TERRAIN_CARVE_FAR_M * TERRAIN_CARVE_FAR_M ? carveHeight(yOrig, nr.distSq, nr.roadY) : yOrig;
+    return nr ? carveHeight(yOrig, nr.distSq, nr.roadY, opts.streets) : yOrig;
   };
 
   // 粗格點（與原本相同）
@@ -263,13 +303,14 @@ export function maxTerrainAboveRoad(
 export function makeCarvedHeightAt(
   heightAt: (x: number, z: number) => number,
   route: readonly ToonRoutePoint[],
+  streets = false,
 ): { carvedAt: (x: number, z: number) => number; distToRouteSq: (x: number, z: number) => number } {
-  const index = new RouteSpatialIndex(buildPaintedDenseRoute(route, 6));
+  const index = new RouteSpatialIndex(buildPaintedDenseRoute(route, 3));
   return {
     carvedAt: (x, z) => {
       const y = heightAt(x, z);
       const n = index.nearest(x, z);
-      return n ? carveHeight(y, n.distSq, n.roadY) : y;
+      return n ? carveHeight(y, n.distSq, n.roadY, streets) : y;
     },
     distToRouteSq: (x, z) => index.nearest(x, z)?.distSq ?? Infinity,
   };

@@ -134,6 +134,8 @@ export const PAINTED_MAX_RIDER_LATERAL_OFFSET_M = 1.35;
 export const PAINTED_ROAD_ELEVATION_OFFSET_M = 0.44;
 /** 路線與車手共用的 Catmull-Rom 切向採樣半窗（公尺），確保車手與道路中心完全一致 */
 export const PAINTED_ROUTE_TANGENT_WINDOW_M = 10;
+/** 高海拔林線門檻（公尺）：超過此海拔不放闊葉大樹與一般公寓，改放高山玉山箭竹草坡與低矮灌叢 */
+export const PAINTED_ALPINE_ELEVATION_M = 2800;
 
 // ───────────────────────── 字型設定（僅用系統內建字型） ─────────────────────────
 

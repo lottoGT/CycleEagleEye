@@ -6,7 +6,7 @@
  *
  * 使用主機既有的 Google Chrome（chromeMode: 'chrome-for-testing'），不下載其他執行檔。
  * 注意：多位實作者平行渲染時 `--concurrency` 請維持 ≤ 2。
- * 用法（repo 根目錄）：npx tsx apps/video/scripts/render-painted.ts [--gl=angle] [--concurrency=2] [--base-only] [--skip-base] [--showcase] [--port=3971] [--out-dir=...]
+ * 用法（repo 根目錄）：npx tsx apps/video/scripts/render-painted.ts [--gl=angle] [--concurrency=2] [--base-only] [--skip-base] [--showcase] [--speed=1|3|5|8] [--port=3971] [--out-dir=...]
  */
 import { buildReadmeShowcaseSceneFixture } from '../src/painted/fixtures/readmeShowcaseScene.js';
 import fs from 'node:fs';
@@ -78,12 +78,16 @@ async function main(): Promise<void> {
   const outDir = output ? path.resolve(output) : path.join(videoRoot, 'out');
   fs.mkdirSync(outDir, { recursive: true });
 
-  const baseName = showcase ? 'recap-showcase.mp4' : BASE_MP4_NAME;
+  const speed = Number(process.argv.find(a => a.startsWith('--speed='))?.slice(8) ?? 0);
+  if (![0, 1, 3, 5, 8].includes(speed)) throw new Error('Expected --speed=1|3|5|8');
+  const baseName = speed ? `closeup-${speed}x.mp4` : showcase ? 'recap-showcase.mp4' : BASE_MP4_NAME;
   const baseOutPath = path.join(outDir, baseName);
   const personalOutPath = path.join(outDir, PERSONAL_MP4_NAME);
 
   const scene = showcase ? buildReadmeShowcaseSceneFixture() : YANGMINGSHAN_SCENE_FIXTURE;
   const timeline = buildPaintedTimeline(scene, RECAP_VIDEO_FPS);
+  const start = timeline.segments.find(s => s.kind === 'ride')!.startFrame;
+  const frames = speed ? RECAP_VIDEO_FPS * 8 : timeline.totalFrames;
   const timelineSummary = toTimelineSummary(timeline);
 
   console.log('=== Painted Timeline ===');
@@ -134,10 +138,10 @@ async function main(): Promise<void> {
     if (skipBase && fs.existsSync(baseOutPath)) {
       console.log(`[render] Reusing existing base video: ${baseOutPath}`);
     } else {
-      const paintedProps: RecapPaintedProps = { scene };
+      const paintedProps: RecapPaintedProps = { scene, closeupSpeed: speed || undefined };
       const tBase0 = Date.now();
       console.log(
-        `[render] Starting ${baseName} (${timeline.totalFrames} frames, ${(timeline.totalDurationMs / 1000).toFixed(1)}s, gl=${gl}, concurrency=${concurrency}) ...`,
+        `[render] Starting ${baseName} (${frames} frames, ${(frames / RECAP_VIDEO_FPS).toFixed(1)}s, gl=${gl}, concurrency=${concurrency}) ...`,
       );
       const baseComp = await selectComposition({
         ...common,
@@ -148,6 +152,7 @@ async function main(): Promise<void> {
       await renderMedia({
         ...common,
         composition: baseComp,
+        frameRange: [speed ? start : 0, (speed ? start : 0) + frames - 1],
         inputProps: paintedProps as unknown as Record<string, unknown>,
         codec: 'h264',
         crf: 19,
@@ -167,10 +172,10 @@ async function main(): Promise<void> {
       console.log(`[render] Finished ${baseOutPath} in ${baseElapsedSec}s (${baseMb} MB)`);
     }
 
-    if (baseOnly || showcase) {
+    if (speed || baseOnly || showcase) {
       console.log('\n=== Painted Render Summary (base only) ===');
       console.log(`Bundle: ${bundleSec}s (gl=${gl}, concurrency=${concurrency})`);
-      console.log(`- ${baseName}: ${baseElapsedSec}s (${timeline.totalFrames} frames)`);
+      console.log(`- ${baseName}: ${baseElapsedSec}s (${frames} frames)`);
       return;
     }
 
@@ -220,7 +225,7 @@ async function main(): Promise<void> {
 
     console.log('\n=== Painted Render Summary ===');
     console.log(`Bundle: ${bundleSec}s (gl=${gl}, concurrency=${concurrency})`);
-    console.log(`- ${baseName}: ${baseElapsedSec}s (${timeline.totalFrames} frames)`);
+    console.log(`- ${baseName}: ${baseElapsedSec}s (${frames} frames)`);
     console.log(`- ${PERSONAL_MP4_NAME}: ${personalElapsedSec}s (${photoPlan.outputTotalFrames} frames, ${personalMb} MB)`);
   } finally {
     fs.rmSync(tmpBundleDir, { recursive: true, force: true });

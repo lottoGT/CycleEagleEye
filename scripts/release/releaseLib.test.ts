@@ -66,7 +66,7 @@ describe('shellQuote', () => {
 
 describe('repoFromRemote', () => {
   it('認得 https 與 ssh', () => {
-    expect(repoFromRemote('https://github.com/lottoGT/cycle-god-eye-live.git')).toBe('lottoGT/cycle-god-eye-live');
+    expect(repoFromRemote('https://github.com/lottoGT/CycleEagleEye.git')).toBe('lottoGT/CycleEagleEye');
     expect(repoFromRemote('git@github.com:someone/fork-name.git\n')).toBe('someone/fork-name');
     expect(repoFromRemote('https://github.com/a/b')).toBe('a/b');
     expect(repoFromRemote('https://gitlab.com/a/b.git')).toBeNull();
@@ -76,7 +76,7 @@ describe('repoFromRemote', () => {
 describe('ghReleaseCommand', () => {
   const cmd = ghReleaseCommand({
     version: '0.1.0',
-    repo: 'lottoGT/cycle-god-eye-live',
+    repo: 'lottoGT/CycleEagleEye',
     releaseDir: '/Volumes/AI-SSD/God-eye-rider/安裝包/release-0.1.0',
     commit: 'b'.repeat(40),
   });
@@ -84,7 +84,7 @@ describe('ghReleaseCommand', () => {
   it('是草稿、帶上 dmg 與校驗碼檔、指定 repo 與 commit', () => {
     const [cd, gh] = cmd.split('\n');
     expect(cd).toBe("cd '/Volumes/AI-SSD/God-eye-rider/安裝包/release-0.1.0'");
-    expect(gh).toContain('gh release create v0.1.0 --repo lottoGT/cycle-god-eye-live --draft');
+    expect(gh).toContain('gh release create v0.1.0 --repo lottoGT/CycleEagleEye --draft');
     expect(gh).toContain('--notes-file release-notes-0.1.0.md');
     expect(gh).toContain(`--target ${'b'.repeat(40)}`);
     expect(gh).toMatch(/CycleEagleEye-0\.1\.0-arm64\.dmg SHA256SUMS-0\.1\.0\.txt$/);
@@ -104,7 +104,7 @@ describe('ghReleaseCommand', () => {
 });
 
 describe('releaseNotes', () => {
-  const notes = releaseNotes({ version: '0.1.0', sha256: HEX, dmgBytes: 142_514_135, repo: 'lottoGT/cycle-god-eye-live', commit: 'c0ffee1234' });
+  const notes = releaseNotes({ version: '0.1.0', sha256: HEX, dmgBytes: 142_514_135, repo: 'lottoGT/CycleEagleEye', commit: 'c0ffee1234' });
 
   it('有安裝步驟、強制打開、校驗碼與給 AI 的那句話', () => {
     expect(notes).toContain('## 安裝');
@@ -112,7 +112,7 @@ describe('releaseNotes', () => {
     expect(notes).toContain('隱私權與安全性');
     expect(notes).toContain(`${HEX}  CycleEagleEye-0.1.0-arm64.dmg`);
     expect(notes).toContain('shasum -a 256 -c SHA256SUMS-0.1.0.txt');
-    expect(notes).toContain('請照 https://github.com/lottoGT/cycle-god-eye-live 的 DEPLOY_WITH_AI.md 幫我安裝');
+    expect(notes).toContain('請照 https://github.com/lottoGT/CycleEagleEye 的 DEPLOY_WITH_AI.md 幫我安裝');
     expect(notes).toContain('136 MB');
     expect(notes).toContain('`c0ffee1`');
   });

@@ -51,13 +51,33 @@ export function PowerModels({ spans, camera, subject }: {
   const length = direction?.length() ?? 0;
   const ray = direction && new THREE.Ray(eye, direction.normalize());
   const hit = new THREE.Vector3();
+  const segA = new THREE.Vector3();
+  const segB = new THREE.Vector3();
   function obscures(p: Pole) {
     const base = new THREE.Vector3(p.x, p.y, p.z);
-    return ray && ray.distanceSqToSegment(base, base.clone().setY(p.y + 9.2), hit) < 1.2 ** 2
-      && hit.distanceTo(eye) <= length;
+    if (base.distanceToSquared(eye) < 12 ** 2) return true;
+    return ray && ray.distanceSqToSegment(base, base.clone().setY(p.y + 9.6), hit) < 1.8 ** 2
+      && hit.distanceTo(eye) <= length + 2;
+  }
+  function wireNearCameraOrSubject(a: Pole, b: Pole) {
+    segA.set(a.x, a.y + WIRE_HEIGHT - 0.6, a.z);
+    segB.set(b.x, b.y + WIRE_HEIGHT - 0.6, b.z);
+    if (ray) {
+      const dSq = ray.distanceSqToSegment(segA, segB, hit);
+      if (dSq < 2.2 ** 2 && hit.distanceTo(eye) <= length + 4) return true;
+    }
+    // 避免電線橫跨鏡頭正前方 12 m 內擋住天空
+    const ab = segB.clone().sub(segA);
+    const lenSq = ab.lengthSq();
+    if (lenSq > 1e-4) {
+      const t = Math.max(0, Math.min(1, eye.clone().sub(segA).dot(ab) / lenSq));
+      const closest = segA.clone().addScaledVector(ab, t);
+      if (closest.distanceToSquared(eye) < 12 ** 2) return true;
+    }
+    return false;
   }
   for (const { a, b, cables: wire } of spans) {
-    if (obscures(a) || obscures(b)) continue;
+    if (obscures(a) || obscures(b) || wireNearCameraOrSubject(a, b)) continue;
     poles.add(a);
     poles.add(b);
     cables.push(...wire);

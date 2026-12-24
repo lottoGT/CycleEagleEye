@@ -3,7 +3,7 @@
  * 不碰檔案系統，方便測試；實際動作在 release-mac.ts。
  */
 
-export const DEFAULT_REPO = 'lottoGT/cycle-god-eye-live';
+export const DEFAULT_REPO = 'lottoGT/CycleEagleEye';
 export const DEFAULT_RELEASE_ROOT = '/Volumes/AI-SSD/God-eye-rider/安裝包';
 
 /** electron-builder 的 artifactName（apps/desktop/src/packageConfig.ts）：`CycleEagleEye-${version}-${arch}.${ext}` */

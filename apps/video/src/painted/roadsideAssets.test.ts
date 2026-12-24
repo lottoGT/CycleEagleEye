@@ -7,7 +7,7 @@ import type { RecapSceneFeature, RecapZoneKind } from '@cgel/shared';
 import { describe, expect, it } from 'vitest';
 import { adaptRecapScene } from './sceneAdapter.js';
 import { YANGMINGSHAN_SCENE_FIXTURE } from './fixtures/yangmingshanScene.js';
-import { animalOrigin, buildRoadsidePlan, indexBuildingConflicts, placeAnimals, placeBuildings } from './roadsideAssets.js';
+import { animalDimensions, animalModelScale, animalOrigin, buildRoadsidePlan, indexBuildingConflicts, placeAnimals, placeBuildings } from './roadsideAssets.js';
 import { makeCarvedHeightAt } from './terrainMesh.js';
 
 const scene = adaptRecapScene(YANGMINGSHAN_SCENE_FIXTURE);
@@ -66,6 +66,21 @@ describe('路旁小動物', () => {
   const long = adaptRecapScene(buildSyntheticLongRouteSceneFixture(60));
   const terrain = makeCarvedHeightAt(() => 0, long.route);
   const animals = placeAnimals(long, terrain, []);
+
+  it('限制場景倍率，肩高、坐高與小型動物高度不含樹或護欄', () => {
+    for (const a of animals) {
+      expect(a.scale).toBeGreaterThanOrEqual(1);
+      expect(a.scale).toBeLessThanOrEqual(1.6);
+    }
+    // 素材局部公尺包圍盒上界（包含素材內部縮放與姿勢變化）。
+    for (const [id, height, limit] of [
+      ['stray-dog', 1.04, 0.9], ['formosan-macaque', 1.19, 0.9],
+      ['red-bellied-squirrel', 1.44, 0.6], ['stray-cat', 1.24, 0.6],
+    ] as const) {
+      expect(height * animalModelScale({id, scale: 1.6})).toBeLessThanOrEqual(limit);
+      if (id !== 'stray-dog') expect(animalDimensions[id].baseHeight * 1.6).toBeLessThanOrEqual(limit);
+    }
+  });
 
   it('固定種子及數量上限，依地區選擇，無地區不放', () => {
     expect(animals).toEqual(placeAnimals(long, terrain, []));

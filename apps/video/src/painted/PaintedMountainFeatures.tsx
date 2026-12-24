@@ -4,7 +4,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { getPainterlyGradientMap } from '../toon/toonMaterial.js';
+import { buildTileClassGrid, TILE_CLASS, tileId, tileOf, type MapWorldIndex } from '../map3d/world.js';
 import type { ToonWeather } from '../toon/types.js';
 import {
   createBetelPalmGeometry,
@@ -12,21 +12,50 @@ import {
   generateMountainDecorPlacements,
 } from './mountainFeatures.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
+import type { SightlineIndex } from './visibilityCheck.js';
 
 interface PaintedMountainFeaturesProps {
   adapted: AdaptedPaintedScene;
   weather: ToonWeather;
   inShot: (x: number, z: number) => boolean;
+  mapIndex?: MapWorldIndex | null;
+  sightline?: SightlineIndex;
 }
 
-export function PaintedMountainFeatures({ adapted, inShot }: PaintedMountainFeaturesProps) {
-  const { teaRows, betelPalms } = useMemo(
-    () => {
-      const { teaRows, betelPalms } = generateMountainDecorPlacements(adapted);
-      return { teaRows, betelPalms: betelPalms.filter(p => !inShot(p.x, p.z)) };
-    },
-    [adapted, inShot],
-  );
+export function PaintedMountainFeatures({ adapted, inShot, mapIndex = null, sightline }: PaintedMountainFeaturesProps) {
+  const { teaRows, betelPalms } = useMemo(() => {
+    const raw = generateMountainDecorPlacements(adapted);
+    const hasMappedRoads = !!mapIndex?.roads.length;
+    const grids = new Map<string, Uint8Array>();
+    const n = 128;
+    const cell = mapIndex ? mapIndex.tileSize / n : 4;
+    const landAt = (x: number, z: number) => {
+      if (!mapIndex) return TILE_CLASS.ground;
+      const { ix, iz } = tileOf(x, z, mapIndex.tileSize);
+      const k = tileId(ix, iz);
+      let g = grids.get(k);
+      if (!g) {
+        g = buildTileClassGrid(mapIndex, ix, iz, n);
+        grids.set(k, g);
+      }
+      const gx = Math.max(0, Math.min(n - 1, Math.floor((x - ix * mapIndex.tileSize) / cell)));
+      const gz = Math.max(0, Math.min(n - 1, Math.floor((z - iz * mapIndex.tileSize) / cell)));
+      return g[gz * n + gx]!;
+    };
+    // 有真實 OSM 地圖時：茶園與檳榔樹只在 OSM 農田／茶園果園（farmland）區塊恢復，絕不壓路與擋視線；
+    // 無地圖降級（如陽明山）維持既有生成並避開鏡頭視線。
+    const teaRows = raw.teaRows.filter((row) => {
+      if (hasMappedRoads && landAt(row.x, row.z) !== TILE_CLASS.farmland) return false;
+      if (sightline?.occludes(row.x, row.y, row.z, 2.2, 1.4)) return false;
+      return !inShot(row.x, row.z);
+    });
+    const betelPalms = raw.betelPalms.filter((p) => {
+      if (hasMappedRoads && landAt(p.x, p.z) !== TILE_CLASS.farmland) return false;
+      if (sightline?.occludes(p.x, p.y, p.z, 2.4 * p.scale, 11.5 * p.scale)) return false;
+      return !inShot(p.x, p.z);
+    });
+    return { teaRows, betelPalms };
+  }, [adapted, inShot, mapIndex, sightline]);
 
   const hasAny = teaRows.length > 0 || betelPalms.length > 0;
 
@@ -46,10 +75,9 @@ export function PaintedMountainFeatures({ adapted, inShot }: PaintedMountainFeat
   }, [hasAny, teaRows.length, betelPalms.length]);
 
   const mats = useMemo(() => {
-    const gradientMap = getPainterlyGradientMap();
     return {
-      vertexToon: new THREE.MeshToonMaterial({ vertexColors: true, color: '#ffffff', gradientMap }),
-      tintedToon: new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap }),
+      vertexToon: new THREE.MeshLambertMaterial({ vertexColors: true, color: '#ffffff', flatShading: true }),
+      tintedToon: new THREE.MeshLambertMaterial({ color: '#ffffff', flatShading: true }),
     };
   }, []);
 
@@ -109,11 +137,14 @@ export function PaintedMountainFeatures({ adapted, inShot }: PaintedMountainFeat
           <instancedMesh
             ref={teaSoilRef}
             args={[geoms.teaSoil, mats.vertexToon, teaRows.length]}
+            receiveShadow
             frustumCulled={false}
           />
           <instancedMesh
             ref={teaBushRef}
             args={[geoms.teaBush, mats.tintedToon, teaRows.length]}
+            castShadow
+            receiveShadow
             frustumCulled={false}
           />
         </>
@@ -122,6 +153,8 @@ export function PaintedMountainFeatures({ adapted, inShot }: PaintedMountainFeat
         <instancedMesh
           ref={palmRef}
           args={[geoms.palm, mats.vertexToon, betelPalms.length]}
+          castShadow
+          receiveShadow
           frustumCulled={false}
         />
       )}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ToonRoutePoint, ToonTerrainGrid } from '../toon/types.js';
-import { buildLocalTerrainMeshData, carveHeight, maxTerrainAboveRoad } from './terrainMesh.js';
+import { buildLocalTerrainMeshData, carveHeight, maxTerrainAboveRoad, paintedTileGroundLiftM } from './terrainMesh.js';
 
 /** 一條沿 x 方向、位在陡峭橫坡（z 方向每公尺升 0.45 m）上的路，路面高度對應路中心的地形 */
 function slopedScene() {
@@ -54,4 +54,19 @@ describe('terrainMesh（手繪版近景地形）', () => {
     for (const i of m.indices) expect(i).toBeLessThan(nv);
     for (const v of m.positions) expect(Number.isFinite(v)).toBe(true);
   });
+});
+
+it('levels adjacent streets only in mapped low-relief terrain and rejoins the DEM', () => {
+  expect(carveHeight(105, 28 ** 2, 100, true)).toBe(99.75);
+  expect(carveHeight(105, 28 ** 2, 100)).toBeGreaterThan(104);
+  expect(carveHeight(120, 28 ** 2, 100, true)).toBe(carveHeight(120, 28 ** 2, 100));
+  expect(carveHeight(105, 60 ** 2, 100, true)).toBe(105);
+});
+
+it('suppresses map tile lift underneath the painted road ribbon without dipping below terrain', () => {
+  expect(paintedTileGroundLiftM(0)).toBeCloseTo(0.04, 5);
+  expect(paintedTileGroundLiftM(4.8 ** 2)).toBeCloseTo(0.04, 5);
+  expect(paintedTileGroundLiftM(6.65 ** 2)).toBeGreaterThan(0.04);
+  expect(paintedTileGroundLiftM(6.65 ** 2)).toBeLessThan(0.3);
+  expect(paintedTileGroundLiftM(9.0 ** 2)).toBeCloseTo(0.3, 5);
 });

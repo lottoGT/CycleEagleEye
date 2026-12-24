@@ -6,9 +6,11 @@ import * as THREE from 'three';
 import { getAsset } from './assets/registry.js';
 import { buildingOcclusionFactor, type Vec3 } from './buildingOcclusion.js';
 import type { PaintedTimeline } from './types.js';
-import { animalOrigin, type RoadsideAnimal, type RoadsideBuilding } from './roadsideAssets.js';
+import { animalModelScale, animalOrigin, type RoadsideAnimal, type RoadsideBuilding } from './roadsideAssets.js';
 
 interface ModelProps {
+  perched?: boolean;
+  night?: boolean;
   id: string;
   seed: number;
   frame: number;
@@ -69,6 +71,11 @@ function ModelInstances({ id, transforms, ...props }: ModelProps) {
       batch.geometry = part.geometry;
       batch.material = part.material;
       batch.count = size;
+      // 實心低多邊形零件皆投射與接收真實太陽陰影；半透明接地圓片不投射陰影
+      const mat = Array.isArray(part.material) ? part.material[0] : part.material;
+      const isSolid = mat ? mat.depthWrite !== false && !mat.transparent : true;
+      batch.castShadow = isSolid;
+      batch.receiveShadow = isSolid;
       let i = 0;
       for (const piece of parts) {
         const g = piece.geometry;
@@ -103,7 +110,8 @@ function ModelInstances({ id, transforms, ...props }: ModelProps) {
   );
 }
 
-export function BuildingModels({ buildings, camera, subject, frame, fps }: {
+export function BuildingModels({ night, buildings, camera, subject, frame, fps }: {
+  night?: boolean;
   buildings: RoadsideBuilding[];
   camera: Vec3;
   subject: Vec3 | null;
@@ -137,10 +145,10 @@ export function BuildingModels({ buildings, camera, subject, frame, fps }: {
         scooters[bike.paint]!.push(mountMatrix(ground, bike).scale(new THREE.Vector3(1, 1 - hidden, 1)));
       }
     }
-    // 限制同一模型的材質組數，整個近景共用。
-    const seed = 1 + (item.seed % 2);
+    // 限制同一模型的材質組數，整個近景共用（支援 3 種檳榔攤等變化）。
+    const seed = 1 + (Math.abs(item.seed) % (id === 'betel-nut-stand' ? 3 : 2));
     const key = id + seed + (item.roof ? '-roof' : '');
-    const batch: ModelProps = batches.get(key) ?? { id, seed, frame, fps, roof: item.roof, transforms: [] };
+    const batch: ModelProps = batches.get(key) ?? { id, seed, frame, fps, night, roof: item.roof, transforms: [] };
     batch.transforms.push(transform);
     batches.set(key, batch);
   }
@@ -165,11 +173,12 @@ export function AnimalModels({ animals, frame, timeline, heightAt }: {
       ? Math.ceil(timeline.videoMsAtRouteDist(Math.max(0, a.distM - approach)) * timeline.fps / 1000)
       : undefined;
     const transform = new THREE.Matrix4().makeRotationY(a.yaw);
-    transform.scale(new THREE.Vector3().setScalar(a.scale));
-    const origin = animalOrigin(a, frame, reactFrame, timeline.fps, heightAt);
-    transform.setPosition(origin.x, origin.y + 0.08, origin.z);
+    const scale = animalModelScale(a);
+    transform.scale(new THREE.Vector3().setScalar(scale));
+    const origin = animalOrigin({ ...a, scale }, frame, reactFrame, timeline.fps, heightAt);
+    transform.setPosition(origin.x, origin.y + (a.perched ? 0 : 0.08), origin.z);
     return (
-      <ModelInstances key={a.distM} id={a.id} seed={a.seed} fps={timeline.fps}
+      <ModelInstances key={a.distM} perched={a.perched} id={a.id} seed={a.seed} fps={timeline.fps}
         frame={frame} reactFrame={reactFrame} transforms={[transform]} />
     );
   })}</>;

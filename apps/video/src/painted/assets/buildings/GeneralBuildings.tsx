@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import type { AssetRenderProps } from '../types.js';
 import {
   createPainterlyMaterial,
+  getBetelSignTexture,
   getRoofRibTexture,
   getStoneTexture,
   getStuccoTexture,
@@ -169,161 +170,297 @@ export function ConvenienceStore({ seed }: AssetRenderProps) {
   );
 }
 
-// ───────────────────────── 2. 檳榔攤（玻璃小亭＋霓虹燈條） ─────────────────────────
+// ───────────────────────── 2. 檳榔攤（三面透明鋁框玻璃屋＋扇形霓虹燈管＋超大通用字招牌＋三種配色變化） ─────────────────────────
 
-const BETEL_NEON_PALETTES = [
-  { primary: '#ff5ea8', secondary: '#49ffad', body: '#e8f1ee' }, // 粉紅＋青綠霓虹
-  { primary: '#49e08d', secondary: '#ff6e9c', body: '#eef2e8' }, // 翠綠＋桃紅霓虹
+const BETEL_STAND_VARIANTS = [
+  {
+    id: 'v0-green-pink',
+    fanColors: ['#3dff72', '#ffffff', '#ff3b9a', '#3dff72', '#ffffff', '#ff3b9a', '#3dff72'] as const,
+    frameA: '#ff3b9a', // 粉紅
+    frameB: '#3dff72', // 亮綠
+    frameC: '#35e4ff', // 電藍
+    roofSign: { bgHex: '#12a64a', borderHex: '#ffee52', textHex: '#fff9f0', strokeHex: '#b81d2c', lines: ['檳榔', '菁仔'] },
+    vertSign: { bgHex: '#e62264', borderHex: '#3dff72', textHex: '#fff566', strokeHex: '#182430', lines: ['包葉', '結冰水'] },
+    tshirt: '#5496d6',
+    signSide: -1 as const,
+  },
+  {
+    id: 'v1-red-cyan',
+    fanColors: ['#ff4055', '#ffffff', '#35e4ff', '#ff4055', '#ffffff', '#35e4ff', '#ff4055'] as const,
+    frameA: '#35e4ff', // 電藍
+    frameB: '#ff4055', // 鮮紅
+    frameC: '#ffe14d', // 暖黃
+    roofSign: { bgHex: '#d62839', borderHex: '#35e4ff', textHex: '#ffffff', strokeHex: '#1f2630', lines: ['菁仔', '檳榔'] },
+    vertSign: { bgHex: '#1a75d2', borderHex: '#ff4d94', textHex: '#ffee55', strokeHex: '#142030', lines: ['結冰水', '包葉'] },
+    tshirt: '#f08c54',
+    signSide: 1 as const,
+  },
+  {
+    id: 'v2-magenta-lime',
+    fanColors: ['#55ff55', '#ffffff', '#ff44cc', '#ffffff', '#ff44cc', '#ffffff', '#55ff55'] as const,
+    frameA: '#ff44cc', // 桃粉
+    frameB: '#55ff55', // 螢光綠
+    frameC: '#35e4ff', // 青藍
+    roofSign: { bgHex: '#1d9e48', borderHex: '#ff44cc', textHex: '#ffee44', strokeHex: '#1b2824', lines: ['檳榔', '菁仔'] },
+    vertSign: { bgHex: '#e63c2e', borderHex: '#ffee44', textHex: '#ffffff', strokeHex: '#1f2630', lines: ['包葉', '結冰水'] },
+    tshirt: '#e8e4da',
+    signSide: -1 as const,
+  },
 ] as const;
 
-export function BetelNutStand({ frame, fps, seed }: AssetRenderProps) {
-  const pal = pickBySeed(BETEL_NEON_PALETTES, seed, 31);
-  const umbrellaSide = randBySeed(seed, 47) > 0.5 ? 1 : -1;
+export function BetelNutStand({ frame, fps, seed, night }: AssetRenderProps) {
+  const variantIdx = Math.abs(seed) % BETEL_STAND_VARIANTS.length;
+  const v = BETEL_STAND_VARIANTS[variantIdx]!;
   const t = frame / Math.max(1, fps);
-  // 確定性柔和呼吸霓虹光效（完全由 frame 決定）
-  const pulseA = 0.65 + 0.35 * Math.sin(t * 3.8 + seed);
-  const pulseB = 0.65 + 0.35 * Math.cos(t * 3.8 + seed * 0.7);
+  // 緩慢確定性霓虹明暗呼吸（白天保持高飽和自發光，無需增加任何動態光源）
+  const pulseA = 0.84 + 0.16 * Math.sin(t * 2.8 + seed);
+  const pulseB = 0.84 + 0.16 * Math.cos(t * 2.8 + seed * 0.7);
 
   const mats = useMemo(() => {
-    const roofTex = getRoofRibTexture('#567387', '#3a5060', seed);
+    const roofTex = getRoofRibTexture('#586c7d', '#3b4a56', seed);
+    const roofSignTex = getBetelSignTexture({ id: `${v.id}-roof`, ...v.roofSign, vertical: false });
+    const vertSignTex = getBetelSignTexture({ id: `${v.id}-vert`, ...v.vertSign, vertical: true });
     return {
-      pad: createPainterlyMaterial('#c9ceca'),
-      basePanel: createPainterlyMaterial(pal.body),
-      frame: createPainterlyMaterial('#708596'),
-      glass: new THREE.MeshToonMaterial({
-        color: '#8ad7de',
-        depthWrite: false,
+      pad: createPainterlyMaterial('#c7cbc8'),
+      aluminum: createPainterlyMaterial('#cdd4db'),
+      basePanel: createPainterlyMaterial('#e7eceb'),
+      baseTrim: createPainterlyMaterial('#a8b3bc'),
+      interiorWall: createPainterlyMaterial('#f8f1e1'),
+      // 三面透明玻璃（低不透明度看清室內櫃台、店員、貨架與冷氣）
+      glass: new THREE.MeshLambertMaterial({
+        color: '#c8f0fa',
         transparent: true,
-        opacity: 0.48,
+        opacity: 0.15,
+        depthWrite: false,
         side: THREE.DoubleSide,
       }),
-      counter: createPainterlyMaterial('#d9a06c'),
-      lamp: createPainterlyMaterial('#fff4c4', { emissive: '#ffdf88', emissiveIntensity: 0.7 }),
-      roof: createPainterlyMaterial('#628196', { map: roofTex }),
-      neonA: new THREE.MeshStandardMaterial({ color: '#291828', emissive: pal.primary }),
-      neonB: new THREE.MeshStandardMaterial({ color: '#192b28', emissive: pal.secondary }),
-      stool: createPainterlyMaterial('#d96859'),
-      umbrella: createPainterlyMaterial('#4b9e8e'),
+      counter: createPainterlyMaterial('#d49a64'),
+      shelf: createPainterlyMaterial('#8b6242'),
+      acUnit: createPainterlyMaterial('#f2f4f0'),
+      acVents: createPainterlyMaterial('#4c5a66'),
+      stool: createPainterlyMaterial('#d95748'),
+      roof: createPainterlyMaterial('#5e7384', { map: roofTex }),
+      // 店員（一般 T 恤、自然簡潔造型）
+      skin: createPainterlyMaterial('#f0c29e'),
+      hair: createPainterlyMaterial('#2c2420'),
+      tshirt: createPainterlyMaterial(v.tshirt),
+      pants: createPainterlyMaterial('#3b4a5c'),
+      // 室內無光源發光燈條
+      ceilingLight: new THREE.MeshBasicMaterial({ color: '#fffbe0' }),
+      // 自發光霓虹燈管核心（MeshBasicMaterial，白天也有強烈霓虹感、不新增動態光源）
+      neonA: new THREE.MeshBasicMaterial({ color: v.frameA }),
+      neonB: new THREE.MeshBasicMaterial({ color: v.frameB }),
+      neonC: new THREE.MeshBasicMaterial({ color: v.frameC }),
+      neonRed: new THREE.MeshBasicMaterial({ color: "#ff3030" }),
+      neonWhite: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+      // 低成本外層霓虹光暈殼
+      glowA: new THREE.MeshBasicMaterial({ color: v.frameA, transparent: true, opacity: 0.34, depthWrite: false }),
+      glowB: new THREE.MeshBasicMaterial({ color: v.frameB, transparent: true, opacity: 0.34, depthWrite: false }),
+      glowC: new THREE.MeshBasicMaterial({ color: v.frameC, transparent: true, opacity: 0.32, depthWrite: false }),
+      // 超大發光招牌燈箱（正反面皆自發光且文字正向不鏡像）
+      roofSignFace: new THREE.MeshBasicMaterial({ map: roofSignTex }),
+      vertSignFace: new THREE.MeshBasicMaterial({ map: vertSignTex }),
+      signBoxFrame: createPainterlyMaterial('#3d4954'),
+      jarA: createPainterlyMaterial('#e8684a'),
+      jarB: createPainterlyMaterial('#49a864'),
+      jarC: createPainterlyMaterial('#4a90d9'),
     };
-  }, [pal.body, pal.primary, pal.secondary, seed]);
+  }, [seed, v]);
   useDisposeMaterials(mats);
 
-  // 所有同色燈管共用一個自發光材質，亮度只取決於當前格。
-  mats.neonA.emissiveIntensity = 0.95 + pulseA * 0.45;
-  mats.neonB.emissiveIntensity = 0.95 + pulseB * 0.45;
+  // 柔和脈動外層光暈
+  const halo = night ? 0.5 : 0.21;
+  mats.glowA.opacity = halo + 0.16 * pulseA;
+  mats.glowB.opacity = halo + 0.16 * pulseB;
+  mats.glowC.opacity = halo + 0.14 * pulseA;
+
+  const fanMatFor = (hex: string) => {
+    if (hex === '#ffffff') return { core: mats.neonWhite, glow: mats.glowB };
+    if (hex === '#ff3030') return { core: mats.neonRed, glow: mats.glowA };
+    if (hex === v.frameA) return { core: mats.neonA, glow: mats.glowA };
+    if (hex === v.frameB) return { core: mats.neonB, glow: mats.glowB };
+    return { core: mats.neonC, glow: mats.glowC };
+  };
+
+  const fanAngles = [-1.02, -0.68, -0.34, 0, 0.34, 0.68, 1.02];
 
   return (
     <group>
-      <SoftGroundShadow width={3.6} depth={3.2} />
+      <SoftGroundShadow width={4.6} depth={3.4} />
 
       {/* 水泥地墊 */}
-      <BeveledBlock size={[2.7, 0.18, 2.35]} position={[0, 0.09, 0]} bevel={0.04} material={mats.pad} />
+      <BeveledBlock size={[3.4, 0.16, 2.55]} position={[0, 0.08, 0]} bevel={0.04} material={mats.pad} />
 
-      {/* 下半部牆體 */}
-      <BeveledBlock size={[2.15, 1.0, 1.85]} position={[0, 0.68, -0.05]} bevel={0.06} material={mats.basePanel} />
+      {/* 玻璃屋下半部鋁框圍板 */}
+      <BeveledBlock size={[2.55, 0.88, 2.05]} position={[0, 0.60, -0.05]} bevel={0.04} material={mats.basePanel} />
+      <mesh position={[0, 1.04, 0.99]} material={mats.aluminum}>
+        <boxGeometry args={[2.62, 0.09, 0.14]} />
+      </mesh>
+      <mesh position={[0, 0.24, 0.99]} material={mats.baseTrim}>
+        <boxGeometry args={[2.58, 0.12, 0.06]} />
+      </mesh>
 
-      {/* 四根金屬轉角柱 */}
+      {/* 四角銀色鋁框立柱與玻璃窗上緣鋁框 */}
       {([
-        [-1.02, -0.92],
-        [1.02, -0.92],
-        [-1.02, 0.82],
-        [1.02, 0.82],
+        [-1.24, -1.04],
+        [1.24, -1.04],
+        [-1.24, 0.94],
+        [1.24, 0.94],
       ] as const).map(([x, z], i) => (
-        <mesh key={i} position={[x, 1.48, z]} material={mats.frame}>
-          <cylinderGeometry args={[0.055, 0.055, 2.6, 8]} />
+        <mesh key={i} position={[x, 1.48, z]} material={mats.aluminum}>
+          <boxGeometry args={[0.10, 2.66, 0.10]} />
         </mesh>
       ))}
-
-      {/* 玻璃亭三面透明玻璃＋背後隔板 */}
-      <mesh position={[0, 1.82, 0.82]} material={mats.glass}>
-        <boxGeometry args={[1.98, 1.32, 0.05]} />
+      {/* 滑窗鋁框中柱 */}
+      <mesh position={[0.42, 1.88, 0.96]} material={mats.aluminum}>
+        <boxGeometry args={[0.07, 1.66, 0.07]} />
       </mesh>
-      <mesh position={[-1.02, 1.82, -0.05]} material={mats.glass}>
-        <boxGeometry args={[0.05, 1.32, 1.68]} />
-      </mesh>
-      <mesh position={[1.02, 1.82, -0.05]} material={mats.glass}>
-        <boxGeometry args={[0.05, 1.32, 1.68]} />
-      </mesh>
-      <mesh position={[0, 1.82, -0.92]} material={mats.basePanel}>
-        <boxGeometry args={[2.0, 1.35, 0.08]} />
+      <mesh position={[0, 2.72, 0.94]} material={mats.aluminum}>
+        <boxGeometry args={[2.58, 0.10, 0.10]} />
       </mesh>
 
-      {/* 滑窗鋁框、三面包角燈管與窗台 */}
-      <mesh position={[0.27, 1.82, 0.86]} material={mats.frame}>
-        <boxGeometry args={[0.055, 1.32, 0.06]} />
+      {/* 三面透明玻璃（前、左、右）＋室內暖色背牆 */}
+      <mesh position={[0, 1.88, 0.94]} material={mats.glass}>
+        <boxGeometry args={[2.38, 1.62, 0.04]} />
       </mesh>
-      <mesh position={[0, 1.14, 0.94]} material={mats.frame}>
-        <boxGeometry args={[2.35, 0.13, 0.37]} />
+      <mesh position={[-1.24, 1.88, -0.05]} material={mats.glass}>
+        <boxGeometry args={[0.04, 1.62, 1.88]} />
       </mesh>
-      <mesh position={[0, 1.15, 1.13]} material={mats.neonA}>
-        <boxGeometry args={[2.36, 0.078, 0.045]} />
+      <mesh position={[1.24, 1.88, -0.05]} material={mats.glass}>
+        <boxGeometry args={[0.04, 1.62, 1.88]} />
       </mesh>
-      <mesh position={[0, 0.38, 0.9]} material={mats.neonB}>
-        <boxGeometry args={[2.17, 0.065, 0.06]} />
+      <mesh position={[0, 1.88, -1.04]} material={mats.interiorWall}>
+        <boxGeometry args={[2.46, 1.68, 0.08]} />
       </mesh>
-      {[-1, 1].map(side => (
-        <group key={side}>
-          {[1.15, 2.46].map(y => (
-            <mesh key={y} position={[side * 1.09, y, -0.03]} material={mats.neonA}>
-              <boxGeometry args={[0.065, 0.075, 1.93]} />
-            </mesh>
-          ))}
-          <mesh position={[side * 1.09, 1.8, -0.95]} material={mats.neonB}>
-            <boxGeometry args={[0.065, 1.36, 0.065]} />
-          </mesh>
-          <mesh position={[side * 0.14, 2.7, 0.95]} material={mats.frame}>
-            <boxGeometry args={[0.04, 0.34, 0.04]} />
-          </mesh>
-        </group>
+
+      {/* 室內家具：櫃台、椅子、背牆貨架、分離式冷氣與室內燈管 */}
+      <BeveledBlock size={[2.18, 0.12, 0.62]} position={[0, 1.12, 0.56]} bevel={0.02} material={mats.counter} />
+      {/* 室內高腳圓椅 */}
+      <mesh position={[-0.18, 0.68, -0.18]} material={mats.stool}>
+        <cylinderGeometry args={[0.20, 0.22, 0.62, 8]} />
+      </mesh>
+      {/* 背牆貨架與彩色罐盒 */}
+      <mesh position={[-0.45, 1.72, -0.88]} material={mats.shelf}>
+        <boxGeometry args={[1.35, 0.06, 0.24]} />
+      </mesh>
+      <mesh position={[-0.45, 1.36, -0.88]} material={mats.shelf}>
+        <boxGeometry args={[1.35, 0.06, 0.24]} />
+      </mesh>
+      {[-0.92, -0.58, -0.22, 0.06].map((jx, ji) => (
+        <mesh key={ji} position={[jx, 1.86, -0.86]} material={ji % 3 === 0 ? mats.jarA : ji % 3 === 1 ? mats.jarB : mats.jarC}>
+          <boxGeometry args={[0.18, 0.22, 0.16]} />
+        </mesh>
       ))}
-      {/* 室內櫃台與暖光吊燈 */}
-      <BeveledBlock size={[1.55, 0.12, 0.55]} position={[0, 1.15, 0.42]} bevel={0.03} material={mats.counter} />
-      <mesh position={[0, 2.38, 0]} material={mats.lamp}>
-        <sphereGeometry args={[0.17, 10, 10]} />
+      {/* 背牆上方白色分離式冷氣機 */}
+      <BeveledBlock size={[1.18, 0.34, 0.26]} position={[0.15, 2.34, -0.88]} bevel={0.03} material={mats.acUnit} />
+      <mesh position={[0.15, 2.26, -0.74]} material={mats.acVents}>
+        <boxGeometry args={[0.96, 0.06, 0.03]} />
+      </mesh>
+      {/* 室內天花板發光日光燈管 */}
+      <mesh position={[0, 2.66, 0.15]} material={mats.ceilingLight}>
+        <boxGeometry args={[1.85, 0.07, 0.14]} />
       </mesh>
 
-      {/* 斜鐵皮遮簷屋頂 */}
-      <group position={[0, 2.68, 0.02]} rotation={[0.14, 0, 0]}>
-        <BeveledBlock size={[2.85, 0.18, 2.65]} bevel={0.05} material={mats.roof} />
+      {/* 坐於櫃台後穿一般 T 恤的店員（造型簡單自然） */}
+      <group position={[-0.16, 0.96, -0.12]}>
+        {/* 褲子與上半身素色 T 恤 */}
+        <mesh position={[0, 0.12, 0.08]} material={mats.pants}>
+          <boxGeometry args={[0.38, 0.26, 0.34]} />
+        </mesh>
+        <mesh position={[0, 0.48, 0]} material={mats.tshirt}>
+          <boxGeometry args={[0.42, 0.48, 0.26]} />
+        </mesh>
+        {/* 雙臂自然放於櫃台 */}
+        <mesh position={[-0.26, 0.42, 0.16]} rotation={[0.65, 0, 0]} material={mats.skin}>
+          <cylinderGeometry args={[0.06, 0.055, 0.36, 7]} />
+        </mesh>
+        <mesh position={[0.26, 0.42, 0.16]} rotation={[0.65, 0, 0]} material={mats.skin}>
+          <cylinderGeometry args={[0.06, 0.055, 0.36, 7]} />
+        </mesh>
+        {/* 頭部與俐落髮髻 */}
+        <mesh position={[0, 0.88, 0.02]} material={mats.skin}>
+          <sphereGeometry args={[0.16, 10, 8]} />
+        </mesh>
+        <mesh position={[0, 0.94, -0.02]} scale={[1.05, 0.95, 1.05]} material={mats.hair}>
+          <sphereGeometry args={[0.165, 10, 8]} />
+        </mesh>
+        <mesh position={[0, 0.98, -0.17]} material={mats.hair}>
+          <sphereGeometry args={[0.08, 8, 7]} />
+        </mesh>
       </group>
 
-      {/* 招牌幾何霓虹燈條（屋簷外框＋立柱豎條＋屋頂圓環星光，純幾何無任何字樣） */}
-      <mesh position={[0, 2.52, 1.34]} material={mats.neonA}>
-        <boxGeometry args={[2.65, 0.075, 0.075]} />
-      </mesh>
-      <mesh position={[0, 2.38, 1.34]} material={mats.neonB}>
-        <boxGeometry args={[2.35, 0.055, 0.055]} />
-      </mesh>
+      {/* 斜鐵皮遮雨屋頂 */}
+      <group position={[0, 2.86, 0.02]} rotation={[0.10, 0, 0]}>
+        <BeveledBlock size={[3.15, 0.18, 2.75]} bevel={0.04} material={mats.roof} />
+      </group>
+
+      {/* 門框與窗框粉紅／綠／藍三色霓虹燈條（含低成本外層光暈） */}
+      {/* 前框上橫條（綠）＋下窗台條（粉紅）＋底邊條（藍） */}
+      <mesh position={[0, 2.73, 1.03]} material={mats.neonB}><boxGeometry args={[2.56, 0.08, 0.08]} /></mesh>
+      <mesh position={[0, 2.73, 1.03]} material={mats.glowB}><boxGeometry args={[2.64, 0.17, 0.17]} /></mesh>
+      <mesh position={[0, 1.06, 1.05]} material={mats.neonA}><boxGeometry args={[2.64, 0.08, 0.08]} /></mesh>
+      <mesh position={[0, 1.06, 1.05]} material={mats.glowA}><boxGeometry args={[2.72, 0.17, 0.17]} /></mesh>
+      <mesh position={[0, 0.24, 1.03]} material={mats.neonC}><boxGeometry args={[2.56, 0.07, 0.07]} /></mesh>
+      <mesh position={[0, 0.24, 1.03]} material={mats.glowC}><boxGeometry args={[2.64, 0.15, 0.15]} /></mesh>
+      {/* 前左右立柱與兩側窗框霓虹條 */}
       {([-1, 1] as const).map((side) => (
         <group key={side}>
-          <mesh position={[side * 1.09, 1.42, 0.91]} material={mats.neonB}>
-            <boxGeometry args={[0.076, 2.13, 0.076]} />
+          <mesh position={[side * 1.30, 1.48, 0.98]} material={side < 0 ? mats.neonA : mats.neonC}>
+            <boxGeometry args={[0.08, 2.58, 0.08]} />
           </mesh>
-          <mesh position={[side * 1.42, 2.68, 0.02]} rotation={[0.14, 0, 0]} material={mats.neonA}>
-            <boxGeometry args={[0.06, 0.06, 2.55]} />
+          <mesh position={[side * 1.30, 1.48, 0.98]} material={side < 0 ? mats.glowA : mats.glowC}>
+            <boxGeometry args={[0.17, 2.64, 0.17]} />
+          </mesh>
+          <mesh position={[side * 1.31, 2.72, -0.04]} material={mats.neonA}>
+            <boxGeometry args={[0.07, 0.07, 2.04]} />
+          </mesh>
+          <mesh position={[side * 1.31, 1.06, -0.04]} material={mats.neonB}>
+            <boxGeometry args={[0.07, 0.07, 2.04]} />
           </mesh>
         </group>
       ))}
-      {/* 屋頂霓虹幾何雙圓環 */}
-      <group position={[0, 3.08, 0.95]}>
-        <mesh material={mats.neonA}>
-          <torusGeometry args={[0.3, 0.04, 8, 22]} />
+
+      {/* 屋頂招牌「放射狀扇形霓虹燈管」（7 根向外綻放，綠／白／紅粉交錯） */}
+      <group position={[0, 3.86, 0.55]}>
+        {fanAngles.map((ang, i) => {
+          const len = i === 3 ? 1.62 : i === 2 || i === 4 ? 1.54 : 1.44;
+          const fm = fanMatFor(i === 3 ? '#ff3030' : v.fanColors[i]!);
+          return (
+            <group key={i} rotation={[0, 0, ang]}>
+              <mesh position={[0, len * 0.5, 0]} material={fm.core}>
+                <cylinderGeometry args={[0.048, 0.048, len, 8]} />
+              </mesh>
+              <mesh position={[0, len * 0.5, 0]} material={fm.glow}>
+                <cylinderGeometry args={[0.105, 0.105, len + 0.06, 8]} />
+              </mesh>
+            </group>
+          );
+        })}
+      </group>
+
+      {/* 屋頂超大發光橫向招牌（「檳榔 菁仔」正反面正向不鏡像，特寫清晰可讀） */}
+      <group position={[0, 3.56, 1.02]}>
+        <BeveledBlock size={[2.92, 1.12, 0.24]} bevel={0.03} material={mats.signBoxFrame} />
+        <mesh position={[0, 0, 0.13]} material={mats.roofSignFace}>
+          <planeGeometry args={[2.80, 1.02]} />
         </mesh>
-        <mesh material={mats.neonB} scale={0.62}>
-          <torusGeometry args={[0.3, 0.045, 8, 18]} />
+        <mesh position={[0, 0, -0.13]} rotation={[0, Math.PI, 0]} material={mats.roofSignFace}>
+          <planeGeometry args={[2.80, 1.02]} />
         </mesh>
       </group>
 
-      {/* 路邊塑膠圓凳與小陽傘（依 seed 決定左右側） */}
-      <group position={[umbrellaSide * 1.35, 0, 0.55]}>
-        <mesh position={[0, 0.24, 0]} material={mats.stool}>
-          <cylinderGeometry args={[0.2, 0.24, 0.46, 10]} />
+      {/* 側邊直立大型發光燈箱（「包葉 結冰水」雙面正向不鏡像，側面特寫與正面皆一目了然） */}
+      <group position={[v.signSide * 1.88, 1.38, 0.72]} rotation={[0, v.signSide * -0.18, 0]}>
+        {/* 底座鐵架 */}
+        <mesh position={[0, -1.26, 0]} material={mats.signBoxFrame}>
+          <boxGeometry args={[0.85, 0.12, 0.55]} />
         </mesh>
-        <mesh position={[0, 1.05, -0.32]} material={mats.frame}>
-          <cylinderGeometry args={[0.035, 0.035, 2.05, 6]} />
+        <BeveledBlock size={[1.18, 2.38, 0.24]} bevel={0.04} material={mats.signBoxFrame} />
+        <mesh position={[0, 0, 0.13]} material={mats.vertSignFace}>
+          <planeGeometry args={[1.08, 2.26]} />
         </mesh>
-        <mesh position={[0, 2.05, -0.32]} material={mats.umbrella}>
-          <coneGeometry args={[0.68, 0.32, 8]} />
+        <mesh position={[0, 0, -0.13]} rotation={[0, Math.PI, 0]} material={mats.vertSignFace}>
+          <planeGeometry args={[1.08, 2.26]} />
         </mesh>
       </group>
     </group>

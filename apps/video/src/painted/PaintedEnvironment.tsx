@@ -13,6 +13,7 @@ import { getPainterlyLeafTexture } from '../toon/toonMaterial.js';
 import type { ToonWeather } from '../toon/types.js';
 import { computeCloudPositions, computeSunState, getWeatherPalette } from '../toon/weatherMath.js';
 import { PAINTED_ROAD_HALF_WIDTH_M } from './constants.js';
+import { getLowpolyWeatherLighting } from './lowpolyLighting.js';
 import {
   CASUARINA_GREENS,
   createCasuarinaGeometries,
@@ -75,6 +76,7 @@ function SkyDome({
   cameraPosition: [number, number, number];
 }) {
   const palette = getWeatherPalette(weather);
+  const lighting = getLowpolyWeatherLighting(weather);
   const sunState = computeSunState(frame, fps);
 
   const mat = useMemo(
@@ -85,9 +87,9 @@ function SkyDome({
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          uZenith: { value: new THREE.Color(palette.skyZenith) },
-          uMid: { value: new THREE.Color(palette.skyMid) },
-          uHorizon: { value: new THREE.Color(palette.skyHorizon) },
+          uZenith: { value: new THREE.Color(lighting.skyZenith) },
+          uMid: { value: new THREE.Color(lighting.skyMid) },
+          uHorizon: { value: new THREE.Color(lighting.skyHorizon) },
           uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
           uSunVisible: { value: palette.sunVisible },
           uSunPulse: { value: sunState.pulseScale },
@@ -97,9 +99,9 @@ function SkyDome({
     [],
   );
 
-  mat.uniforms.uZenith!.value.set(palette.skyZenith);
-  mat.uniforms.uMid!.value.set(palette.skyMid);
-  mat.uniforms.uHorizon!.value.set(palette.skyHorizon);
+  mat.uniforms.uZenith!.value.set(lighting.skyZenith);
+  mat.uniforms.uMid!.value.set(lighting.skyMid);
+  mat.uniforms.uHorizon!.value.set(lighting.skyHorizon);
   mat.uniforms.uSunDir!.value.set(...sunDirection).normalize();
   mat.uniforms.uSunVisible!.value = palette.sunVisible;
   mat.uniforms.uSunPulse!.value = sunState.pulseScale;
@@ -147,8 +149,8 @@ const CLOUD_VERT = /* glsl */ `
   }
 
   void main() {
-    float billow = (noise3(position * 1.9 + vec3(1.7, 3.2, 0.9)) - 0.5) * 0.30
-                 + (noise3(position * 4.2 + vec3(5.1, 1.3, 4.4)) - 0.5) * 0.13;
+    float billow = (noise3(position * 1.9 + vec3(1.7, 3.2, 0.9)) - 0.5) * 0.11
+                 + (noise3(position * 4.2 + vec3(5.1, 1.3, 4.4)) - 0.5) * 0.04;
     vec3 displaced = position + normal * billow;
     vLocalPos = displaced;
     vHeightN = clamp(position.y * 0.5 + 0.5, 0.0, 1.0);
@@ -203,17 +205,27 @@ const CLOUD_FRAG = /* glsl */ `
     col = mix(col, uTopColor, smoothstep(0.42, 0.72, shade));
 
     float ndv = max(0.0, dot(N, V));
-    float rim = pow(1.0 - ndv, 1.8);
-    col = mix(col, uTopColor, rim * 0.38 * smoothstep(-0.1, 0.5, N.y));
+    float rim = pow(1.0 - ndv, 2.0);
+    col = mix(col, uTopColor, rim * 0.25 * smoothstep(-0.05, 0.55, N.y));
 
-    float horizonBlend = (1.0 - smoothstep(280.0, 720.0, vWorldPos.y)) * 0.18;
-    col = mix(col, uSkyHorizon, horizonBlend);
-
-    // 細碎柔邊羽化，降低球體拼接感
-    float edgeNoise = (vnoise(vLocalPos.xy * 6.0 - vLocalPos.yz * 4.5) - 0.5) * 0.18;
-    float alpha = smoothstep(0.06 + edgeNoise, 0.42 + edgeNoise, ndv) * uOpacityScale;
-    if (alpha < 0.02) discard;
-    gl_FragColor = vec4(col, alpha * 0.95);
+    #ifdef INTRO_CLOUD
+      float edgeNoise = (vnoise(vLocalPos.xy * 6.0 - vLocalPos.yz * 4.5) - 0.5) * 0.18;
+      float alpha = smoothstep(0.06 + edgeNoise, 0.42 + edgeNoise, ndv) * uOpacityScale;
+      // Fade the shell before the camera crosses it. Otherwise the front
+      // faces disappear together and the view clears in a single frame.
+      float haze = vnoise(vLocalPos.xz * 3.0 + vLocalPos.y * 1.6);
+      alpha *= smoothstep(0.0, 0.85, ndv + edgeNoise);
+      alpha *= smoothstep(12.0, 120.0, distance(cameraPosition, vWorldPos));
+      alpha *= mix(0.62, 1.0, haze);
+      col = mix(uMidColor, col, 0.70);
+      if (alpha < 0.005) discard;
+      gl_FragColor = vec4(col, alpha * 0.95);
+    #else
+      // 邊緣清楚的立體白雲（不糊化外圍，保持乾淨俐落的低多邊形卡通輪廓）
+      float alpha = uOpacityScale;
+      if (alpha < 0.02) discard;
+      gl_FragColor = vec4(col, alpha);
+    #endif
   }
 `;
 
@@ -279,8 +291,33 @@ function PainterlyClouds({
   overview?: number;
 }) {
   const palette = getWeatherPalette(weather);
+  const lighting = getLowpolyWeatherLighting(weather);
   const clouds = useMemo(() => computeCloudPositions(frame, weather, fps), [frame, fps, weather]);
-  const puffGeom = useMemo(() => new THREE.SphereGeometry(1, 20, 16), []);
+  // 低視角也能看見的天際立體白雲（環繞在 1200–2100 m、高度 340–600 m，輪廓俐落不貼屋頂或 HUD）
+  const lowHorizonClouds = useMemo(() => {
+    const rng = createRng(2026122403);
+    const t = frame / fps;
+    return Array.from({ length: 14 }, (_, i) => {
+      const ang = (i / 14) * Math.PI * 2 + (rng() - 0.5) * 0.24;
+      const dist = 1200 + rng() * 900;
+      const sx = 52 + rng() * 44;
+      const sy = 25 + rng() * 20;
+      const sz = 42 + rng() * 36;
+      const drift = t * (3.5 + rng() * 3.5) * palette.cloudSpeedMultiplier;
+      return {
+        id: `hz-${i}`,
+        x: startPoint[0] + Math.cos(ang) * dist + drift,
+        y: startPoint[1] + 340 + rng() * 260,
+        z: startPoint[2] + Math.sin(ang) * dist,
+        scaleX: sx,
+        scaleY: sy,
+        scaleZ: sz,
+        rotY: rng() * Math.PI * 2,
+        tower: i % 3 === 0,
+      };
+    });
+  }, [frame, fps, palette.cloudSpeedMultiplier, startPoint[0], startPoint[1], startPoint[2]]);
+  const puffGeom = useMemo(() => new THREE.SphereGeometry(1, 18, 14), []);
 
   const cloudMat = useMemo(
     () =>
@@ -290,11 +327,11 @@ function PainterlyClouds({
         transparent: true,
         depthWrite: true,
         uniforms: {
-          uTopColor: { value: new THREE.Color(palette.cloudColor) },
-          uMidColor: { value: new THREE.Color(palette.cloudMidColor) },
-          uShadowColor: { value: new THREE.Color(palette.cloudShadowColor) },
+          uTopColor: { value: new THREE.Color(lighting.cloudTop) },
+          uMidColor: { value: new THREE.Color(lighting.cloudMid) },
+          uShadowColor: { value: new THREE.Color(lighting.cloudShadow) },
           uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
-          uSkyHorizon: { value: new THREE.Color(palette.skyHorizon) },
+          uSkyHorizon: { value: new THREE.Color(lighting.skyHorizon) },
           uOpacityScale: { value: 1.0 },
         },
       }),
@@ -307,14 +344,15 @@ function PainterlyClouds({
       new THREE.ShaderMaterial({
         vertexShader: CLOUD_VERT,
         fragmentShader: CLOUD_FRAG,
+        defines: { INTRO_CLOUD: 1 },
         transparent: true,
         depthWrite: false,
         uniforms: {
-          uTopColor: { value: new THREE.Color(palette.cloudColor) },
-          uMidColor: { value: new THREE.Color(palette.cloudMidColor) },
-          uShadowColor: { value: new THREE.Color(palette.cloudShadowColor) },
+          uTopColor: { value: new THREE.Color(lighting.cloudTop) },
+          uMidColor: { value: new THREE.Color(lighting.cloudMid) },
+          uShadowColor: { value: new THREE.Color(lighting.cloudShadow) },
           uSunDir: { value: new THREE.Vector3(...sunDirection).normalize() },
-          uSkyHorizon: { value: new THREE.Color(palette.skyHorizon) },
+          uSkyHorizon: { value: new THREE.Color(lighting.skyHorizon) },
           uOpacityScale: { value: introCloudOpacity },
         },
       }),
@@ -323,13 +361,14 @@ function PainterlyClouds({
   );
 
   for (const m of [cloudMat, introCloudMat]) {
-    m.uniforms.uTopColor!.value.set(palette.cloudColor);
-    m.uniforms.uMidColor!.value.set(palette.cloudMidColor);
-    m.uniforms.uShadowColor!.value.set(palette.cloudShadowColor);
+    m.uniforms.uTopColor!.value.set(lighting.cloudTop);
+    m.uniforms.uMidColor!.value.set(lighting.cloudMid);
+    m.uniforms.uShadowColor!.value.set(lighting.cloudShadow);
     m.uniforms.uSunDir!.value.set(...sunDirection).normalize();
-    m.uniforms.uSkyHorizon!.value.set(palette.skyHorizon);
+    m.uniforms.uSkyHorizon!.value.set(lighting.skyHorizon);
   }
-  cloudMat.uniforms.uOpacityScale!.value = Math.max(0, 1 - overview * 1.6);
+  const cloudOpacity = Math.max(0, 1 - overview * 1.6);
+  cloudMat.uniforms.uOpacityScale!.value = cloudOpacity;
   introCloudMat.uniforms.uOpacityScale!.value = introCloudOpacity;
 
   useEffect(
@@ -345,24 +384,44 @@ function PainterlyClouds({
 
   return (
     <group>
-      {clouds.map((c) => {
-        const puffs = c.layer === 0 ? CUMULUS_TOWER_PUFFS : CUMULUS_BAND_PUFFS;
-        const rotY = ((c.seed % 360) * Math.PI) / 180;
-        return (
-          <group
-            key={c.id}
-            position={[c.x, c.y, c.z]}
-            rotation={[0, rotY, 0]}
-            scale={[c.scaleX, c.scaleY, c.scaleZ]}
-          >
-            {puffs.map(([px, py, pz, r], i) => (
-              <mesh key={i} position={[px, py, pz]} geometry={puffGeom} material={cloudMat} scale={r} />
-            ))}
-          </group>
-        );
-      })}
+      {cloudOpacity > 0.01 &&
+        clouds.map((c) => {
+          const puffs = c.layer === 0 ? CUMULUS_TOWER_PUFFS : CUMULUS_BAND_PUFFS;
+          const rotY = ((c.seed % 360) * Math.PI) / 180;
+          return (
+            <group
+              key={c.id}
+              position={[c.x, c.y, c.z]}
+              rotation={[0, rotY, 0]}
+              scale={[c.scaleX, c.scaleY, c.scaleZ]}
+            >
+              {puffs.map(([px, py, pz, r], i) => (
+                <mesh key={i} position={[px, py, pz]} geometry={puffGeom} material={cloudMat} scale={r} />
+              ))}
+            </group>
+          );
+        })}
 
-      {introCloudOpacity > 0.02 &&
+      {cloudOpacity > 0.01 &&
+        lowHorizonClouds.map((c) => {
+          const puffs = c.tower ? CUMULUS_TOWER_PUFFS : CUMULUS_BAND_PUFFS;
+          return (
+            <group
+              key={c.id}
+              position={[c.x, c.y, c.z]}
+              rotation={[0, c.rotY, 0]}
+              scale={[c.scaleX, c.scaleY, c.scaleZ]}
+            >
+              {puffs.map(([px, py, pz, r], i) => (
+                <mesh key={i} position={[px, py, pz]} geometry={puffGeom} material={cloudMat} scale={r} />
+              ))}
+            </group>
+          );
+        })}
+
+      {/* Transparent map tiles and the road draw at 1. Composite clouds last,
+          with depth testing still enabled for nearer opaque objects. */}
+      {introCloudOpacity > 0.005 &&
         INTRO_CLOUD_OFFSETS.map((ic, idx) => (
           <group
             key={`intro-cloud-${idx}`}
@@ -371,7 +430,7 @@ function PainterlyClouds({
             scale={[ic.sx, ic.sy, ic.sz]}
           >
             {CUMULUS_BAND_PUFFS.map(([px, py, pz, r], i) => (
-              <mesh key={i} position={[px, py, pz]} geometry={puffGeom} material={introCloudMat} scale={r} />
+              <mesh key={i} position={[px, py, pz]} renderOrder={2} geometry={puffGeom} material={introCloudMat} scale={r} />
             ))}
           </group>
         ))}
@@ -527,6 +586,8 @@ function minDistToDenseSq(dense: ReadonlyArray<{ x: number; z: number }>, x: num
 }
 
 function InstancedSwayingGrass({
+  grassHeight,
+  inShot,
   occupied,
   adapted,
   frame,
@@ -535,6 +596,8 @@ function InstancedSwayingGrass({
   cameraPosition,
   cameraTarget,
 }: {
+  grassHeight?: RoadsidePlan['heights']['carvedAt'];
+  inShot: PaintedEnvironmentProps['inShot'];
   occupied: RoadsidePlan['occupied'];
   adapted: AdaptedPaintedScene;
   frame: number;
@@ -646,10 +709,10 @@ function InstancedSwayingGrass({
           );
           const vergeHeightScale = 0.36 + 0.64 * (vergeFrac * vergeFrac * (3 - 2 * vergeFrac));
 
-          const y = sampleTerrainHeight(terrain, x, z) - 0.12;
+          const y = (grassHeight?.(x, z) ?? sampleTerrainHeight(terrain, x, z)) - 0.12;
           const sRand = hash2D(cx * 3 + k, cz * 17 + k, 9011);
           const scaleXZ = 0.85 + sRand * 0.75;
-          const scaleY = (0.85 + hash2D(cx + k, cz - k, 4123) * 0.85) * vergeHeightScale;
+          const scaleY = (0.85 + hash2D(cx + k, cz - k, 4123) * 0.85) * vergeHeightScale * (inShot(x, z) ? 0.34 : 1);
           const rotY = hash2D(cx - k, cz + k * 2, 1187) * Math.PI * 2;
 
           dummy.position.set(x, y, z);
@@ -664,7 +727,7 @@ function InstancedSwayingGrass({
 
     mesh.count = count;
     mesh.instanceMatrix.needsUpdate = true;
-  }, [adapted.nearTerrain, denseRoute, focusXZ, skipGrass, occupied]);
+  }, [adapted.nearTerrain, denseRoute, focusXZ, skipGrass, occupied, inShot, grassHeight]);
 
   useEffect(
     () => () => {
@@ -1187,6 +1250,7 @@ function InstancedPainterlyTrees({
 // ───────────────────────── 整合元件 ─────────────────────────
 
 interface PaintedEnvironmentProps {
+  grassHeight?: RoadsidePlan['heights']['carvedAt'];
   occupied: RoadsidePlan['occupied'];
   inShot: (x: number, z: number) => boolean;
   adapted: AdaptedPaintedScene;
@@ -1198,11 +1262,13 @@ interface PaintedEnvironmentProps {
   cameraTarget: [number, number, number];
   introCloudOpacity: number;
   overview?: number;
+  closing?: boolean;
   /** 沒有真實地圖資料時才隨機種樹；有地圖時樹由地圖圖層依綠地種 */
   randomTrees?: boolean;
 }
 
 export function PaintedEnvironment({
+  grassHeight,
   occupied,
   inShot,
   adapted,
@@ -1215,8 +1281,15 @@ export function PaintedEnvironment({
   introCloudOpacity,
   overview = 0,
   randomTrees = true,
+  closing = false,
 }: PaintedEnvironmentProps) {
   const startPt = adapted.route[0]!;
+  const endPt = adapted.route[adapted.route.length - 1]!;
+  // Any route climbing into the closing pull-out can intersect or look down through
+  // low cumulus shells before overview zoom starts. Fade opaque clouds cleanly as it rises.
+  const cloudFade = closing
+    ? THREE.MathUtils.smoothstep(cameraPosition[1] - endPt.y, 80, 280)
+    : 0;
   return (
     <group>
       <SkyDome
@@ -1233,17 +1306,21 @@ export function PaintedEnvironment({
         sunDirection={sunDirection}
         startPoint={[startPt.x, startPt.y, startPt.z]}
         introCloudOpacity={introCloudOpacity}
-        overview={overview}
+        overview={Math.max(overview, cloudFade)}
       />
-      <InstancedSwayingGrass
-        occupied={occupied}
-        adapted={adapted}
-        frame={frame}
-        fps={fps}
-        weather={weather}
-        cameraPosition={cameraPosition}
-        cameraTarget={cameraTarget}
-      />
+      {randomTrees && (
+        <InstancedSwayingGrass
+          grassHeight={grassHeight}
+          inShot={inShot}
+          occupied={occupied}
+          adapted={adapted}
+          frame={frame}
+          fps={fps}
+          weather={weather}
+          cameraPosition={cameraPosition}
+          cameraTarget={cameraTarget}
+        />
+      )}
       {randomTrees && (
         <InstancedPainterlyTrees
           occupied={occupied}

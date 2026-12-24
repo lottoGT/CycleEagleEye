@@ -1,8 +1,8 @@
 /**
  * 台灣騎乘路線經典地標素材（4 種，手繪水彩動畫風、無粗黑描邊、絕無任何品牌商標或字樣）：
  * 1. HighestConvenienceStore（最高小七・清境：海拔 ~2050m 山區風格超商，橘綠紅三色帶暗示，絕無商標/文字/數字 7）
- * 2. WulingMonument（武嶺：路邊石碑＋石砌基座木頭觀景平台與階梯）
- * 3. GeographicCenterMonument（台灣地理中心碑：埔里虎頭山下白色雙弧翼半開百合花碑＋赭色碑座＋頂端雙圓環）
+ * 2. WulingMonument（武嶺：紅瓦雙柱牌樓、觀景平台與望遠鏡）
+ * 3. GeographicCenterMonument（台灣地理中心碑：埔里虎頭山下直立巨岩與金色直書碑文）
  * 4. TropicOfCancerMarker（北回歸線標誌：嘉義水上白色漸縮方尖標誌塔＋塔頂三環天球座標儀）
  *
  * 座標慣例：原點在底面中心 (0, 0, 0)，+Y 向上，正面朝 +Z。
@@ -12,11 +12,16 @@ import * as THREE from 'three';
 import type { AssetRenderProps } from '../types.js';
 import {
   createPainterlyMaterial,
+  getGeoCenterTextTexture,
+  getHerringboneBrickTexture,
+  getRockMonolithTexture,
   getRoofRibTexture,
   getStoneTexture,
   getStuccoTexture,
   getWindowTexture,
   getWoodPlankTexture,
+  getWulingFriezeTexture,
+  getWulingPlaqueTexture,
 } from './buildingMaterials.js';
 import { BeveledBlock, GableRoof, SoftGroundShadow } from './buildingPrimitives.js';
 
@@ -161,313 +166,349 @@ export function HighestConvenienceStore({ seed }: AssetRenderProps) {
   );
 }
 
-// ───────────────────────── 2. 武嶺（路邊石碑＋木頭觀景平台） ─────────────────────────
+// ───────────────────────── 2. 武嶺牌樓（仿實景：粉紅磚色雙柱、紅色筒瓦頂、大理石武嶺面板、磚鋪平台與投幣望遠鏡） ─────────────────────────
 
 export function WulingMonument({ seed }: AssetRenderProps) {
-  // 雕塑化天然高山岩石碑體（微梯形＋圓潤斜頂，呈現武嶺石碑剪影）
-  const steleGeom = useMemo(() => {
-    const s = new THREE.Shape();
-    s.moveTo(-0.88, 0);
-    s.lineTo(0.88, 0);
-    s.lineTo(0.76, 1.85);
-    s.quadraticCurveTo(0.72, 2.38, 0.2, 2.48);
-    s.quadraticCurveTo(-0.35, 2.55, -0.78, 2.22);
-    s.lineTo(-0.88, 0);
-    const g = new THREE.ExtrudeGeometry(s, {
-      depth: 0.44,
-      bevelEnabled: true,
-      bevelSegments: 2,
-      bevelSize: 0.08,
-      bevelThickness: 0.08,
-    });
-    g.translate(0, 0, -0.22);
-    g.computeVertexNormals();
-    return g;
-  }, []);
-
-  useEffect(() => () => steleGeom.dispose(), [steleGeom]);
-
   const mats = useMemo(() => {
-    const stoneTex = getStoneTexture('#dad7ce', '#a8a59b', seed);
-    const darkStoneTex = getStoneTexture('#9ea39d', '#757b75', seed + 7);
-    const woodTex = getWoodPlankTexture('#cb9563', '#94643b', seed);
-    const railWoodTex = getWoodPlankTexture('#a67247', '#784d2c', seed + 3);
+    const brickTex = getHerringboneBrickTexture('#c9b2a4', '#b99f90', '#8d7d74', 5, 3);
+    const plinthTex = getStoneTexture('#cfd1cc', '#9da19b', seed);
+    const plaqueTex = getWulingPlaqueTexture();
+    const friezeTex = getWulingFriezeTexture();
     return {
-      stoneWall: createPainterlyMaterial('#9ea39d', { map: darkStoneTex }),
-      granite: createPainterlyMaterial('#dad7ce', { map: stoneTex }),
-      plaqueAccent: createPainterlyMaterial('#c84c3c'),
-      plaqueSub: createPainterlyMaterial('#5a5f5d'),
-      woodDeck: createPainterlyMaterial('#cb9563', { map: woodTex }),
-      woodRail: createPainterlyMaterial('#a67247', { map: railWoodTex }),
-      roof: createPainterlyMaterial('#627782'),
-      bushA: createPainterlyMaterial('#4f8a52'),
-      bushB: createPainterlyMaterial('#6ea35a'),
-      ground: createPainterlyMaterial('#c2c1b7'),
+      terrace: createPainterlyMaterial('#c9b2a4', { map: brickTex }),
+      plinth: createPainterlyMaterial('#cfd1cc', { map: plinthTex }),
+      plinthTop: createPainterlyMaterial('#dde0dc'),
+      column: createPainterlyMaterial('#b8716b'),
+      columnRing: createPainterlyMaterial('#a05d58'),
+      marbleSide: createPainterlyMaterial('#dfe3e4'),
+      plaqueFace: createPainterlyMaterial('#ffffff', { map: plaqueTex }),
+      friezeFace: createPainterlyMaterial('#ffffff', { map: friezeTex }),
+      tileRed: createPainterlyMaterial('#b73c2d'),
+      tileBright: createPainterlyMaterial('#cf4f3d'),
+      tileDark: createPainterlyMaterial('#8b2b20'),
+      eaveGreen: createPainterlyMaterial('#428b52'),
+      eaveWhite: createPainterlyMaterial('#eef2ec'),
+      eaveAccent: createPainterlyMaterial('#d95240'),
+      railWood: createPainterlyMaterial('#8c969d'),
+      railDark: createPainterlyMaterial('#6f7980'),
+      scopePost: createPainterlyMaterial('#313c43'),
+      scopeMetal: createPainterlyMaterial('#c8d0d6'),
+      scopeLens: createPainterlyMaterial('#1f2830'),
     };
   }, [seed]);
   useDisposeMaterials(mats);
 
+  // 11 根凸出圓筒瓦（中央段較高、左右兩翼階梯略降）
+  const centerTiles = [-1.04, -0.52, 0, 0.52, 1.04];
+  const wingTiles = [-2.48, -2.02, -1.56, 1.56, 2.02, 2.48];
+
   return (
     <group>
-      <SoftGroundShadow width={10.0} depth={6.4} />
+      <SoftGroundShadow width={9.4} depth={5.8} />
 
-      {/* 整體碎石路邊台基 */}
-      <BeveledBlock size={[9.2, 0.2, 5.6]} position={[0, 0.1, 0]} bevel={0.05} material={mats.ground} />
+      {/* 人字形磚鋪觀景平台 */}
+      <BeveledBlock size={[8.8, 0.22, 5.2]} position={[0, 0.11, 0]} bevel={0.04} material={mats.terrace} />
 
-      {/* 左側主角：武嶺天然石碑與雙層石砌基座 */}
-      <group position={[-2.45, 0.2, 0.65]}>
-        <BeveledBlock size={[2.7, 0.34, 1.85]} position={[0, 0.17, 0]} bevel={0.05} material={mats.stoneWall} />
-        <BeveledBlock size={[2.15, 0.32, 1.35]} position={[0, 0.5, 0]} bevel={0.05} material={mats.stoneWall} />
-        {/* 石碑主體 */}
-        <mesh position={[0, 0.66, 0]} geometry={steleGeom} material={mats.granite} />
-        {/* 抽象紅赭色碑面橫條與直條（暗示「武嶺」碑文排版，無任何字樣） */}
-        <BeveledBlock size={[0.92, 0.28, 0.06]} position={[0, 2.38, 0.3]} bevel={0.02} material={mats.plaqueAccent} />
-        <BeveledBlock size={[0.22, 0.92, 0.05]} position={[-0.22, 1.58, 0.3]} bevel={0.02} material={mats.plaqueSub} />
-        <BeveledBlock size={[0.18, 0.78, 0.05]} position={[0.18, 1.56, 0.3]} bevel={0.02} material={mats.plaqueSub} />
-      </group>
+      {/* 灰白長方形石座（底座＋上緣收邊） */}
+      <group position={[-0.35, 0.22, 0.25]} scale={[1.12, 1, 1]}>
+        <BeveledBlock size={[3.55, 0.68, 1.38]} position={[0, 0.34, 0]} bevel={0.06} material={mats.plinth} />
+        <BeveledBlock size={[3.68, 0.14, 1.48]} position={[0, 0.72, 0]} bevel={0.04} material={mats.plinthTop} />
 
-      {/* 右側：停車場旁石基木頭觀景平台（武嶺亭平台意象） */}
-      <group position={[1.7, 0.2, -0.35]}>
-        {/* 高山擋土石板基座 */}
-        <BeveledBlock size={[5.1, 1.45, 4.1]} position={[0, 0.725, -0.15]} bevel={0.07} material={mats.stoneWall} />
-        {/* 寬敞木棧板觀景平台甲板 */}
-        <BeveledBlock size={[5.4, 0.2, 4.4]} position={[0, 1.54, -0.15]} bevel={0.04} material={mats.woodDeck} />
-
-        {/* 正面左側上台木階梯 */}
-        {[0, 1, 2, 3, 4].map((step) => (
-          <BeveledBlock
-            key={step}
-            size={[1.45, 0.28, 0.38]}
-            position={[-1.55, 0.14 + step * 0.29, 2.75 - step * 0.26]}
-            bevel={0.03}
-            material={mats.woodDeck}
-          />
-        ))}
-
-        {/* 三面與前側右半部木製觀景護欄（立柱＋上下木扶手） */}
-        {/* 背後長護欄 */}
-        <mesh position={[0, 2.44, -2.2]} material={mats.woodRail}>
-          <boxGeometry args={[5.2, 0.1, 0.12]} />
-        </mesh>
-        <mesh position={[0, 2.02, -2.2]} material={mats.woodRail}>
-          <boxGeometry args={[5.2, 0.07, 0.08]} />
-        </mesh>
-        {[-2.52, -1.26, 0, 1.26, 2.52].map((rx, i) => (
-          <mesh key={i} position={[rx, 2.04, -2.2]} material={mats.woodRail}>
-            <boxGeometry args={[0.11, 0.92, 0.11]} />
-          </mesh>
-        ))}
-
-        {/* 右側護欄 */}
-        <mesh position={[2.55, 2.44, -0.15]} material={mats.woodRail}>
-          <boxGeometry args={[0.12, 0.1, 4.2]} />
-        </mesh>
-        <mesh position={[2.55, 2.02, -0.15]} material={mats.woodRail}>
-          <boxGeometry args={[0.08, 0.07, 4.2]} />
-        </mesh>
-        {[-1.1, 0.4, 1.9].map((rz, i) => (
-          <mesh key={i} position={[2.55, 2.04, rz]} material={mats.woodRail}>
-            <boxGeometry args={[0.11, 0.92, 0.11]} />
-          </mesh>
-        ))}
-
-        {/* 左側護欄 */}
-        <mesh position={[-2.55, 2.44, -0.4]} material={mats.woodRail}>
-          <boxGeometry args={[0.12, 0.1, 3.7]} />
-        </mesh>
-        <mesh position={[-2.55, 2.02, -0.4]} material={mats.woodRail}>
-          <boxGeometry args={[0.08, 0.07, 3.7]} />
-        </mesh>
-        {[-1.1, 0.4, 1.4].map((rz, i) => (
-          <mesh key={i} position={[-2.55, 2.04, rz]} material={mats.woodRail}>
-            <boxGeometry args={[0.11, 0.92, 0.11]} />
-          </mesh>
-        ))}
-
-        {/* 前側右半護欄（避開階梯入口） */}
-        <mesh position={[0.92, 2.44, 1.9]} material={mats.woodRail}>
-          <boxGeometry args={[3.35, 0.1, 0.12]} />
-        </mesh>
-        <mesh position={[0.92, 2.02, 1.9]} material={mats.woodRail}>
-          <boxGeometry args={[3.35, 0.07, 0.08]} />
-        </mesh>
-        {[-0.65, 0.95].map((rx, i) => (
-          <mesh key={i} position={[rx, 2.04, 1.9]} material={mats.woodRail}>
-            <boxGeometry args={[0.11, 0.92, 0.11]} />
-          </mesh>
-        ))}
-
-        {/* 觀景台一角簡潔山岳涼亭棚頂（武嶺亭意象，高約 4.2m） */}
-        <group position={[1.1, 1.64, -0.7]}>
-          {([
-            [-1.1, -1.0],
-            [1.1, -1.0],
-            [-1.1, 1.0],
-            [1.1, 1.0],
-          ] as const).map(([px, pz], i) => (
-            <mesh key={i} position={[px, 1.02, pz]} material={mats.woodRail}>
-              <cylinderGeometry args={[0.085, 0.095, 2.05, 8]} />
+        {/* 兩根粉紅磚色圓柱 */}
+        {([-1.28, 1.28] as const).map((px, i) => (
+          <group key={i} position={[px, 0.78, 0]}>
+            <mesh position={[0, 0.08, 0]} material={mats.columnRing}>
+              <cylinderGeometry args={[0.30, 0.33, 0.16, 12]} />
             </mesh>
-          ))}
-          <BeveledBlock size={[2.75, 0.16, 2.55]} position={[0, 2.1, 0]} bevel={0.04} material={mats.roof} />
-          <mesh position={[0, 2.42, 0]} rotation={[0, Math.PI / 4, 0]} material={mats.roof}>
-            <coneGeometry args={[1.95, 0.56, 4]} />
+            <mesh position={[0, 1.58, 0]} material={mats.column}>
+              <cylinderGeometry args={[0.25, 0.27, 3.05, 12]} />
+            </mesh>
+            <mesh position={[0, 3.06, 0]} material={mats.columnRing}>
+              <cylinderGeometry args={[0.31, 0.27, 0.16, 12]} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* 柱間大理石白面板（正反面皆為正向不鏡像「武嶺／標高3275公尺」） */}
+        <BeveledBlock size={[2.22, 1.48, 0.24]} position={[0, 2.32, 0]} bevel={0.03} material={mats.marbleSide} />
+        <mesh position={[0, 2.32, 0.13]} material={mats.plaqueFace}>
+          <planeGeometry args={[2.18, 1.42]} />
+        </mesh>
+        <mesh position={[0, 2.32, -0.13]} rotation={[0, Math.PI, 0]} material={mats.plaqueFace}>
+          <planeGeometry args={[2.18, 1.42]} />
+        </mesh>
+
+        {/* 上下藍、黃、紅、綠菱形彩繪飾帶 */}
+        {[3.22, 1.42].map((fy, fi) => (
+          <group key={fi} position={[0, fy, 0]}>
+            <BeveledBlock size={[2.24, 0.32, 0.28]} bevel={0.02} material={mats.tileDark} />
+            <mesh position={[0, 0, 0.15]} material={mats.friezeFace}>
+              <planeGeometry args={[2.2, 0.3]} />
+            </mesh>
+            <mesh position={[0, 0, -0.15]} rotation={[0, Math.PI, 0]} material={mats.friezeFace}>
+              <planeGeometry args={[2.2, 0.3]} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* 屋簷下橫樑與兩側綠白彩繪木雕斜撐 */}
+        <BeveledBlock size={[4.85, 0.24, 0.44]} position={[0, 3.82, 0]} bevel={0.04} material={mats.columnRing} />
+        {([-1, 1] as const).map((side) => (
+          <group key={side} position={[side * 1.88, 3.44, 0]}>
+            {/* 綠色上底與白色雲紋雕刻斜撐 */}
+            <mesh position={[0, 0.12, 0]} rotation={[0, 0, side * 0.36]} material={mats.eaveGreen}>
+              <boxGeometry args={[1.18, 0.24, 0.36]} />
+            </mesh>
+            <mesh position={[-side * 0.12, -0.02, 0.02]} rotation={[0, 0, side * 0.42]} material={mats.eaveWhite}>
+              <boxGeometry args={[0.92, 0.22, 0.38]} />
+            </mesh>
+            <mesh position={[side * 0.16, 0.06, 0.21]} material={mats.eaveAccent}>
+              <sphereGeometry args={[0.11, 8, 7]} />
+            </mesh>
+          </group>
+        ))}
+
+        {/* 紅色筒瓦雙坡屋頂：中央主頂較高、左右翼略降 */}
+        {/* 中央高脊屋頂 */}
+        <group position={[0, 4.18, 0]}>
+          {/* 前後斜屋面底板 */}
+          <mesh position={[0, 0.02, 0.44]} rotation={[0.46, 0, 0]} material={mats.tileDark}>
+            <boxGeometry args={[2.76, 0.14, 1.18]} />
           </mesh>
+          <mesh position={[0, 0.02, -0.44]} rotation={[-0.46, 0, 0]} material={mats.tileDark}>
+            <boxGeometry args={[2.76, 0.14, 1.18]} />
+          </mesh>
+          {/* 中央屋脊 */}
+          <BeveledBlock size={[2.78, 0.26, 0.32]} position={[0, 0.32, 0]} bevel={0.04} material={mats.tileRed} />
+          {/* 一根根凸出的紅色圓筒瓦＋瓦當端頭（前後兩坡） */}
+          {centerTiles.map((tx, ti) => (
+            <group key={ti} position={[tx, 0, 0]}>
+              <mesh position={[0, 0.08, 0.48]} rotation={[Math.PI / 2 + 0.46, 0, 0]} material={ti % 2 === 0 ? mats.tileBright : mats.tileRed}>
+                <cylinderGeometry args={[0.105, 0.115, 1.24, 8]} />
+              </mesh>
+              <mesh position={[0, -0.17, 1.02]} rotation={[Math.PI / 2 + 0.46, 0, 0]} material={mats.tileDark}>
+                <cylinderGeometry args={[0.12, 0.12, 0.08, 8]} />
+              </mesh>
+              <mesh position={[0, 0.08, -0.48]} rotation={[Math.PI / 2 - 0.46, 0, 0]} material={ti % 2 === 0 ? mats.tileBright : mats.tileRed}>
+                <cylinderGeometry args={[0.105, 0.115, 1.24, 8]} />
+              </mesh>
+              <mesh position={[0, -0.17, -1.02]} rotation={[Math.PI / 2 - 0.46, 0, 0]} material={mats.tileDark}>
+                <cylinderGeometry args={[0.12, 0.12, 0.08, 8]} />
+              </mesh>
+            </group>
+          ))}
         </group>
 
-        {/* 平台上木長椅 */}
-        <BeveledBlock size={[1.35, 0.36, 0.42]} position={[-1.4, 1.82, -1.45]} bevel={0.04} material={mats.woodRail} />
+        {/* 左右略低側翼屋頂與凸出筒瓦 */}
+        {([-1, 1] as const).map((side) => (
+          <group key={side} position={[side * 1.98, 3.96, 0]}>
+            <mesh position={[0, 0.02, 0.40]} rotation={[0.44, 0, 0]} material={mats.tileDark}>
+              <boxGeometry args={[1.42, 0.14, 1.08]} />
+            </mesh>
+            <mesh position={[0, 0.02, -0.40]} rotation={[-0.44, 0, 0]} material={mats.tileDark}>
+              <boxGeometry args={[1.42, 0.14, 1.08]} />
+            </mesh>
+            <BeveledBlock size={[1.46, 0.22, 0.28]} position={[0, 0.28, 0]} bevel={0.04} material={mats.tileRed} />
+          </group>
+        ))}
+        {wingTiles.map((tx, ti) => (
+          <group key={ti} position={[tx, 3.96, 0]}>
+            <mesh position={[0, 0.07, 0.44]} rotation={[Math.PI / 2 + 0.44, 0, 0]} material={mats.tileBright}>
+              <cylinderGeometry args={[0.10, 0.11, 1.12, 8]} />
+            </mesh>
+            <mesh position={[0, -0.15, 0.94]} rotation={[Math.PI / 2 + 0.44, 0, 0]} material={mats.tileDark}>
+              <cylinderGeometry args={[0.115, 0.115, 0.08, 8]} />
+            </mesh>
+            <mesh position={[0, 0.07, -0.44]} rotation={[Math.PI / 2 - 0.44, 0, 0]} material={mats.tileBright}>
+              <cylinderGeometry args={[0.10, 0.11, 1.12, 8]} />
+            </mesh>
+            <mesh position={[0, -0.15, -0.94]} rotation={[Math.PI / 2 - 0.44, 0, 0]} material={mats.tileDark}>
+              <cylinderGeometry args={[0.115, 0.115, 0.08, 8]} />
+            </mesh>
+          </group>
+        ))}
       </group>
 
-      {/* 周邊點綴高山箭竹與岩塊 */}
-      {[
-        [-4.05, 0.35, -1.15, 0.42, true],
-        [-3.55, 0.28, -1.65, 0.34, false],
-        [-1.35, 0.25, -1.7, 0.38, true],
-        [4.15, 0.26, 1.75, 0.36, false],
-      ].map(([x, y, z, r, alt], i) => (
-        <mesh
-          key={i}
-          position={[x as number, y as number, z as number]}
-          scale={[1.2, 0.72, 1.1]}
-          material={alt ? mats.bushA : mats.bushB}
-        >
-          <sphereGeometry args={[r as number, 9, 8]} />
+      {/* 後側灰色木欄杆（呼應武嶺觀景平台背景欄杆） */}
+      <group position={[0, 0.22, -2.28]}>
+        <mesh position={[0, 0.94, 0]} material={mats.railWood}>
+          <boxGeometry args={[8.5, 0.11, 0.12]} />
         </mesh>
-      ))}
+        <mesh position={[0, 0.54, 0]} material={mats.railWood}>
+          <boxGeometry args={[8.5, 0.08, 0.09]} />
+        </mesh>
+        {[-4.1, -2.75, -1.38, 0, 1.38, 2.75, 4.1].map((rx, i) => (
+          <mesh key={i} position={[rx, 0.54, 0]} material={mats.railDark}>
+            <boxGeometry args={[0.12, 1.06, 0.12]} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* 右側投幣式景觀望遠鏡（直立黑灰基柱＋雙筒金屬望遠鏡頭） */}
+      <group position={[3.22, 0.22, -0.35]}>
+        <mesh position={[0, 0.06, 0]} material={mats.scopePost}>
+          <cylinderGeometry args={[0.24, 0.28, 0.12, 10]} />
+        </mesh>
+        <mesh position={[0, 0.82, 0]} material={mats.scopePost}>
+          <boxGeometry args={[0.20, 1.48, 0.22]} />
+        </mesh>
+        {/* 投幣機盒與轉軸 */}
+        <mesh position={[0, 1.18, 0.12]} material={mats.scopeMetal}>
+          <boxGeometry args={[0.16, 0.28, 0.06]} />
+        </mesh>
+        <mesh position={[0, 1.62, 0]} material={mats.scopeMetal}>
+          <cylinderGeometry args={[0.07, 0.09, 0.20, 8]} />
+        </mesh>
+        {/* 雙筒望遠鏡本體（朝向遠山與觀景方向） */}
+        <group position={[0, 1.78, 0]} rotation={[0.08, 0.18, 0]}>
+          <BeveledBlock size={[0.56, 0.26, 0.44]} bevel={0.05} material={mats.scopeMetal} />
+          <mesh position={[-0.14, 0, 0.24]} rotation={[Math.PI / 2, 0, 0]} material={mats.scopeLens}>
+            <cylinderGeometry args={[0.09, 0.09, 0.14, 10]} />
+          </mesh>
+          <mesh position={[0.14, 0, 0.24]} rotation={[Math.PI / 2, 0, 0]} material={mats.scopeLens}>
+            <cylinderGeometry args={[0.09, 0.09, 0.14, 10]} />
+          </mesh>
+          {/* 保護外框 */}
+          <mesh position={[0, 0.15, 0]} material={mats.scopePost}>
+            <boxGeometry args={[0.60, 0.05, 0.34]} />
+          </mesh>
+        </group>
+      </group>
     </group>
   );
 }
 
-// ───────────────────────── 3. 台灣地理中心碑（南投埔里虎頭山下） ─────────────────────────
+// ───────────────────────── 3. 台灣地理中心碑（仿實景：直立尖頂大灰岩＋金色直書「台灣地理中心」＋左右圓石＋紅磚鋪面） ─────────────────────────
 
-/** 建立單片向外優雅彎展的白色百合花瓣弧形牆幾何（side = -1 左翼 / +1 右翼） */
-function createLilyWingGeometry(side: -1 | 1): THREE.ExtrudeGeometry {
+/** 建立直立、頂端偏尖的天然巨石主體幾何（仿 geographic-center.jpg 輪廓） */
+function createGeoCenterBoulderGeometry(): THREE.ExtrudeGeometry {
   const s = new THREE.Shape();
-  // 在 XY 平面繪製單側半開百合花瓣的立面剪影（從底部細腰往中上優雅張開，頂部向內微收尖）
-  s.moveTo(side * 0.52, 0);
-  s.lineTo(side * 1.15, 0);
-  s.bezierCurveTo(side * 1.95, 1.65, side * 2.48, 3.8, side * 2.18, 5.55);
-  s.quadraticCurveTo(side * 1.95, 6.22, side * 1.38, 6.38);
-  s.bezierCurveTo(side * 1.48, 4.75, side * 1.18, 2.45, side * 0.52, 0);
+  s.moveTo(-0.96, 0);
+  s.lineTo(0.88, 0);
+  s.quadraticCurveTo(1.18, 1.35, 1.05, 2.75);
+  s.lineTo(0.91, 3.76);
+  s.lineTo(0.55, 4.38);
+  s.lineTo(-0.22, 3.96);
+  s.quadraticCurveTo(-0.88, 3.55, -1.16, 2.55);
+  s.quadraticCurveTo(-1.28, 1.25, -0.96, 0);
   s.closePath();
 
   const geom = new THREE.ExtrudeGeometry(s, {
-    depth: 0.42,
+    depth: 1.02,
     bevelEnabled: true,
-    bevelSegments: 2,
-    bevelSize: 0.06,
-    bevelThickness: 0.06,
-    curveSegments: 16,
+    bevelSegments: 3,
+    bevelSize: 0.22,
+    bevelThickness: 0.24,
+    curveSegments: 12,
   });
-  geom.translate(0, 0, -0.21);
+  geom.translate(0, 0, -0.51);
+  // ExtrudeGeometry 的預設 UV 是公尺座標，超出 0..1 會把岩紋拉成純色。
+  const { position, uv } = geom.attributes;
+  for (let i = 0; i < position!.count; i++) {
+    uv!.setXY(i, (position!.getX(i) + 1.5) / 3, (position!.getY(i) + 0.25) / 5);
+  }
   geom.computeVertexNormals();
   return geom;
 }
 
 export function GeographicCenterMonument({ seed }: AssetRenderProps) {
-  const { leftWing, rightWing } = useMemo(
-    () => ({
-      leftWing: createLilyWingGeometry(-1),
-      rightWing: createLilyWingGeometry(1),
-    }),
-    [],
-  );
-
-  useEffect(
-    () => () => {
-      leftWing.dispose();
-      rightWing.dispose();
-    },
-    [leftWing, rightWing],
-  );
+  const monolithGeom = useMemo(() => createGeoCenterBoulderGeometry(), []);
+  useEffect(() => () => monolithGeom.dispose(), [monolithGeom]);
 
   const mats = useMemo(() => {
-    const whiteTex = getStuccoTexture('#f7f6f1', '#dfe2e4', seed);
-    const stoneTex = getStoneTexture('#c7bfb2', '#9c9283', seed);
+    const brickTex = getHerringboneBrickTexture('#b95c48', '#a44d3b', '#7b4b3f', 4, 3);
+    const rockTex = getRockMonolithTexture(seed);
+    const textTex = getGeoCenterTextTexture();
     return {
-      plaza: createPainterlyMaterial('#cfc7ba', { map: stoneTex }),
-      plazaStep: createPainterlyMaterial('#b57c63'),
-      whiteWall: createPainterlyMaterial('#faf9f5', { map: whiteTex }),
-      ochreTablet: createPainterlyMaterial('#9e4e3a'),
-      goldTrim: createPainterlyMaterial('#e5b955'),
-      steel: createPainterlyMaterial('#d5dfe5'),
-      shrubA: createPainterlyMaterial('#4f8f4b'),
-      shrubB: createPainterlyMaterial('#6ea954'),
+      plaza: createPainterlyMaterial('#b95c48', { map: brickTex }),
+      monolith: createPainterlyMaterial('#e8e5e0', { map: rockTex }),
+      leftBoulder: createPainterlyMaterial('#767871'),
+      rightBoulder: createPainterlyMaterial('#9d9684'),
+      textOverlay: new THREE.MeshBasicMaterial({
+        map: textTex,
+        transparent: true,
+        depthWrite: false,
+      }),
+      whiteRail: createPainterlyMaterial('#efeee8'),
+      railTrim: createPainterlyMaterial('#cfd4d6'),
+      trunk: createPainterlyMaterial('#694b36'),
+      leafA: createPainterlyMaterial('#4b8f42'),
+      leafB: createPainterlyMaterial('#63a948'),
+      leafC: createPainterlyMaterial('#3c7b3a'),
     };
   }, [seed]);
   useDisposeMaterials(mats);
 
   return (
     <group>
-      <SoftGroundShadow width={6.4} depth={5.0} />
+      <SoftGroundShadow width={6.8} depth={5.2} />
 
-      {/* 三階圓形暖石廣場基座與正面台階 */}
-      <mesh position={[0, 0.14, 0]} material={mats.plaza}>
-        <cylinderGeometry args={[2.75, 2.9, 0.28, 24]} />
+      {/* 紅磚鋪面廣場 */}
+      <BeveledBlock size={[6.4, 0.18, 4.6]} position={[0, 0.09, 0.1]} bevel={0.04} material={mats.plaza} />
+
+      {/* 中央主角：直立尖頂大灰岩（高約 4.5 m）＋正面金色直書「台灣地理中心」（正向無鏡像） */}
+      <group position={[0, 0.16, 0.25]}>
+        <mesh geometry={monolithGeom} material={mats.monolith} />
+        {/* 金色直書貼於岩面正前方（+Z，無小字落款） */}
+        <mesh position={[-0.08, 2.35, 0.77]} material={mats.textOverlay}>
+          <planeGeometry args={[1.05, 2.65]} />
+        </mesh>
+      </group>
+
+      {/* 左側較矮的深灰圓石 */}
+      <mesh position={[-1.68, 0.82, 0.35]} scale={[1.18, 0.82, 0.94]} rotation={[0.08, 0.3, -0.08]} material={mats.leftBoulder}>
+        <dodecahedronGeometry args={[0.88, 1]} />
       </mesh>
-      <mesh position={[0, 0.4, 0]} material={mats.plazaStep}>
-        <cylinderGeometry args={[2.25, 2.38, 0.26, 24]} />
+
+      {/* 右側較矮的暖灰圓石 */}
+      <mesh position={[1.76, 0.92, 0.42]} scale={[1.15, 0.95, 0.98]} rotation={[-0.05, -0.25, 0.06]} material={mats.rightBoulder}>
+        <dodecahedronGeometry args={[0.96, 1]} />
       </mesh>
-      <mesh position={[0, 0.64, 0]} material={mats.plaza}>
-        <cylinderGeometry args={[1.78, 1.88, 0.22, 24]} />
-      </mesh>
-      {/* 正面登碑石階 */}
-      {[0, 1, 2].map((i) => (
-        <BeveledBlock
-          key={i}
-          size={[1.65, 0.18, 0.45]}
-          position={[0, 0.09 + i * 0.22, 2.55 - i * 0.34]}
-          bevel={0.03}
-          material={mats.plaza}
-        />
+
+      {/* 兩側與後方白色矮欄杆 */}
+      <group position={[0, 0.18, -1.15]}>
+        {/* 左段白欄 */}
+        <BeveledBlock size={[1.85, 0.56, 0.22]} position={[-2.15, 0.28, 0.4]} bevel={0.03} material={mats.whiteRail} />
+        <mesh position={[-2.15, 0.82, 0.4]} material={mats.railTrim}>
+          <boxGeometry args={[1.85, 0.07, 0.07]} />
+        </mesh>
+        {/* 右段白欄 */}
+        <BeveledBlock size={[1.85, 0.56, 0.22]} position={[2.15, 0.28, 0.4]} bevel={0.03} material={mats.whiteRail} />
+        <mesh position={[2.15, 0.82, 0.4]} material={mats.railTrim}>
+          <boxGeometry args={[1.85, 0.07, 0.07]} />
+        </mesh>
+        {[-2.95, -1.35, 1.35, 2.95].map((rx, i) => (
+          <mesh key={i} position={[rx, 0.64, 0.4]} material={mats.whiteRail}>
+            <boxGeometry args={[0.1, 0.68, 0.1]} />
+          </mesh>
+        ))}
+      </group>
+
+      {/* 後方低多邊形綠樹與灌木（呼應實景後方濃密綠蔭） */}
+      {([
+        [-2.05, -1.45, 1.05],
+        [1.95, -1.52, 0.96],
+      ] as const).map(([tx, tz, sc], i) => (
+        <group key={i} position={[tx, 0.18, tz]} scale={sc}>
+          <mesh position={[0, 1.55, 0]} material={mats.trunk}>
+            <cylinderGeometry args={[0.14, 0.22, 3.1, 7]} />
+          </mesh>
+          <mesh position={[0, 3.45, 0]} scale={[1.15, 0.88, 1.1]} material={i === 0 ? mats.leafA : mats.leafB}>
+            <sphereGeometry args={[1.25, 10, 8]} />
+          </mesh>
+          <mesh position={[0.72, 3.15, 0.35]} material={mats.leafB}>
+            <sphereGeometry args={[0.88, 9, 7]} />
+          </mesh>
+          <mesh position={[-0.68, 3.05, -0.28]} material={mats.leafC}>
+            <sphereGeometry args={[0.86, 9, 7]} />
+          </mesh>
+        </group>
       ))}
-
-      {/* 兩片向外環抱的白色弧形牆（半開百合花意象，微微前傾環抱） */}
-      <group position={[0, 0.72, -0.05]}>
-        <mesh rotation={[0, 0.28, 0]} geometry={leftWing} material={mats.whiteWall} />
-        <mesh rotation={[0, -0.28, 0]} geometry={rightWing} material={mats.whiteWall} />
-      </group>
-
-      {/* 中央赭色屏牌碑座（無字，以柔和金色細條呈現題字位置感） */}
-      <group position={[0, 0.72, 0.06]}>
-        <BeveledBlock size={[1.45, 0.42, 0.78]} position={[0, 0.21, 0]} bevel={0.05} material={mats.plaza} />
-        <BeveledBlock size={[1.18, 3.25, 0.44]} position={[0, 2.02, 0]} bevel={0.06} material={mats.ochreTablet} />
-        {/* 正面金色幾何裝飾帶（非文字） */}
-        <mesh position={[0, 2.35, 0.23]} material={mats.goldTrim}>
-          <boxGeometry args={[0.32, 1.35, 0.03]} />
+      {/* 後方矮綠籬灌木 */}
+      {[-1.2, 0.95, 2.45].map((bx, i) => (
+        <mesh key={i} position={[bx, 0.56, -1.35]} scale={[1.25, 0.78, 1.05]} material={i % 2 === 0 ? mats.leafB : mats.leafA}>
+          <sphereGeometry args={[0.58, 9, 7]} />
         </mesh>
-        <mesh position={[0, 1.25, 0.23]} material={mats.goldTrim}>
-          <boxGeometry args={[0.72, 0.12, 0.03]} />
-        </mesh>
-
-        {/* 頂端不鏽鋼直桿與兩個相交圓環 */}
-        <mesh position={[0, 5.1, 0]} material={mats.steel}>
-          <cylinderGeometry args={[0.055, 0.068, 2.95, 10]} />
-        </mesh>
-        <group position={[0, 6.55, 0]}>
-          <mesh rotation={[0.35, 0.4, 0]} material={mats.steel}>
-            <torusGeometry args={[0.72, 0.065, 10, 28]} />
-          </mesh>
-          <mesh rotation={[-0.35, -0.85, Math.PI / 3]} material={mats.steel}>
-            <torusGeometry args={[0.72, 0.065, 10, 28]} />
-          </mesh>
-          <mesh material={mats.goldTrim}>
-            <sphereGeometry args={[0.14, 10, 10]} />
-          </mesh>
-        </group>
-      </group>
-
-      {/* 廣場兩側修剪圓潤的綠籬灌木 */}
-      {([-1, 1] as const).map((side) => (
-        <group key={side} position={[side * 2.1, 0.28, 1.1]}>
-          <mesh position={[0, 0.28, 0]} scale={[1.15, 0.85, 1.0]} material={mats.shrubA}>
-            <sphereGeometry args={[0.38, 10, 8]} />
-          </mesh>
-          <mesh position={[side * 0.22, 0.22, -0.35]} scale={[1.0, 0.8, 1.0]} material={mats.shrubB}>
-            <sphereGeometry args={[0.28, 9, 8]} />
-          </mesh>
-        </group>
       ))}
     </group>
   );

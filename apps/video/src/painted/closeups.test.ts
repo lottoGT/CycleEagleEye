@@ -6,13 +6,14 @@ import { sampleRouteAtDistance } from '../toon/routeMath.js';
 import { wrapAngleRad } from '../toon/cameraDirector.js';
 import { buildCheerCrowdPlacements, cheerVisibility } from './cheerCrowds.js';
 import { generateMountainDecorPlacements } from './mountainFeatures.js';
-import { PAINTED_MAX_YAW_DEG_S, trackingCorridor } from './closeups.js';
+import { computePedalPose } from '../toon/pedalIk.js';
+import { shotSpeed, PAINTED_MAX_YAW_DEG_S, trackingCorridor } from './closeups.js';
 import { RECAP_VIDEO_FPS as fps, RECAP_VIDEO_HEIGHT as H, RECAP_VIDEO_WIDTH as W } from './constants.js';
 import { buildReadmeShowcaseSceneFixture } from './fixtures/readmeShowcaseScene.js';
 import { YANGMINGSHAN_SCENE_FIXTURE } from './fixtures/yangmingshanScene.js';
 import { SYNTHETIC_300KM_SCENE_FIXTURE } from './fixtures/syntheticLongRouteScene.js';
 import { computePaintedCameraTrack } from './paintedDirector.js';
-import { evaluateSceneRidersAtVideoMs } from './sceneAdapter.js';
+import { evaluateSceneRidersAtVideoMs, sampleRiderTrackAtTime } from './sceneAdapter.js';
 import { buildPaintedTimeline } from './timeline.js';
 
 const showcase = buildReadmeShowcaseSceneFixture();
@@ -37,7 +38,7 @@ for (const [name, scene] of [['showcase', showcase], ['Yangmingshan', YANGMINGSH
     it('gives every visible rider a medium shot with the horizon in frame, including early departures', () => {
       const counts = new Map<string, number>();
       expect(times).toEqual(frames.map((_, f) => f / fps * 1000));
-      for (const pose of frames.filter(p => p.closeup)) {
+      for (const pose of frames.filter(p => p.closeup && !p.summitSpotlight)) {
         const r = ridersAt(pose.frame).find(r => r.id === pose.subjectId)!;
         expect(r.active).toBe(true);
         const head = projectToScreen(pose, [r.worldX, r.worldY + 4.1, r.worldZ], W, H);
@@ -53,13 +54,25 @@ for (const [name, scene] of [['showcase', showcase], ['Yangmingshan', YANGMINGSH
       for (const r of scene.riders) expect(counts.get(r.id) ?? 0, r.id).toBeGreaterThan(fps / 3);
     });
 
-    it('advances the HUD normally, tracks all riders at 1× and hides every return to live time', () => {
+    it('advances the HUD normally, tracks all riders at 5× and hides every return to live time', () => {
       let cuts = 0, moving = 0;
       for (const p of frames) {
         const { hudMs, sceneActivityMs, tracking, cloud } = p.clock;
         const prev = frames[p.frame - 1];
         expect(hudMs).toBe(times[p.frame]);
         if (prev) expect(hudMs).toBeGreaterThan(prev.clock.hudMs);
+        if (p.summitSpotlight) {
+          // 坡頂特寫段落進入邊界由不透明雲霧遮蓋；段落內各車手之間為乾淨短切（不閃白畫面）
+          if (prev && !prev.summitSpotlight) {
+            expect([prev.clock.cloud, cloud]).toEqual([1, 1]);
+          }
+          continue;
+        }
+        if (prev?.summitSpotlight) {
+          // 坡頂特寫結束返回主時間軸也由不透明雲霧遮蓋
+          expect([prev.clock.cloud, cloud]).toEqual([1, 1]);
+          continue;
+        }
         if (!tracking || !prev?.clock.tracking) {
           expect(sceneActivityMs).toBe(timeline.activityTimeAtVideoMs(hudMs));
           if (prev?.clock.tracking) {
@@ -69,12 +82,18 @@ for (const [name, scene] of [['showcase', showcase], ['Yangmingshan', YANGMINGSH
           continue;
         }
         expect(p.segment).toBe('ride');
-        expect(sceneActivityMs - prev.clock.sceneActivityMs).toBeCloseTo(1000 / fps, 3);
+        expect(sceneActivityMs - prev.clock.sceneActivityMs).toBeCloseTo(5000 / fps, 3);
         for (const [i, r] of p.trackingRiders!.entries()) {
           const before = prev.trackingRiders![i]!;
           if (!r.active || !before.active) continue;
           const distance = r.distM - before.distM;
-          expect(distance).toBeCloseTo(before.speedKmh / 3.6 / fps, 2);
+          // A frame can straddle a speed change or the start of a rest stop.
+          const expected = sampleRiderTrackAtTime(adapted.riders[i]!, prev.clock.sceneActivityMs + 5000 / fps);
+          expect(r.distM).toBeCloseTo(expected.distM, 4);
+          const angle = computePedalPose(p.frame, fps, r.cadenceRpm, r.phaseOffsetRad).crankAngle;
+          const last = computePedalPose(prev.frame, fps, before.cadenceRpm, before.phaseOffsetRad).crankAngle;
+          expect((last - angle) * fps * 30 / Math.PI).toBeCloseTo(before.cadenceRpm, 6);
+          expect(before.cadenceRpm).toBeLessThanOrEqual(96);
           if (distance > 0.01) moving++;
           const tangent = sampleRouteAtDistance(adapted.route, r.distM, 0.5);
           expect(Math.abs(wrapAngleRad(r.sample.yaw - tangent.yaw))).toBeLessThan(10 * Math.PI / 180);
@@ -85,7 +104,12 @@ for (const [name, scene] of [['showcase', showcase], ['Yangmingshan', YANGMINGSH
     });
 
     it('limits actual view yaw through every transition, including the last pull-out', () => {
-      const rates = frames.slice(1).map((p, i) => Math.abs(wrapAngleRad(p.viewYaw - frames[i]!.viewYaw)) * fps);
+      const rates = frames.slice(1).flatMap((p, i) => {
+        const prev = frames[i]!;
+        // 坡頂固定機位進出（雲霧遮蔽）與坡頂段落內不列入主線平滑角速限
+        if (p.summitSpotlight || prev.summitSpotlight) return [];
+        return [Math.abs(wrapAngleRad(p.viewYaw - prev.viewYaw)) * fps];
+      });
       expect(Math.max(...rates)).toBeLessThanOrEqual(PAINTED_MAX_YAW_DEG_S * Math.PI / 180 + 1e-8);
       expect(frames.at(-1)!.yaw).toBeCloseTo(NORTH_UP_YAW, 9);
       expect(Math.abs(frames.at(-1)!.viewYaw)).toBeCloseTo(Math.PI, 9);
@@ -129,9 +153,9 @@ it('leaves a personal close-up ahead of a tracking gap and returns afterwards', 
   const center = original[258]!.clock.sceneActivityMs;
   const point = rider.points[1]!;
   rider.points = Array.from({ length: 61 }, (_, i) => ({
-    ...point, t: center + (i - 30) * 100, distM: 160 + i * 0.2,
-  })).filter(p => Math.abs(p.t - center) >= 500);
-  rider.pauseGapThresholdMs = 500;
+    ...point, t: center + (i - 30) * 500, distM: 160 + i * 1,
+  })).filter(p => Math.abs(p.t - center) >= 2500);
+  rider.pauseGapThresholdMs = 2500;
   const frames = computePaintedCameraTrack(adapted, timeline, { riderId: 'd2' });
   expect(frames[223]!.closeup).toBe(true);
   expect(frames[243]!.heightM).toBeGreaterThan(15);
@@ -173,9 +197,17 @@ it('keeps procedural palms out of the moving camera path without clearing the hi
   const { adapted, frames } = prepare(YANGMINGSHAN_SCENE_FIXTURE);
   const { betelPalms } = generateMountainDecorPlacements(adapted);
   const inShot = trackingCorridor(frames);
-  const pose = frames[394]!;
-  const nearLens = betelPalms.filter(p => Math.hypot(p.x - pose.position[0], p.z - pose.position[2]) < 7);
+  const nearLens = betelPalms.filter(p => frames.some(pose =>
+    pose.clock.tracking && Math.hypot(p.x - pose.position[0], p.z - pose.position[2]) < 7));
   expect(nearLens.length).toBeGreaterThan(0);
   expect(nearLens.every(p => inShot(p.x, p.z))).toBe(true);
   expect(betelPalms.filter(p => inShot(p.x, p.z)).length).toBeLessThan(betelPalms.length / 5);
+});
+
+it('fixes the multiplier for the whole shot including a later descent and ignores tracking gaps', () => {
+  const points = [{ t: 0, distM: 0 }, { t: 3600, distM: 8 }, { t: 7200, distM: 48 }];
+  expect(shotSpeed([points], 0, 500)).toBe(5);
+  expect(shotSpeed([points], 0, 2000)).toBe(2.5);
+  expect(shotSpeed([points], 0, 2000, 8, 3000)).toBe(8);
+  expect(shotSpeed([points.slice(0, 2), points.slice(2)], 0, 2000, 3)).toBe(3);
 });

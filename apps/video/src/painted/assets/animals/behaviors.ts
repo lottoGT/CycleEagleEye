@@ -1041,7 +1041,8 @@ export function pigeonFlockPose(
     const side = i === 0 ? 0 : i % 2 === 1 ? 1 : -1;
     const latOff = side * (0.95 + rank * 0.52) + (rng() - 0.5) * 0.35;
     const backOff = -rank * 0.85 + (rng() - 0.5) * 0.35;
-    const altOff = (rng() - 0.5) * 0.65;
+    // V 形編隊的後排略低，側拍時保留上下層次。
+    const altOff = (rng() - 0.5) * 0.65 - rank * 0.68;
     const flapPhase = rng() * Math.PI * 2;
     const flapFreq = 12.5 + rng() * 2.2;
     const scale = 0.9 + rng() * 0.22;

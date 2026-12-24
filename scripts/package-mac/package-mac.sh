@@ -39,6 +39,11 @@ cp LICENSE.gods-eye-view "$RES/licenses/"
 [ -f LICENSE ] && cp LICENSE "$RES/licenses/"
 
 echo "==> 6/6 electron-builder（.app → .dmg）"
+# 新版 electron 套件沒有 postinstall，剛 npm install 完還沒有程式本體；缺少時用它自己的安裝程式下載（版本由 lock 檔決定，會驗證 checksum）
+if [ ! -d node_modules/electron/dist/Electron.app ]; then
+  echo "    下載 Electron 程式本體"
+  node node_modules/electron/install.js
+fi
 node --import tsx scripts/package-mac/build-dmg.ts "$STAGE" "$B/out"
 
 DMG="$(ls "$B"/out/*.dmg | head -1)"

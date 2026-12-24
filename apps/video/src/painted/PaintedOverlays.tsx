@@ -24,13 +24,14 @@ import {
   FONT_CALLIGRAPHY,
   FONT_SANS,
   FONT_SERIF,
+  PAINTED_ALPINE_ELEVATION_M,
   PAINTED_RIDER_LABEL_FADE_END_M,
   PAINTED_RIDER_LABEL_FADE_START_M,
   PAINTED_RIDER_LABEL_HEAD_OFFSET_M,
   paintedRiderDistanceScale,
   PAINTED_ROUTE_TANGENT_WINDOW_M,
 } from './constants.js';
-import type { PaintedCameraFrame } from './paintedDirector.js';
+import type { PaintedCameraFrame, SummitSpotlightCameraInfo } from './paintedDirector.js';
 import { evaluateMap3dRidersAtVideoMs, type EvaluateMap3dRidersOptions } from '../map3d/riderStates.js';
 import {
   computeLeaderProgress,
@@ -46,6 +47,10 @@ import {
   type WorshipPlaceKind,
   type WorshipPlaceLabel,
 } from './streetPlaceLabels.js';
+import { buildShotVignettes, evaluateVignettesAtFrame, measureVehicleScreenBounds } from './trafficVignettes.js';
+import { makeCarvedHeightAt } from './terrainMesh.js';
+import { makeHeightAt } from '../map3d/geometry.js';
+import type { MapWorldIndex } from '../map3d/world.js';
 import type { PaintedTimeline, ScheduledPlaceTitle } from './types.js';
 
 /** 確定性格式化活動日期（UTC+8 台灣時間 YYYY · MM · DD） */
@@ -89,7 +94,7 @@ function IntroTitleOverlay({
     extrapolateRight: 'clamp',
     easing: Easing.out(Easing.cubic),
   });
-  const titleFontSize = title.length <= 6 ? 132 : title.length <= 9 ? 110 : title.length <= 15 ? 92 : 78;
+  const titleFontSize = title.length <= 6 ? 132 : title.length <= 8 ? 110 : title.length <= 15 ? 92 : 78;
 
   return (
     <div
@@ -101,6 +106,7 @@ function IntroTitleOverlay({
         alignItems: 'center',
         justifyContent: 'center',
         padding: '0 56px',
+        background: 'radial-gradient(ellipse 78% 24% at center, rgba(19,44,61,0.43), transparent)',
         opacity,
         transform: `translateY(${riseY.toFixed(1)}px)`,
         pointerEvents: 'none',
@@ -128,6 +134,7 @@ function IntroTitleOverlay({
           marginTop: 28,
           fontFamily: FONT_CALLIGRAPHY,
           fontSize: titleFontSize,
+          textWrap: 'balance',
           fontWeight: 600,
           lineHeight: 1.18,
           letterSpacing: 10,
@@ -180,20 +187,36 @@ function formatGradeBadge(gradePct: number): { text: string; color: string; bg: 
   return { text, color: '#334155', bg: 'rgba(241, 245, 249, 0.92)' };
 }
 
+function formatElapsedHms(elapsedMs: number): string {
+  const seconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map((n) => String(n).padStart(2, '0'))
+    .join(':');
+}
+
 function TopElevationProgressBar({
   title,
   elapsedMs,
   adapted,
   riders,
   opacity,
+  focusRiderId,
 }: {
   title: string;
   elapsedMs: number;
   adapted: AdaptedPaintedScene;
   riders: readonly PaintedRiderState[];
   opacity: number;
+  /** 坡頂特寫時鎖定上方里程、海拔、爬升與坡度對齊畫面上的車手 */
+  focusRiderId?: string | null;
 }) {
-  const leaderSummary = useMemo(() => computeLeaderProgress(adapted, riders), [adapted, riders]);
+  const leaderSummary = useMemo(() => {
+    if (focusRiderId) {
+      const focused = riders.find((r) => r.id === focusRiderId && r.active);
+      if (focused) return computeLeaderProgress(adapted, [focused]);
+    }
+    return computeLeaderProgress(adapted, riders);
+  }, [adapted, riders, focusRiderId]);
 
   // 剖面圖 SVG 尺寸與預計算（橫軸里程、縱軸真實海拔）
   const chartW = 480;
@@ -616,6 +639,7 @@ function computePlacedRiderLabels(
   width: number,
   height: number,
   globalOpacity: number,
+  obstacle?: ReturnType<typeof measureVehicleScreenBounds>,
 ): ProjectedRiderLabel[] {
   if (globalOpacity <= 0.01) return [];
 
@@ -669,7 +693,19 @@ function computePlacedRiderLabels(
     const minDy = (item.powerText ? 132 : 76) * item.scale;
     let shifts = 0;
 
-    while (shifts < 3) {
+    // 優先留在頭盔旁，避免名牌跳到機車騎士上方。
+    if (obstacle?.visible && item.screenX + minDx / 2 > obstacle.minX - 12 &&
+        item.screenX - minDx / 2 < obstacle.maxX + 12 && y - minDy < obstacle.maxY + 12) {
+      const left = obstacle.minX - minDx / 2 - 16;
+      const right = obstacle.maxX + minDx / 2 + 16;
+      if (y > obstacle.minY && obstacle.widthPx < 260 && left >= 180) item.screenX = left;
+      else if (y > obstacle.minY && obstacle.widthPx < 260 && right <= width - 180) item.screenX = right;
+      else y = Math.min(y, obstacle.minY - 18);
+    }
+    // Test the final clamped position so labels near the edge do not stack
+    // after placement. Keep the nearest label when a dense group fills a column.
+    item.screenX = clamp(item.screenX, 180, width - 180);
+    while (shifts <= 3) {
       const collides = placed.some(
         (p) => Math.abs(p.screenX - item.screenX) < minDx && Math.abs(p.screenY - y) < minDy,
       );
@@ -678,12 +714,13 @@ function computePlacedRiderLabels(
       shifts++;
     }
 
+    if (shifts > 3) continue;
     // 若上方空間仍擁擠（遠方密集集團），額外適度淡化較遠標籤
     const crowdFade = shifts >= 3 ? 0.35 : shifts === 2 ? 0.72 : 1.0;
     const finalOpacity = item.opacity * crowdFade;
     if (finalOpacity <= 0.04 || y < 290) continue;
 
-    const sx = clamp(item.screenX, 180, width - 180);
+    const sx = item.screenX;
     const halfW = 165 * item.scale;
     const h = (item.powerText ? 140 : 80) * item.scale;
     placed.push({
@@ -1188,6 +1225,177 @@ function PlaceTitleOverlay({
   );
 }
 
+// ───────────────────────── 5b. 坡頂逐人特寫字卡 ─────────────────────────
+
+function SummitSpotlightCard({
+  info,
+  frame,
+  activityStartMs,
+  cloud,
+}: {
+  info: SummitSpotlightCameraInfo;
+  frame: number;
+  activityStartMs: number;
+  cloud: number;
+}) {
+  if (cloud >= 0.85) return null;
+  // 同一坡頂段落內多位車手切換時卡片保持穩定常駐，只在段落首尾柔和淡入淡出
+  const segLocal = frame - info.segmentStartFrame;
+  const segDur = Math.max(1, info.segmentEndFrame - info.segmentStartFrame);
+  const fade = Math.min(8, Math.floor(segDur / 6));
+  const segOpacity = interpolate(segLocal, [0, fade, segDur - fade, segDur], [0, 1, 1, 0], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const opacity = segOpacity * Math.max(0, 1 - cloud * 1.4);
+  if (opacity <= 0.02) return null;
+
+  const isMulti = info.riders.length > 1;
+  const headerText = info.name ?? '坡頂特寫';
+  const eleText =
+    info.eleM !== null && Number.isFinite(info.eleM)
+      ? `海拔 ${Math.round(info.eleM).toLocaleString('en-US')} m`
+      : null;
+
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: 34,
+        bottom: 66,
+        maxWidth: 668,
+        minWidth: 420,
+        opacity,
+        padding: isMulti ? '18px 24px 20px' : '20px 26px 22px',
+        borderRadius: 26,
+        background: 'rgba(255, 253, 246, 0.90)',
+        border: '2px solid rgba(35, 62, 84, 0.18)',
+        boxShadow: '0 14px 36px rgba(14, 34, 52, 0.28)',
+        fontFamily: FONT_SANS,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: isMulti ? 10 : 12,
+        pointerEvents: 'none',
+      }}
+    >
+      {/* 上排：坡頂名稱（僅有真實地名時顯示，否則為泛用標示）＋真實海拔（有資料才顯示） */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 14,
+          borderBottom: '1.5px solid rgba(35, 62, 84, 0.12)',
+          paddingBottom: 10,
+        }}
+      >
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <svg width={32} height={26} viewBox="0 0 32 26" style={{ flexShrink: 0 }}>
+            <path d="M2 23 L13 5 L20 15 L24 10 L30 23 Z" fill="#2d6a4f" />
+            <path d="M13 5 L16 10 L10 10 Z" fill="#fffdf6" />
+          </svg>
+          <span
+            style={{
+              fontFamily: FONT_SERIF,
+              fontSize: 38,
+              fontWeight: 700,
+              color: '#1b3144',
+              letterSpacing: 2,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {headerText}
+          </span>
+        </div>
+
+        {eleText && (
+          <span
+            style={{
+              flexShrink: 0,
+              padding: '4px 14px',
+              borderRadius: 999,
+              background: 'rgba(22, 66, 91, 0.12)',
+              color: '#1d4963',
+              fontSize: 32,
+              fontWeight: 800,
+              fontVariantNumeric: 'tabular-nums',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {eleText}
+          </span>
+        )}
+      </div>
+
+      {/* 下排：車手名與真實通過時間（1 人大字，多人小組條列清楚可讀） */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: isMulti ? 8 : 6 }}>
+        {info.riders.map((r) => (
+          <div
+            key={r.riderId}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 18,
+            }}
+          >
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+              <span
+                style={{
+                  width: isMulti ? 16 : 20,
+                  height: isMulti ? 16 : 20,
+                  borderRadius: 999,
+                  background: r.color,
+                  border: '2.5px solid #fffdf6',
+                  boxShadow: '0 2px 6px rgba(15, 34, 52, 0.25)',
+                  flexShrink: 0,
+                }}
+              />
+              <span
+                style={{
+                  fontSize: isMulti ? 38 : 52,
+                  fontWeight: 800,
+                  color: '#1b3144',
+                  lineHeight: 1.12,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {r.name}
+              </span>
+            </div>
+
+            <div
+              style={{
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'baseline',
+                gap: 8,
+                padding: isMulti ? '4px 14px' : '6px 16px',
+                borderRadius: 14,
+                background: 'rgba(24, 44, 64, 0.86)',
+                color: '#fffaf0',
+                fontVariantNumeric: 'tabular-nums',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span style={{ fontSize: isMulti ? 26 : 30, fontWeight: 600, color: '#cbd5e1' }}>
+                通過
+              </span>
+              <span style={{ fontSize: isMulti ? 34 : 42, fontWeight: 800, letterSpacing: 1 }}>
+                {formatElapsedHms(r.passMs - activityStartMs)}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ───────────────────────── 6. 終點慶祝手繪煙火、彩帶與「完成挑戰」 ─────────────────────────
 
 interface BurstDef {
@@ -1394,6 +1602,9 @@ interface PaintedOverlaysProps {
   fps: number;
   width: number;
   height: number;
+  mapIndex?: MapWorldIndex | null;
+  /** 樣片／地標示範模式：讓上方 HUD 里程、海拔與小地圖同步跟隨 3D 實際跟拍車手位置 */
+  syncHudToTracking?: boolean;
   riderEvalOpts?: EvaluateMap3dRidersOptions;
 }
 
@@ -1406,6 +1617,8 @@ export function PaintedOverlays({
   fps,
   width,
   height,
+  mapIndex = null,
+  syncHudToTracking = false,
   riderEvalOpts,
 }: PaintedOverlaysProps) {
   const clampedFrame = Math.max(0, Math.min(cameraTrack.length - 1, frame));
@@ -1442,28 +1655,90 @@ export function PaintedOverlays({
     { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' },
   );
 
-  const activePlace = timeline.placeTitles.find(
+  const scheduledPlace = timeline.placeTitles.find(
     (p) => frame >= p.startFrame && frame <= p.endFrame,
   );
 
+  const summitInfo = camPose.summitSpotlight;
+  const landmark = syncHudToTracking && adapted.features.find(f => f.kind === 'landmark' && f.assetId && f.name &&
+    Math.abs(f.distM - camPose.pelotonDistM) < 100);
+  const activePlace = summitInfo
+    ? undefined
+    : scheduledPlace && landmark
+      ? { ...scheduledPlace, name: landmark.name! }
+      : scheduledPlace;
   const videoMs = camPose.clock.hudMs;
 
   const riders = useMemo(
     () => evaluateMap3dRidersAtVideoMs(adapted, timeline, videoMs, camPose.introRiderAlpha, riderEvalOpts),
     [adapted, timeline, videoMs, camPose.introRiderAlpha, riderEvalOpts],
   );
-  const activeRiders = useMemo(
-    () => riders.filter((r) => r.active && r.opacity > 0.02),
-    [riders],
-  );
   // Labels follow the model, but watts (including missing/estimated data) follow the HUD.
-  const sceneRiders = useMemo(() => camPose.trackingRiders?.map((r, i) => ({
+  const sceneRiders = useMemo(() => (camPose.sceneRiders ?? camPose.trackingRiders)?.map((r, i) => ({
     ...r, powerW: riders[i]!.powerW, powerEstimated: riders[i]!.powerEstimated,
-  })) ?? riders, [camPose.trackingRiders, riders]);
+  })) ?? riders, [camPose.sceneRiders, camPose.trackingRiders, riders]);
+  const syncHud = syncHudToTracking || Boolean(summitInfo);
+  const hudRiders = syncHud && camPose.trackingRiders ? sceneRiders : riders;
+  const hudElapsedMs = syncHud
+    ? camPose.clock.sceneActivityMs - timeline.activityStartMs
+    : timeline.activityTimeAtVideoMs(videoMs) - timeline.activityStartMs;
+  const activeRiders = useMemo(
+    () => hudRiders.filter((r) => r.active && r.opacity > 0.02),
+    [hudRiders],
+  );
+  const isMountainRoute = useMemo(
+    () => adapted.zones.some((z) => z.zone === 'mountain') && !adapted.zones.some((z) => z.zone === 'urban'),
+    [adapted.zones],
+  );
+  const isAlpineRoute = useMemo(
+    () => (adapted.maxElevationM ?? 0) >= PAINTED_ALPINE_ELEVATION_M,
+    [adapted.maxElevationM],
+  );
+  const bubbleHeightAt = useMemo(
+    () => makeCarvedHeightAt(makeHeightAt({ near: adapted.nearTerrain, mid: adapted.midTerrain, far: adapted.farTerrain }), adapted.route, !!mapIndex?.roads.length).carvedAt,
+    [adapted, mapIndex],
+  );
+  const trafficVignettes = useMemo(
+    () =>
+      mapIndex?.roads.length && !isAlpineRoute
+        ? buildShotVignettes(adapted, cameraTrack, fps, isMountainRoute, mapIndex, bubbleHeightAt)
+        : [],
+    [adapted, cameraTrack, fps, isMountainRoute, isAlpineRoute, mapIndex, bubbleHeightAt],
+  );
+  const trafficFrame = useMemo(() => {
+    if (!camPose.clock.tracking || camPose.summitSpotlight || camPose.clock.cloud > 0.1 || (camPose.overview ?? 0) > 0.1) return null;
+    const activePts = sceneRiders
+      .filter((r) => r.active && r.opacity > 0.05)
+      .map((r) => ({ x: r.worldX, z: r.worldZ }));
+    const sub = sceneRiders.find((r) => r.id === camPose.subjectId) ?? sceneRiders.find((r) => r.active);
+    return evaluateVignettesAtFrame(
+      trafficVignettes,
+      adapted,
+      bubbleHeightAt,
+      clampedFrame,
+      fps,
+      activePts,
+      {
+        mapIndex,
+        cameraPos: camPose.position,
+        subjectPos: sub ? [sub.worldX, sub.worldY + 2, sub.worldZ] : null,
+      },
+    );
+  }, [camPose, sceneRiders, trafficVignettes, adapted, bubbleHeightAt, clampedFrame, fps, mapIndex]);
+  const hero = trafficFrame?.vehicles.find(v => v.isHero);
+  const obstacle = hero && measureVehicleScreenBounds(camPose, hero.x, hero.y, hero.z, hero.rotY, hero.kind, hero.visualScale);
+  const isSoloSummit = Boolean(summitInfo && summitInfo.riders.length === 1);
   const placedRiderLabels = useMemo(
-    () => computePlacedRiderLabels(sceneRiders, camPose, width, height, labelOpacity)
-      .filter(label => !activePlace || label.box.y0 > 560),
-    [sceneRiders, camPose, width, height, labelOpacity, activePlace],
+    () =>
+      computePlacedRiderLabels(
+        sceneRiders,
+        camPose,
+        width,
+        height,
+        landmark || isSoloSummit ? 0 : labelOpacity,
+        obstacle,
+      ).filter((label) => !activePlace || label.box.y0 > 560),
+    [sceneRiders, camPose, width, height, labelOpacity, landmark, isSoloSummit, activePlace, obstacle],
   );
   const worshipLabels = useMemo(
     () =>
@@ -1477,6 +1752,25 @@ export function PaintedOverlays({
       }),
     [adapted, camPose, width, height, labelOpacity, activePlace, placedRiderLabels, sceneRiders],
   );
+
+  const activeTrafficBubble = useMemo(() => {
+    const bubble = trafficFrame?.bubble;
+    if (!bubble || bubble.opacity < 0.05) return null;
+    const pt = projectToScreen(camPose, bubble.worldPos, width, height);
+    if (pt.depth <= 0 || pt.x < 70 || pt.x > width - 70 || pt.y < 260 || pt.y > height - 220) return null;
+    // 避開所有車手標籤框（優先向上平移避讓，避免誤把跟車字泡藏掉）
+    const bx = clamp(pt.x, 140, width - 140);
+    let by = clamp(pt.y, 310, height - 240);
+    for (let shift = 0; shift < 3; shift++) {
+      const overlapsLabel = placedRiderLabels.some((lbl) => {
+        const box = lbl.box;
+        return bx + 115 > box.x0 && bx - 115 < box.x1 && by + 20 > box.y0 && by - 76 < box.y1;
+      });
+      if (!overlapsLabel) break;
+      by = Math.max(300, by - 76);
+    }
+    return { text: bubble.text, x: bx, y: by, opacity: bubble.opacity };
+  }, [camPose, trafficFrame, width, height, placedRiderLabels]);
 
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
@@ -1492,6 +1786,44 @@ export function PaintedOverlays({
 
       <WorshipPlaceLabelsOverlay labels={worshipLabels} />
 
+      {activeTrafficBubble && (
+        <div
+          style={{
+            position: 'absolute',
+            left: activeTrafficBubble.x,
+            top: activeTrafficBubble.y,
+            transform: 'translate(-50%, -100%)',
+            opacity: activeTrafficBubble.opacity,
+            background: '#fffdf2',
+            border: '4px solid #1f2e3d',
+            borderRadius: 24,
+            padding: '10px 24px',
+            fontFamily: FONT_SANS,
+            fontSize: 38,
+            lineHeight: 1.15,
+            fontWeight: 900,
+            color: '#1b2836',
+            boxShadow: '0 6px 18px rgba(24, 38, 54, 0.28)',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {activeTrafficBubble.text}
+          <div
+            style={{
+              position: 'absolute',
+              left: '50%',
+              bottom: -12,
+              width: 18,
+              height: 18,
+              background: '#fffdf2',
+              borderRight: '4px solid #1f2e3d',
+              borderBottom: '4px solid #1f2e3d',
+              transform: 'translateX(-50%) rotate(45deg)',
+            }}
+          />
+        </div>
+      )}
+
       <RiderHeadLabelsOverlay projected={placedRiderLabels} />
 
       {camPose.clock.cloud > 0 && (
@@ -1502,12 +1834,22 @@ export function PaintedOverlays({
       )}
 
       <TopElevationProgressBar
-        elapsedMs={timeline.activityTimeAtVideoMs(videoMs) - timeline.activityStartMs}
+        elapsedMs={hudElapsedMs}
         title={scene.event.title}
         adapted={adapted}
-        riders={riders}
+        riders={hudRiders}
         opacity={hudOpacity}
+        focusRiderId={summitInfo ? camPose.subjectId : null}
       />
+
+      {summitInfo && (
+        <SummitSpotlightCard
+          info={summitInfo}
+          frame={clampedFrame}
+          activityStartMs={timeline.activityStartMs}
+          cloud={camPose.clock.cloud}
+        />
+      )}
 
       <CometRouteMaskOverlay
         adapted={adapted}

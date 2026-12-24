@@ -17,6 +17,8 @@ export interface ColoredPart {
   position?: readonly [number, number, number];
   rotation?: readonly [number, number, number];
   scale?: readonly [number, number, number];
+  /** 設為 true 時重算平面法線，呈現乾淨低多邊形刻面 */
+  flat?: boolean;
 }
 
 /** 將多個帶色低多邊形幾何合併成單一含 vertex color 的 BufferGeometry，並立即釋放暫存零件 */
@@ -34,7 +36,7 @@ export function mergeColoredParts(parts: readonly ColoredPart[]): THREE.BufferGe
       new THREE.Vector3(p.scale?.[0] ?? 1, p.scale?.[1] ?? 1, p.scale?.[2] ?? 1),
     );
     g.applyMatrix4(m);
-    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    if (p.flat || !g.getAttribute('normal')) g.computeVertexNormals();
     return { g, color: new THREE.Color(p.color) };
   });
 

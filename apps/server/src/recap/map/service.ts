@@ -64,7 +64,8 @@ const MAP_QUERY_TIMEOUT_MS = 75_000;
 /** HTTP 端點與影片工作各自的 Overpass 總時間預算 */
 export const MAP_BUDGET_HTTP_MS = 120_000;
 export const MAP_BUDGET_VIDEO_MS = 12 * 60_000;
-const MAP_CACHE_VERSION = 'v8'; // v8（T-20261202-02）：橋不算在標籤上限 300 內（另有上限 400；影片用過橋名牌顯示每一座）；v7（T-20261202-01）：地名標籤新增 bridge（路線走過的橋）、道路帶 bridge 旗標、查詢加 man_made=bridge；v6（T-20261201-02）：地面與建物走廊依路線長度加寬、輸出 corridorM；v5：標籤依種類配額、本機 OSM 新增博物館與主題樂園
+// v9：多段外環與內環不再提前中止。
+const MAP_CACHE_VERSION = 'v9'; // v8（T-20261202-02）：橋不算在標籤上限 300 內（另有上限 400；影片用過橋名牌顯示每一座）；v7（T-20261202-01）：地名標籤新增 bridge（路線走過的橋）、道路帶 bridge 旗標、查詢加 man_made=bridge；v6（T-20261201-02）：地面與建物走廊依路線長度加寬、輸出 corridorM；v5：標籤依種類配額、本機 OSM 新增博物館與主題樂園
 
 export interface MapChunkResult {
   chunks: RawMapChunk[];

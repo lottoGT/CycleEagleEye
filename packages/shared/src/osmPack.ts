@@ -17,7 +17,7 @@ import { z } from 'zod';
 export const OSM_PACK_MANIFEST_FILE = 'manifest.json';
 export const OSM_PACK_DB_FILE = 'taiwan.sqlite';
 /** 下載大小的概估（MB），設定頁在還沒下載前顯示；實際大小以 Release 檔案為準 */
-export const OSM_PACK_APPROX_DOWNLOAD_MB = 150;
+export const OSM_PACK_APPROX_DOWNLOAD_MB = 185;
 export const OSM_PACK_LICENSE_URL = 'https://www.openstreetmap.org/copyright';
 export const OSM_PACK_LICENSE_SUMMARY = '地圖資料 © OpenStreetMap contributors，ODbL 授權';
 /** 要先勾選「我了解」才能下載（POST 的 body 一定要帶 acceptLicense: true） */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildPaintedBlock, createFacadeMaterial } from './paintedBuildings.js';
-import { recolorBuildingsPainted } from './paintedMap.js';
+import { paintedAtmosphere, paintedHighAltitudeAtmosphere, recolorBuildingsPainted } from './paintedMap.js';
 
 describe('手繪街景', () => {
   it('手繪配色：牆與屋頂顏色固定、在 0..1', () => {
@@ -39,4 +39,47 @@ it('同一個圖塊保留全部 180 棟的實際外框、高度與牆面資訊',
   }
   for (const resource of disposables) resource.dispose();
   material.dispose();
+});
+
+it('dissolves the opening clouds without applying the closing palette at the same altitude', () => {
+  const opening = paintedAtmosphere(0, 900);
+  expect(opening.introCloudOpacity).toBeGreaterThan(0);
+  expect(opening.introCloudOpacity).toBeLessThan(1);
+  expect(opening.overviewPalette).toBe(0);
+  expect(paintedAtmosphere(0.6, 180).introCloudOpacity).toBe(0);
+  expect(paintedAtmosphere(2, 14)).toEqual({ introCloudOpacity: 0, overviewMix: 0, overviewPalette: 0 });
+  const closing = paintedAtmosphere(5, 900, 1);
+  expect(closing.overviewPalette).toBe(1);
+  expect(closing.overviewMix).toBe(opening.overviewMix);
+  for (let i = 1; i <= 100; i++) {
+    const a = paintedAtmosphere((i - 1) / 100, 900, (i - 1) / 100);
+    const b = paintedAtmosphere(i / 100, 900, i / 100);
+    expect(a.introCloudOpacity - b.introCloudOpacity).toBeGreaterThanOrEqual(0);
+    expect(a.introCloudOpacity - b.introCloudOpacity).toBeLessThan(0.03);
+    expect(b.overviewPalette - a.overviewPalette).toBeGreaterThanOrEqual(0);
+    expect(b.overviewPalette - a.overviewPalette).toBeLessThan(0.03);
+  }
+});
+
+it('suppresses sky-blue aerial haze smoothly during high-altitude pull-out without jumping or changing ride altitude', () => {
+  // 低空騎乘完全維持 0，不影響水平遠山大氣透視
+  expect(paintedHighAltitudeAtmosphere(18, false, 0)).toEqual({ fogSuppress: 0, landWashMix: 0 });
+  expect(paintedHighAltitudeAtmosphere(200, true, 0)).toEqual({ fogSuppress: 0, landWashMix: 0 });
+
+  // 開場高空俯衝抑制天藍霧，但不套用收尾全覽陸地洗色
+  const introHigh = paintedHighAltitudeAtmosphere(950, false, 0);
+  expect(introHigh.fogSuppress).toBe(1);
+  expect(introHigh.landWashMix).toBe(0);
+
+  // 收尾拉升隨高度平滑遞增至 1，與正北全覽無接縫、無跳色
+  let prev = paintedHighAltitudeAtmosphere(100, true, 0);
+  for (let h = 120; h <= 1400; h += 20) {
+    const cur = paintedHighAltitudeAtmosphere(h, true, 0);
+    expect(cur.fogSuppress).toBeGreaterThanOrEqual(prev.fogSuppress);
+    expect(cur.fogSuppress - prev.fogSuppress).toBeLessThan(0.06);
+    expect(cur.landWashMix).toBeGreaterThanOrEqual(prev.landWashMix);
+    expect(cur.landWashMix - prev.landWashMix).toBeLessThan(0.06);
+    prev = cur;
+  }
+  expect(prev).toEqual({ fogSuppress: 1, landWashMix: 1 });
 });

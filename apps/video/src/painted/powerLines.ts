@@ -6,6 +6,7 @@ import { PAINTED_ROAD_HALF_WIDTH_M, PAINTED_ROUTE_TANGENT_WINDOW_M } from './con
 import { footprint, type RoadsideBuilding, type RoadsidePlan } from './roadsideAssets.js';
 import type { StreetPlace } from './streetPlaces.js';
 import type { AdaptedPaintedScene } from './sceneAdapter.js';
+import type { SightlineIndex } from './visibilityCheck.js';
 
 type Point = { x: number; y: number; z: number };
 export type Pole = Point & { distM: number; yaw: number };
@@ -123,4 +124,49 @@ export function placePowerLines(
     }
   }
   return spans;
+}
+
+/**
+ * 過濾掉山路段（mountainWeight >= 0.25）與遮擋鏡頭／天空視線的電桿與電線，
+ * 由 PaintedMapLayer 與 visibilityCheck 共用，確保渲染與可見度檢核完全一致。
+ */
+export function filterPowerSpansForScene(
+  spans: readonly PowerSpan[],
+  mountainWeightAtDist?: (distM: number) => number,
+  sightline?: SightlineIndex,
+): PowerSpan[] {
+  const out: PowerSpan[] = [];
+  for (const span of spans) {
+    if (mountainWeightAtDist) {
+      const midDist = 0.5 * (span.a.distM + span.b.distM);
+      if (
+        mountainWeightAtDist(span.a.distM) >= 0.25 ||
+        mountainWeightAtDist(span.b.distM) >= 0.25 ||
+        mountainWeightAtDist(midDist) >= 0.25
+      ) {
+        continue;
+      }
+    }
+    if (sightline) {
+      if (
+        sightline.occludes(span.a.x, span.a.y, span.a.z, 1.8, 9.8) ||
+        sightline.occludes(span.b.x, span.b.y, span.b.z, 1.8, 9.8)
+      ) {
+        continue;
+      }
+      let wireBlocked = false;
+      for (const wire of span.wires) {
+        for (const pt of wire) {
+          if (sightline.occludes(pt.x, pt.y - 1.2, pt.z, 1.6, 2.4)) {
+            wireBlocked = true;
+            break;
+          }
+        }
+        if (wireBlocked) break;
+      }
+      if (wireBlocked) continue;
+    }
+    out.push(span);
+  }
+  return out;
 }

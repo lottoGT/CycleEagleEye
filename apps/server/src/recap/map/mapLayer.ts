@@ -422,8 +422,8 @@ export function assembleOuterRings(wayLines: LatLngTuple[][]): LatLngTuple[][] {
   const same = (a: LatLngTuple, b: LatLngTuple) => a[0] === b[0] && a[1] === b[1];
   while (lines.length > 0) {
     let cur = lines.pop()!;
-    let guard = 0;
-    while (!same(cur[0]!, cur[cur.length - 1]!) && guard++ < lines.length + 2) {
+    // 每次接合都移除一條 way，無法接合就 break，不能用縮小中的剩餘條數當上限。
+    while (!same(cur[0]!, cur[cur.length - 1]!)) {
       const tail = cur[cur.length - 1]!;
       const head = cur[0]!;
       let joined = false;
