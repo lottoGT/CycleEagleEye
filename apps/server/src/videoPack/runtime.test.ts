@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { VIDEO_TOOLS_VERSION } from '@cgel/shared';
 import { config } from '../config.js';
 import { extractZip } from '../packCore/zip.js';
 import { buildZip, fixturePackFiles } from './testFixtures.js';
@@ -31,7 +32,7 @@ afterAll(() => {
   for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true });
 });
 
-async function installedPackDir(packVersion = '1.0.0'): Promise<string> {
+async function installedPackDir(packVersion = '2.0.0'): Promise<string> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cgel-vrt-'));
   tmpDirs.push(root);
   const zip = path.join(root, 'p.zip');
@@ -51,6 +52,7 @@ describe('video runtime selection', () => {
     expect(videoRuntime()).toEqual({
       chromePath: config.recapChromePath,
       ffmpegPath: config.ffmpegPath,
+      binariesDirectory: null,
       workerFile: null,
       packDir: null,
     });
@@ -67,7 +69,9 @@ describe('video runtime selection', () => {
     const rt = videoRuntime()!;
     expect(rt.packDir).toBe(dir);
     expect(rt.chromePath).toBe(path.join(dir, 'chrome-headless-shell/chrome-headless-shell'));
-    expect(rt.ffmpegPath).toBe(path.join(dir, 'node_modules/@remotion/compositor-darwin-arm64/ffmpeg'));
+    // 套件不含 ffmpeg：用下載來的影片工具資料夾
+    expect(rt.binariesDirectory).toBe(path.join(config.dataDir, 'video-tools', VIDEO_TOOLS_VERSION));
+    expect(rt.ffmpegPath).toBe(path.join(rt.binariesDirectory!, 'ffmpeg'));
     expect(rt.workerFile).toBe(path.join(dir, 'worker/compose-worker.mjs'));
   });
 
@@ -97,7 +101,7 @@ describe('video runtime selection', () => {
   });
 
   it('uses bundled pack when user pack is missing', async () => {
-    const bundled = await installedPackDir('1.0.0');
+    const bundled = await installedPackDir('2.0.0');
     mutable.videoPackDir = path.join(os.tmpdir(), 'cgel-no-user-pack');
     mutable.videoPackBundledDir = bundled;
     mutable.recapVideoEnabled = false;
@@ -111,32 +115,32 @@ describe('video runtime selection', () => {
   });
 
   it('prefers newer user-downloaded pack over bundled pack', async () => {
-    const bundled = await installedPackDir('1.0.0');
-    const user = await installedPackDir('1.1.0');
+    const bundled = await installedPackDir('2.0.0');
+    const user = await installedPackDir('2.1.0');
     mutable.videoPackBundledDir = bundled;
     mutable.videoPackDir = user;
     invalidateVideoPackCache();
     const info = activeVideoPackInfo()!;
     expect(info.source).toBe('user');
-    expect(info.manifest.packVersion).toBe('1.1.0');
+    expect(info.manifest.packVersion).toBe('2.1.0');
     expect(videoRuntime()?.packDir).toBe(user);
   });
 
   it('prefers newer bundled pack when user-downloaded pack is older', async () => {
-    const bundled = await installedPackDir('1.2.0');
-    const user = await installedPackDir('1.0.0');
+    const bundled = await installedPackDir('2.2.0');
+    const user = await installedPackDir('2.0.0');
     mutable.videoPackBundledDir = bundled;
     mutable.videoPackDir = user;
     invalidateVideoPackCache();
     const info = activeVideoPackInfo()!;
     expect(info.source).toBe('bundled');
-    expect(info.manifest.packVersion).toBe('1.2.0');
+    expect(info.manifest.packVersion).toBe('2.2.0');
     expect(videoRuntime()?.packDir).toBe(bundled);
   });
 
   it('falls back to bundled pack if user pack is broken', async () => {
-    const bundled = await installedPackDir('1.0.0');
-    const user = await installedPackDir('1.1.0');
+    const bundled = await installedPackDir('2.0.0');
+    const user = await installedPackDir('2.1.0');
     fs.rmSync(path.join(user, 'site/index.html'));
     mutable.videoPackBundledDir = bundled;
     mutable.videoPackDir = user;

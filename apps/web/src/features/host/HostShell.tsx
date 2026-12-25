@@ -4,6 +4,7 @@ import { Spinner, toast } from '../../ui/index.js';
 import { errorMessage, hostApi } from './api.js';
 import { getKnownHost, setKnownHost } from './session.js';
 import './host.css';
+import { UpdateBanner, useUpdate, VersionBadge } from './UpdateUI.js';
 
 
 export type Session = 'checking' | 'host' | 'guest' | { error: string };
@@ -76,7 +77,21 @@ export function HostShell({ children }: { children: ReactNode }) {
   };
 
   if (session !== 'host') return <CenteredStatus session={session} />;
+  return <HostFrame pathname={pathname} loggingOut={loggingOut} onLogout={() => void logout()}>{children}</HostFrame>;
+}
 
+function HostFrame({
+  pathname,
+  loggingOut,
+  onLogout,
+  children,
+}: {
+  pathname: string;
+  loggingOut: boolean;
+  onLogout: () => void;
+  children: ReactNode;
+}) {
+  const update = useUpdate();
   return (
     <div className="host-app">
       <header className="host-topbar">
@@ -95,10 +110,12 @@ export function HostShell({ children }: { children: ReactNode }) {
             </Link>
           ))}
         </nav>
-        <button type="button" className="host-logout" onClick={() => void logout()} disabled={loggingOut}>
+        <VersionBadge controls={update} />
+        <button type="button" className="host-logout" onClick={onLogout} disabled={loggingOut}>
           登出
         </button>
       </header>
+      <UpdateBanner controls={update} />
       {children}
     </div>
   );

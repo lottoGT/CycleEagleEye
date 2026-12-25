@@ -207,7 +207,7 @@ export function IntroCard({ t, highlightFriends }: { t: number; highlightFriends
 export function RequirementsCard({ cueIndex }: { cueIndex: number }) {
   const specs = [
     ['🍎 Apple 晶片 Mac', 'M1、M2、M3、M4 以上機型'],
-    ['🖥️ macOS 12 以上', 'Monterey 或更新版本皆可'],
+    ['🖥️ macOS 13 以上', 'Ventura 或更新版本皆可\n紀念影片需 macOS 15 以上'],
     [
       `🧠 記憶體 ${V2_BUILD_INFO.minRamGb} GB 以上`,
       `可跑 200 人追蹤\n做紀念影片建議 ${V2_BUILD_INFO.recapRamGb} GB`,
@@ -1585,7 +1585,7 @@ export function ArchitectureDiagram({
             <circle cx="170" cy="189" r="5" fill={lime} />
             <rect x="82" y="236" width="176" height="12" rx="6" fill="#9eb8c2" />
           </svg>
-          <div style={{ textAlign: 'center', fontSize: 32, lineHeight: 1.48, color: ice }}>
+          <div style={{ textAlign: 'left', fontSize: 32, lineHeight: 1.48, color: ice }}>
             <div>• 活動與路線存在自己電腦</div>
             <div>• 僅本機監聽 127.0.0.1</div>
             <div>• 設定與金鑰頁鎖本機開啟</div>

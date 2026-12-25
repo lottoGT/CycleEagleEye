@@ -13,11 +13,14 @@ import { pathToFileURL } from 'node:url';
 import { RECAP_VIDEO_FPS, type RecapScene } from '@cgel/shared';
 import { MAP3D_RENDER_CRF, MAP3D_RENDER_SCALE } from '../../../../../apps/video/src/map3d/constants.js';
 import { bundleTemplate, sourceHash } from './templateBundle.js';
+import { stitchArgs, type TimelineSegmentOp } from './stitch.js';
 import type { PaintedTimelineSummary, PersonalPhotoPlan, RecapPersonalPhoto } from '../../../../../apps/video/src/painted/types.js';
 
 /** 影片製作套件的安裝位置；有的話用套件裡預先打包的模板與 @remotion/renderer，不即時打包（見 packages/shared/src/videoPack.ts） */
 interface PackWorkerFields {
   packDir?: string | null;
+  /** 下載來的影片工具資料夾；套件裡沒有 compositor，一定要傳給 Remotion（本機模式沒有，用 node_modules 裡的） */
+  binariesDirectory?: string | null;
 }
 
 interface Map3dWorkerConfig extends PackWorkerFields {
@@ -170,6 +173,7 @@ async function runMap3d(cfg: Map3dWorkerConfig, bundleDir: string): Promise<void
   try {
     const composition = await selectComposition({
       serveUrl: bundleDir,
+      binariesDirectory: cfg.binariesDirectory,
       puppeteerInstance: browser,
       id: COMPOSITION_MAP3D,
       inputProps,
@@ -177,6 +181,7 @@ async function runMap3d(cfg: Map3dWorkerConfig, bundleDir: string): Promise<void
     });
     await renderMedia({
       serveUrl: bundleDir,
+      binariesDirectory: cfg.binariesDirectory,
       puppeteerInstance: browser,
       composition,
       inputProps,
@@ -263,6 +268,7 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
   try {
     const paintedComp = await selectComposition({
       serveUrl: bundleDir,
+      binariesDirectory: cfg.binariesDirectory,
       puppeteerInstance: browser,
       id: COMPOSITION_PAINTED,
       inputProps: paintedInputProps,
@@ -271,6 +277,7 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
     const baseProgressScale = hasHostPhotos ? 0.78 : 1;
     await renderMedia({
       serveUrl: bundleDir,
+      binariesDirectory: cfg.binariesDirectory,
       puppeteerInstance: browser,
       composition: paintedComp,
       inputProps: paintedInputProps,
@@ -329,6 +336,7 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
 
     const personalComp = await selectComposition({
       serveUrl: personalBundleDir,
+      binariesDirectory: cfg.binariesDirectory,
       puppeteerInstance: browser,
       id: COMPOSITION_PERSONAL,
       inputProps: personalInputProps,
@@ -341,6 +349,7 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
     if (!canFastStitch) {
       await renderMedia({
         serveUrl: personalBundleDir,
+      binariesDirectory: cfg.binariesDirectory,
         puppeteerInstance: browser,
         composition: personalComp,
         inputProps: personalInputProps,
@@ -362,6 +371,7 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
         tempClips.push(clipPath);
         await renderMedia({
           serveUrl: personalBundleDir,
+      binariesDirectory: cfg.binariesDirectory,
           puppeteerInstance: browser,
           composition: personalComp,
           inputProps: personalInputProps,
@@ -385,7 +395,7 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
 
       await stitchWithFfmpeg({
         ffmpegPath: cfg.ffmpegPath!,
-        cwd: cfg.packDir ? path.dirname(cfg.ffmpegPath!) : undefined,
+        cwd: cfg.binariesDirectory ? path.dirname(cfg.ffmpegPath!) : undefined,
         baseVideoFile: rawBaseFile,
         ops,
         freezeClips,
@@ -405,13 +415,6 @@ async function runPaintedBase(cfg: PaintedBaseWorkerConfig, bundleDir: string): 
     for (const f of tempClips) fs.rmSync(f, { force: true });
     cleanupWritableBundle?.();
   }
-}
-
-interface TimelineSegmentOp {
-  kind: 'play' | 'freeze';
-  /** play: 公版起始格；freeze: recap-personal 的起始格 */
-  startFrame: number;
-  durationFrames: number;
 }
 
 /** 將連續的 freeze 切片合併為單一 Remotion frameRange 區段，減少渲染呼叫次數 */
@@ -443,59 +446,11 @@ async function stitchWithFfmpeg(params: {
   totalFrames: number;
   outFile: string;
   onProgress: (f: number) => void;
-  /** 套件內附的 ffmpeg 用相對路徑找旁邊的 libav*.dylib，要在它所在的資料夾執行（Remotion 自己也這樣呼叫）；本機 ffmpeg 不需要 */
+  /** 下載來的影片工具裡的 ffmpeg 用相對路徑找旁邊的 libav*.dylib，要在它所在的資料夾執行（Remotion 自己也這樣呼叫）；本機 ffmpeg 不需要 */
   cwd?: string;
 }): Promise<void> {
   const { ffmpegPath, baseVideoFile, ops, freezeClips, fps, totalFrames, outFile, onProgress } = params;
-  const inputArgs: string[] = ['-i', baseVideoFile];
-  const freezeInputIndex = new Map<number, number>();
-  let nextInputIdx = 1;
-  for (const [opIdx, clipPath] of freezeClips.entries()) {
-    inputArgs.push('-i', clipPath);
-    freezeInputIndex.set(opIdx, nextInputIdx++);
-  }
-
-  const filters: string[] = [];
-  const labels: string[] = [];
-  for (let i = 0; i < ops.length; i++) {
-    const op = ops[i]!;
-    const lbl = `[s${i}]`;
-    labels.push(lbl);
-    if (op.kind === 'play') {
-      const endFrame = op.startFrame + op.durationFrames;
-      filters.push(`[0:v]trim=start_frame=${op.startFrame}:end_frame=${endFrame},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p${lbl}`);
-    } else {
-      const inIdx = freezeInputIndex.get(i)!;
-      filters.push(`[${inIdx}:v]trim=start_frame=0:end_frame=${op.durationFrames},setpts=PTS-STARTPTS,fps=${fps},format=yuv420p${lbl}`);
-    }
-  }
-  filters.push(`${labels.join('')}concat=n=${labels.length}:v=1:a=0[vout]`);
-
-  const args = [
-    '-y',
-    '-loglevel',
-    'error',
-    '-progress',
-    'pipe:1',
-    ...inputArgs,
-    '-filter_complex',
-    filters.join(';'),
-    '-map',
-    '[vout]',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'veryfast',
-    '-crf',
-    '19',
-    '-pix_fmt',
-    'yuv420p',
-    '-r',
-    String(fps),
-    '-movflags',
-    '+faststart',
-    outFile,
-  ];
+  const args = stitchArgs({ baseVideoFile, ops, freezeClips, fps, outFile });
 
   const ff = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe'], ...(params.cwd ? { cwd: params.cwd } : {}) });
   activeChild = ff;
@@ -575,6 +530,7 @@ async function runPaintedPersonal(cfg: PaintedPersonalWorkerConfig, bundleDir: s
     try {
       const composition = await selectComposition({
         serveUrl: serveDir,
+      binariesDirectory: cfg.binariesDirectory,
         puppeteerInstance: browser,
         id: COMPOSITION_PERSONAL,
         inputProps,
@@ -586,6 +542,7 @@ async function runPaintedPersonal(cfg: PaintedPersonalWorkerConfig, bundleDir: s
       if (!canFastStitch) {
         await renderMedia({
           serveUrl: serveDir,
+      binariesDirectory: cfg.binariesDirectory,
           puppeteerInstance: browser,
           composition,
           inputProps,
@@ -610,6 +567,7 @@ async function runPaintedPersonal(cfg: PaintedPersonalWorkerConfig, bundleDir: s
           const rangeEnd = op.startFrame + op.durationFrames - 1;
           await renderMedia({
             serveUrl: serveDir,
+      binariesDirectory: cfg.binariesDirectory,
             puppeteerInstance: browser,
             composition,
             inputProps,
@@ -636,7 +594,7 @@ async function runPaintedPersonal(cfg: PaintedPersonalWorkerConfig, bundleDir: s
     if (canFastStitch && cfg.ffmpegPath) {
       await stitchWithFfmpeg({
         ffmpegPath: cfg.ffmpegPath,
-        cwd: cfg.packDir ? path.dirname(cfg.ffmpegPath) : undefined,
+        cwd: cfg.binariesDirectory ? path.dirname(cfg.ffmpegPath) : undefined,
         baseVideoFile: cfg.baseVideoFile,
         ops,
         freezeClips,

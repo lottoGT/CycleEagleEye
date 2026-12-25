@@ -107,6 +107,8 @@ export const config = {
    * 即時打包模板，用系統 Chrome 與 ffmpeg，不提供套件下載。
    */
   videoPackDir: env.VIDEO_PACK_DIR?.trim() ? path.resolve(repoRoot, env.VIDEO_PACK_DIR.trim()) : null,
+  /** 影片工具（FFmpeg 等，第一次啟動時下載）的資料夾；安裝包版由桌面程式設成 <userData>/video-tools */
+  videoToolsDir: env.VIDEO_TOOLS_DIR?.trim() ? path.resolve(repoRoot, env.VIDEO_TOOLS_DIR.trim()) : null,
   /** 安裝包內建的唯讀影片製作套件位置（Resources/video-pack）；<userData>/video-pack 沒有較新套件時使用 */
   videoPackBundledDir: env.VIDEO_PACK_BUNDLED_DIR?.trim() ? path.resolve(repoRoot, env.VIDEO_PACK_BUNDLED_DIR.trim()) : null,
   /** 直接指定套件 zip 的下載網址（校驗碼在同網址加 .sha256）；測試指到本機假 server，沒設就依 App 版本組出 GitHub Releases 位置 */

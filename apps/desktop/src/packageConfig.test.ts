@@ -33,4 +33,8 @@ describe('macPackageConfig', () => {
     expect(config.artifactName).toBe('CycleEagleEye-${version}-${arch}.${ext}');
     expect(config.mac?.signIgnore).toEqual(['Contents/Resources/video-pack/']);
   });
+
+  it('最低 macOS 版本設為 13.0（對齊 Electron 45 與內建 Chrome minos）', () => {
+    expect(config.mac?.minimumSystemVersion).toBe('13.0');
+  });
 });

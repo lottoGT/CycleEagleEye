@@ -25,7 +25,9 @@ import { createMapData, type MapDataOptions } from './mapdata/service.js';
 import { TrafficPoller } from './mapdata/traffic/poller.js';
 import { OsmPackService, type OsmPackServiceOptions } from './osmPack/service.js';
 import { VideoPackService, type VideoPackServiceOptions } from './videoPack/service.js';
-import { appVersion, invalidateVideoPackCache, readGithubRepo } from './videoPack/runtime.js';
+import { appVersion, invalidateVideoPackCache, readGithubRepo, videoToolsBaseDir, videoToolsRequired } from './videoPack/runtime.js';
+import { VideoToolsService, type VideoToolsServiceOptions } from './videoTools/service.js';
+import { blocksUpdate, processChannel, UpdateBridge, type UpdateChannel } from './update/bridge.js';
 import { describeOsmLocal, openOsmLocal, reloadOsmLocal } from './mapdata/osmLocal/index.js';
 
 export interface ServiceOptions {
@@ -52,10 +54,14 @@ export interface ServiceOptions {
   video?: { map3d?: Map3dRenderer; painted?: PaintedRenderer; autoRun?: boolean };
   /** 影片製作套件：測試傳假的安裝位置、假的 fetch 與 App 版本 */
   videoPack?: Partial<VideoPackServiceOptions>;
+  /** 影片工具下載：測試傳假的來源 */
+  videoTools?: Partial<VideoToolsServiceOptions>;
   /** 離線地圖資料包：測試時傳假的安裝位置、假 fetch 與預期資料日期 */
   osmPack?: Partial<OsmPackServiceOptions>;
   /** 主辦人設定：測試覆寫 /Volumes 與 repoRoot */
   hostSettings?: { volumesDir?: string; repoRoot?: string };
+  /** 程式內更新：和桌面主行程的 IPC 通道；不傳就依執行方式決定，測試傳假的或 null */
+  update?: { channel?: UpdateChannel | null };
   strava?: { creds?: import('./strava/client.js').StravaCredentials | null; fetchImpl?: import('./mapdata/http.js').FetchLike; oauthBase?: string; apiBase?: string };
 }
 
@@ -135,7 +141,15 @@ export function createServices(opts: ServiceOptions = {}) {
     overview: opts.recap?.overviewFetcher ?? (opts.recap?.mapFetcher ? undefined : new OverpassOverviewFetcher(mapData.overpass, mapData.cache, clock)),
   });
   recap.onDeleteEvent((id) => map.deleteEvent(id));
-  const video = new VideoService({
+  const videoTools = new VideoToolsService({
+    dir: videoToolsBaseDir(),
+    isRequired: videoToolsRequired,
+    isBusy: () => video.isRendering(),
+    onReady: () => video.kick(),
+    ...opts.videoTools,
+  });
+  const video: VideoService = new VideoService({
+    tools: videoTools,
     db,
     events,
     riders,
@@ -162,6 +176,7 @@ export function createServices(opts: ServiceOptions = {}) {
     ...opts.videoPack,
     onChange: () => {
       invalidateVideoPackCache();
+      videoTools.ensure();
       opts.videoPack?.onChange?.();
     },
   });
@@ -209,7 +224,12 @@ export function createServices(opts: ServiceOptions = {}) {
     oauthBase: opts.strava?.oauthBase,
     apiBase: opts.strava?.apiBase,
   };
+  const update = new UpdateBridge(
+    opts.update?.channel !== undefined ? opts.update.channel : processChannel(config.supervised),
+    () => (events.list().some((e) => blocksUpdate(e, clock())) ? 'live_event' : video.isRendering() ? 'video_rendering' : null),
+  );
   return {
+    update,
     strava,
     adminPasscode: opts.adminPasscode ?? config.adminPasscode,
     clock,
@@ -224,6 +244,7 @@ export function createServices(opts: ServiceOptions = {}) {
     recap,
     video,
     videoPack,
+    videoTools,
     osmPack,
     scene,
     map,
@@ -237,6 +258,7 @@ export function createServices(opts: ServiceOptions = {}) {
       trafficPoller.stopAll();
       simulator.stopAll();
       video.dispose();
+      videoTools.dispose();
       scene.dispose();
       recap.dispose();
       room.stop();

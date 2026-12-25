@@ -50,14 +50,15 @@ The release is an unsigned (ad-hoc) `.dmg` for **Apple silicon Macs only**.
 
 ```bash
 uname -m                                  # 要是 arm64 / must be arm64
-sw_vers -productVersion                   # 要 12 以上 / must be 12.0 or later
+sw_vers -productVersion                   # 要 13 以上（紀念影片工具標示 15 以上） / must be 13.0+ (15.0+ for recap video tools)
 df -g "$HOME" | awk 'NR==2 {print $4 " GB free"}'   # 要 2 GB 以上 / need >= 2 GB
 ```
 
 - `uname -m` 不是 `arm64`（Intel Mac）：**停下來**。告訴使用者安裝包還不支援 Intel Mac，可以改走 **B. 從原始碼**。
   Not `arm64` → stop; offer section B instead.
-- macOS 低於 12：停下來，請使用者先更新 macOS。Below 12 → stop.
-- 剩餘空間不到 2 GB：停下來，請使用者先清出空間（App 約 300 MB，第一次開啟會下載 68 MB 台灣路網，下載暫存約 140 MB）。
+- macOS 低於 13：停下來，請使用者先更新 macOS。若是 macOS 13 或 14，可繼續安裝，但請提醒使用者：紀念影片需要的工具標示 macOS 15 以上，且 13、14 沒有實測。
+  Below 13 → stop. On macOS 13 or 14, continue but note that recap video tools target macOS 15+ and macOS 13/14 are untested.
+- 剩餘空間不到 2 GB：停下來，請使用者先清出空間（App 約 845 MB，第一次開啟會下載 68 MB 台灣路網，下載暫存約 140 MB，另有約 8 MB 影片工具）。
 
 ### A2. 找最新版 / Find the latest release
 
@@ -149,10 +150,11 @@ open "/Applications/CycleEagleEye.app"
   2. 其他金鑰（地圖、氣象 CWA、交通 TDX、Strava）全部**可以先跳過**，每個旁邊都有申請網址，之後在設定頁補填。
   3. 存檔後程式會自己重新啟動伺服器，再用剛剛的密碼登入。
 - 第一次開啟會在背景下載台灣路網（約 68 MB），視窗底部有進度列。**下載完才能規劃路線**，其他功能可以先用。
+- 同時會在背景從 npm 官方網址下載影片工具（FFmpeg 等，約 8 MB；安裝包不含）。下載完才能產生紀念影片，狀態與「重試」在「設定」頁。
 - 程式關掉視窗時會縮到選單列（車輪圖示），伺服器繼續跑；要完全結束請從車輪圖示按「結束」。
 - 資料位置：`~/Library/Application Support/CycleEagleEye/`（`.env` 是密碼與金鑰，`data/` 是活動與路線）。
 - The app opens the host dashboard; on first run it shows a setup page. The only required field is the host password;
-  all API keys are optional. The Taiwan road network (68 MB) downloads in the background; route planning works once it finishes.
+  all API keys are optional. The Taiwan road network (68 MB) downloads in the background; route planning works once it finishes. The app also downloads the video tools (FFmpeg etc., ~8 MB) from the official npm registry; recap videos work once that is done.
 
 ### A7. Tailscale（讓外面的人連進來 / public link）
 

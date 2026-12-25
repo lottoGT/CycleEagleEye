@@ -11,7 +11,7 @@ export const VIDEO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.ur
 export const REPO_ROOT = path.resolve(VIDEO_ROOT, '../..');
 export const TUTORIAL_PUBLIC_PREFIX = 'local-assets/tutorial';
 export const TUTORIAL_ASSET_DIR = path.join(VIDEO_ROOT, 'public', TUTORIAL_PUBLIC_PREFIX);
-export const STORYBOARD_REFS_DIR = path.join(REPO_ROOT, 'docs/tutorial/storyboard/refs');
+export const STORYBOARD_REFS_DIR = path.join(REPO_ROOT, 'apps/video/tutorial-refs');
 
 /** 成品輸出：外接 SSD 有掛載就放那裡，否則放暫存目錄 */
 export const SSD_OUTPUT_DIR = '/Volumes/AI-SSD/God-eye-rider/教學影片';

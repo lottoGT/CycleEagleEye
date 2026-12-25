@@ -43,10 +43,11 @@ export function macPackageConfig(input: MacPackageInput): Configuration {
       identity: '-',
       hardenedRuntime: false,
       gatekeeperAssess: false,
-      // 內建影片製作套件裡的 headless Chrome 與 ffmpeg 已各自簽章，且 manifest.json 記錄了逐檔大小與 SHA256；
+      // 內建影片製作套件裡的 headless Chrome 已各自簽章，且 manifest.json 記錄了逐檔大小與 SHA256；
       // 略過重新簽章可避免改動二進位檔大小而讓 manifest 驗證失效。
       signIgnore: ['Contents/Resources/video-pack/'],
-      minimumSystemVersion: '12.0',
+      // Electron 45 與內建 Chrome Headless Shell 的 minos 皆為 13.0（第一次啟動下載的影片工具 ffmpeg/ffprobe 為 15.0，文件另標示紀念影片需 macOS 15+）
+      minimumSystemVersion: '13.0',
     },
     dmg: {
       title: '${productName} ${version}',

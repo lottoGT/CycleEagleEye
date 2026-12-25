@@ -4,6 +4,7 @@ import { Link } from '../../router.js';
 import { Button, Notice, Panel, Spinner, TextInput, toast } from '../../ui/index.js';
 import { useRecapVideoFlag } from '../recap/video/index.js';
 import { useOsmPack, OsmPackSection, type OsmPackSectionProps } from './OsmPackPanel.js';
+import { VideoToolsStatus } from './VideoToolsStatus.js';
 import { useVideoPack, VideoPackSection, type VideoPackSectionProps } from './VideoPackPanel.js';
 import { videoPackNotice } from './videoPack.js';
 import { errorMessage, hostApi } from './api.js';
@@ -78,6 +79,8 @@ export function HostSettingsPanel({
       {videoPack && videoPack.view.kind !== 'loading' && videoPack.view.kind !== 'unavailable' ? (
         <VideoPackSection {...videoPack} />
       ) : null}
+
+      <VideoToolsStatus />
 
       {osmPack && osmPack.view.kind !== 'loading' && osmPack.view.kind !== 'unavailable' ? (
         <OsmPackSection {...osmPack} />
@@ -302,7 +305,7 @@ function HostSettingsContent() {
             ← 密碼、金鑰與系統狀態
           </Link>
           <h1>設定</h1>
-          <p className="host-subtitle">管理紀念影片存放位置</p>
+          <p className="host-subtitle">紀念影片製作與存放位置</p>
         </div>
       </header>
 

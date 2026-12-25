@@ -55,7 +55,7 @@ export async function fetchChecksum(url: string, fetchImpl: FetchFn, signal: Abo
   return m[1]!.toLowerCase();
 }
 
-/** 下載到 destFile 並邊下載邊算 SHA256；onProgress 回報進度；回傳下載內容的 SHA256 */
+/** 下載到 destFile 並邊下載邊算雜湊（預設 SHA256）；onProgress 回報進度；回傳下載內容雜湊的 hex */
 export async function downloadToFile(
   url: string,
   destFile: string,
@@ -66,6 +66,9 @@ export async function downloadToFile(
     /** 概估總大小（MB）；硬碟滿了用來告訴使用者要清多少空間 */
     approxMb: number;
     onProgress: (receivedBytes: number, totalBytes: number | null) => void;
+    algorithm?: 'sha256' | 'sha512';
+    /** 超過這個位元組數就中止（來源大小固定時用） */
+    maxBytes?: number;
   },
 ): Promise<string> {
   let res: Response;
@@ -78,11 +81,15 @@ export async function downloadToFile(
   if (!res.ok || !res.body) throw httpError(res.status, opts.labels.what, opts.labels.subject);
   const len = Number(res.headers.get('content-length'));
   const total = Number.isFinite(len) && len > 0 ? len : null;
-  const hash = createHash('sha256');
+  const hash = createHash(opts.algorithm ?? 'sha256');
   let received = 0;
   const meter = new Transform({
     transform: (chunk: Buffer, _enc, cb) => {
       received += chunk.length;
+      if (opts.maxBytes !== undefined && received > opts.maxBytes) {
+        cb(new PackInstallError(`下載到的${opts.labels.what}比預期大，已捨棄`, '請稍後再試'));
+        return;
+      }
       hash.update(chunk);
       opts.onProgress(received, total);
       cb(null, chunk);
@@ -97,6 +104,7 @@ export async function downloadToFile(
     );
   } catch (err) {
     if (opts.signal.aborted) throw err;
+    if (err instanceof PackInstallError) throw err;
     if ((err as NodeJS.ErrnoException).code === 'ENOSPC') {
       throw new PackInstallError(`硬碟空間不足，無法下載${opts.labels.what}`, `請清出至少 ${opts.approxMb * 3} MB 的空間後再試`);
     }

@@ -106,6 +106,7 @@ export class RemotionMap3dRenderer implements Map3dRenderer {
       JSON.stringify({
         mode: 'map3d',
         packDir: rt.packDir,
+        binariesDirectory: rt.binariesDirectory,
         repoRoot: config.repoRoot,
         cacheDir: path.join(this.opts.dataDir, 'recap', 'video-bundle'),
         chromePath,
@@ -143,6 +144,7 @@ export class RemotionPaintedRenderer implements PaintedRenderer {
       JSON.stringify({
         mode: 'painted-base',
         packDir: rt.packDir,
+        binariesDirectory: rt.binariesDirectory,
         repoRoot: config.repoRoot,
         cacheDir: path.join(this.opts.dataDir, 'recap', 'video-bundle'),
         chromePath,
@@ -173,6 +175,7 @@ export class RemotionPaintedRenderer implements PaintedRenderer {
       JSON.stringify({
         mode: 'painted-personal',
         packDir: rt.packDir,
+        binariesDirectory: rt.binariesDirectory,
         repoRoot: config.repoRoot,
         cacheDir: path.join(this.opts.dataDir, 'recap', 'video-bundle'),
         chromePath,

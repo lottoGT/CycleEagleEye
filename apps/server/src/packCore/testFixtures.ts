@@ -121,3 +121,38 @@ export async function startFakeDownloadServer(): Promise<FakeDownloadServer> {
       }),
   };
 }
+
+export interface TarEntry {
+  name: string;
+  data?: Buffer | string;
+  /** ustar 型態：'0' 一般檔（預設）、'5' 資料夾、'1' 硬連結、'2' 符號連結 */
+  type?: string;
+  mode?: number;
+  linkName?: string;
+}
+
+/** 組出一個 .tgz（ustar；全部放記憶體，只給測試用小檔案） */
+export function buildTgz(entries: TarEntry[]): Buffer {
+  const blocks: Buffer[] = [];
+  for (const e of entries) {
+    const data = Buffer.from(e.data ?? '');
+    const h = Buffer.alloc(512);
+    h.write(e.name, 0, 100);
+    h.write(`${(e.mode ?? 0o644).toString(8).padStart(7, '0')}\0`, 100);
+    h.write('0000000\0', 108);
+    h.write('0000000\0', 116);
+    h.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124);
+    h.write('00000000000\0', 136);
+    h.write('        ', 148);
+    h.write(e.type ?? '0', 156);
+    if (e.linkName) h.write(e.linkName, 157, 100);
+    h.write('ustar\0', 257);
+    h.write('00', 263);
+    let sum = 0;
+    for (const b of h) sum += b;
+    h.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return zlib.gzipSync(Buffer.concat(blocks));
+}

@@ -40,6 +40,8 @@ export async function startServer(opts: StartServerOptions = {}): Promise<Runnin
   const wss = attachRoomSocket(server, services);
   services.room.start();
   services.video.start();
+  // 安裝包版：第一次啟動在背景下載影片工具（已安裝就不連網；不擋其他功能）
+  services.videoTools.ensure();
   services.scene.start();
 
   await new Promise<void>((resolve, reject) => {

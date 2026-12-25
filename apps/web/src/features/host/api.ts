@@ -19,7 +19,9 @@ import {
   type UpdateEventRequest,
   type UpdateHostSettingsRequest,
   type OsmPackStatusResponse,
+  type UpdateStatusResponse,
   type VideoPackStatusResponse,
+  type VideoToolsStatusResponse,
 } from '@cgel/shared';
 import { ApiRequestError } from '../route-planner/api.js';
 
@@ -71,6 +73,13 @@ export const hostApi = {
   settings: () => request<HostSettingsResponse>(API.hostSettings),
   updateSettings: (body: UpdateHostSettingsRequest) =>
     request<HostSettingsResponse>(API.hostSettings, jsonInit('PATCH', body)),
+  update: () => request<UpdateStatusResponse>(API.update),
+  checkUpdate: () => request<{ ok: true }>(API.updateCheck, jsonInit('POST', {})),
+  installUpdate: (version: string) => request<{ ok: true }>(API.updateInstall, jsonInit('POST', { version })),
+  cancelUpdate: () => request<{ ok: true }>(API.updateCancel, jsonInit('POST', {})),
+  updateUpdateSettings: (autoCheck: boolean) => request<{ ok: true }>(API.updateSettings, jsonInit('PUT', { autoCheck })),
+  videoTools: () => request<VideoToolsStatusResponse>(API.videoTools),
+  retryVideoTools: () => request<VideoToolsStatusResponse>(API.videoToolsRetry, { method: 'POST' }),
   videoPack: () => request<VideoPackStatusResponse>(API.videoPack),
   startVideoPack: () => request<VideoPackStatusResponse>(API.videoPack, jsonInit('POST', { acceptLicense: true })),
   cancelVideoPack: () => request<VideoPackStatusResponse>(API.videoPackCancel, { method: 'POST' }),

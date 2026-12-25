@@ -10,8 +10,8 @@
   "dependencies": {
     "@cgel/shared": "*",
     "@hono/node-server": "^2.1.8",
-    "@remotion/bundler": "4.0.547",
-    "@remotion/renderer": "4.0.547",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/renderer": "4.0.551",
     "hono": "^4.13.18",
     "ws": "^8.23.0"
   },

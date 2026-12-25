@@ -277,22 +277,34 @@ describe('硬碟格式', () => {
   }
 
   function runInstall(bin: string) {
-    const home = path.join(tmp, `home-${path.basename(bin)}`);
-    fs.mkdirSync(home, { recursive: true });
-    return spawnSync(BASH, [INSTALL, '--dry-run'], {
-      encoding: 'utf8',
-      env: {
-        PATH: `${bin}:/usr/bin:/bin`,
-        HOME: home,
-        LC_ALL: 'en_US.UTF-8',
-        CGEL_BREW_CANDIDATES: '',
-        CGEL_INSTALL_LOG: path.join(home, 'install.log'),
-        CGEL_INSTALL_MANIFEST: path.join(home, 'manifest.txt'),
-        CGEL_APP_DIR: path.join(home, 'Applications'),
-        CGEL_SYSTEM_APPS_DIR: path.join(home, 'SysApplications'),
-        CGEL_USER_APPS_DIR: path.join(home, 'Applications'),
-      },
-    });
+    // 把腳本複製到內建磁碟的暫存目錄執行，避免 repo 位在 /Volumes/ 外接硬碟時讓 ROOT 被判成外接硬碟
+    const baseTmp = os.tmpdir().startsWith('/Volumes/') ? '/tmp' : os.tmpdir();
+    const sandbox = fs.mkdtempSync(path.join(baseTmp, 'cgel-install-run-'));
+    try {
+      const fakeInstallDir = path.join(sandbox, 'repo/scripts/install');
+      fs.mkdirSync(fakeInstallDir, { recursive: true });
+      const fakeInstall = path.join(fakeInstallDir, 'install-mac.sh');
+      fs.copyFileSync(INSTALL, fakeInstall);
+      fs.copyFileSync(LIB, path.join(fakeInstallDir, 'lib.sh'));
+      const home = path.join(sandbox, `home-${path.basename(bin)}`);
+      fs.mkdirSync(home, { recursive: true });
+      return spawnSync(BASH, [fakeInstall, '--dry-run'], {
+        encoding: 'utf8',
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          HOME: home,
+          LC_ALL: 'en_US.UTF-8',
+          CGEL_BREW_CANDIDATES: '',
+          CGEL_INSTALL_LOG: path.join(home, 'install.log'),
+          CGEL_INSTALL_MANIFEST: path.join(home, 'manifest.txt'),
+          CGEL_APP_DIR: path.join(home, 'Applications'),
+          CGEL_SYSTEM_APPS_DIR: path.join(home, 'SysApplications'),
+          CGEL_USER_APPS_DIR: path.join(home, 'Applications'),
+        },
+      });
+    } finally {
+      fs.rmSync(sandbox, { recursive: true, force: true });
+    }
   }
 
   it('專案資料夾在 exFAT：說明原因並停止', () => {

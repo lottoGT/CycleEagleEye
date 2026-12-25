@@ -15,6 +15,7 @@
  *   <userData>/data/brouter/segments4/        台灣路網（第一次開啟時下載）
  *   <userData>/data/brouter-download/         下載中的暫存（四個檔都完成才整個搬過去）
  *   <userData>/data/brouter-setup.json        下載進度（給 server 的系統狀態與規劃錯誤；下載完成就刪）
+ *   <userData>/video-tools/<版本>/             影片工具（FFmpeg 等），第一次啟動時由 server 從 npm 下載
  *   <userData>/video-pack/                    使用者下載的更新版影片製作套件（可寫入；版本較新時優先使用）
  *   <userData>/osm/taiwan.sqlite              離線地圖資料包（使用者在設定頁下載；OSM_LOCAL_DB 指向這裡）
  */
@@ -28,6 +29,7 @@ import {
   SUPERVISED_ENV,
   VIDEO_PACK_MANIFEST_FILE,
   VideoPackManifest,
+  VIDEO_TOOLS_VERSION,
 } from '@cgel/shared';
 import type { DesktopPaths } from './config.js';
 import type { LaunchSpec } from './supervisor.js';
@@ -60,6 +62,8 @@ export interface PackagedPaths extends DesktopPaths {
   videoPackDir: string;
   /** 安裝包內建的唯讀影片製作套件位置（Resources/video-pack）；server 從 VIDEO_PACK_BUNDLED_DIR 得知 */
   bundledVideoPackDir: string;
+  /** 影片工具（第一次啟動時從 npm 下載）放的地方；server 從 VIDEO_TOOLS_DIR 得知 */
+  videoToolsDir: string;
   /** 離線地圖資料包的安裝位置（<userData>/osm/taiwan.sqlite）；server 從 OSM_LOCAL_DB 得知 */
   osmDbFile: string;
 }
@@ -123,6 +127,7 @@ export function resolvePackagedPaths(
     brouterSetupFile: path.join(dataDir, 'brouter-setup.json'),
     videoPackDir: path.join(userDataDir, 'video-pack'),
     bundledVideoPackDir: path.join(resourcesDir, 'video-pack'),
+    videoToolsDir: path.join(userDataDir, 'video-tools'),
     osmDbFile: path.join(userDataDir, 'osm', 'taiwan.sqlite'),
   };
 }
@@ -147,7 +152,7 @@ export function readPackagedAppVersion(serverDir: string): string {
 
 /**
  * 同步快速檢查安裝包內建的 Resources/video-pack：確認 manifest.json 格式、App 版本相容、
- * 必要入口檔案存在且大小符合、chrome 與 ffmpeg 具備執行權限。
+ * 必要入口檔案存在且大小符合、chrome 具備執行權限。套件不含 FFmpeg（server 另外下載）。
  */
 export function inspectBundledVideoPack(bundledDir: string, appVersion: string): BundledVideoPackCheck {
   const manifestFile = path.join(bundledDir, VIDEO_PACK_MANIFEST_FILE);
@@ -185,7 +190,6 @@ export function inspectBundledVideoPack(bundledDir: string, appVersion: string):
     e.timeline,
     `${e.nodeModules}/@remotion/renderer/package.json`,
     e.chrome,
-    e.ffmpeg,
   ];
   for (const rel of required) {
     const expected = manifest.files[rel];
@@ -200,7 +204,10 @@ export function inspectBundledVideoPack(bundledDir: string, appVersion: string):
       return { valid: false, reason: `內建套件檔案不完整：${rel}` };
     }
   }
-  for (const rel of [e.chrome, e.ffmpeg]) {
+  if (manifest.videoToolsVersion !== VIDEO_TOOLS_VERSION) {
+    return { valid: false, reason: `內建套件需要影片工具 ${manifest.videoToolsVersion}，這個 App 用的是 ${VIDEO_TOOLS_VERSION}` };
+  }
+  for (const rel of [e.chrome]) {
     try {
       fs.accessSync(path.join(bundledDir, rel), fs.constants.X_OK);
     } catch {
@@ -261,6 +268,7 @@ export function buildPackagedServerEnv(
     BROUTER_URL: serverBrouterUrl(merged, brouterPort),
     RECAP_VIDEO_ENABLED: bundled.valid ? '1' : '0',
     VIDEO_PACK_DIR: paths.videoPackDir,
+    VIDEO_TOOLS_DIR: paths.videoToolsDir,
     ...(bundled.valid ? { VIDEO_PACK_BUNDLED_DIR: bundled.dir } : {}),
     OSM_LOCAL_DB: paths.osmDbFile,
   };

@@ -62,6 +62,9 @@ export const API = {
    */
   videoPack: '/api/video-pack',
   videoPackCancel: '/api/video-pack/cancel',
+  /** 影片工具（契約見 videoTools.ts；只限主辦人）：GET 狀態；videoToolsRetry：POST 立刻重試下載。 */
+  videoTools: '/api/video-tools',
+  videoToolsRetry: '/api/video-tools/retry',
   /**
    * 離線地圖資料包（契約見 osmPack.ts；只限主辦人＋本機）：GET 狀態（OsmPackStatusResponse）、
    * POST 開始下載（StartOsmPackDownloadRequest → 202 OsmPackStatusResponse）、DELETE 移除（或清掉錯誤狀態）。
@@ -78,6 +81,16 @@ export const API = {
   setupRestart: '/api/setup/restart',
   /** GET SystemStatusResponse（本機＋主辦人；首次設定時本機即可） */
   systemStatus: '/api/setup/status',
+  /**
+   * 程式內更新（契約見 update.ts；只限主辦人＋本機）：GET UpdateStatusResponse；
+   * POST check／install（InstallUpdateRequest）／cancel；PUT settings（UpdateSettingsRequest）。
+   * POST、PUT 一律要求 Content-Type: application/json。
+   */
+  update: '/api/update',
+  updateCheck: '/api/update/check',
+  updateInstall: '/api/update/install',
+  updateCancel: '/api/update/cancel',
+  updateSettings: '/api/update/settings',
   /** 主辦人查詢路由引擎狀態（GET），啟動與下載（POST）均不收參數，回傳 BrouterRecoveryStatus */
   brouterStatus: '/api/brouter/status',
   brouterStart: '/api/brouter/start',

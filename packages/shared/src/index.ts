@@ -30,3 +30,5 @@ export * from './osmPack.js';
 export * from './climbs.js';
 export * from './riderTrails.js';
 export * from './recapDerivedRoute.js';
+export * from './update.js';
+export * from './videoTools.js';

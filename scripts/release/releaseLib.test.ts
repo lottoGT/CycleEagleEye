@@ -87,7 +87,7 @@ describe('ghReleaseCommand', () => {
     expect(gh).toContain('gh release create v0.1.0 --repo lottoGT/CycleEagleEye --draft');
     expect(gh).toContain('--notes-file release-notes-0.1.0.md');
     expect(gh).toContain(`--target ${'b'.repeat(40)}`);
-    expect(gh).toMatch(/CycleEagleEye-0\.1\.0-arm64\.dmg SHA256SUMS-0\.1\.0\.txt$/);
+    expect(gh).toMatch(/CycleEagleEye-0\.1\.0-arm64\.dmg SHA256SUMS-0\.1\.0\.txt update\.json update\.json\.sig$/);
   });
 
   it('bash 解析出的參數正確（不執行 gh）', () => {

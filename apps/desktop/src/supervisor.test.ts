@@ -199,3 +199,32 @@ describe('probe', () => {
     await new Promise<void>((r) => other.close(() => r()));
   });
 });
+
+describe('和 server 的 IPC 通道', () => {
+  it('收得到 server 的訊息、送得出訊息；沒有在跑時 send 不丟錯', async () => {
+    const dir = tempDir();
+    const script = path.join(dir, 'ipc-server.cjs');
+    fs.writeFileSync(
+      script,
+      `const http = require('node:http');
+process.on('message', (m) => process.send({ echo: m }));
+http.createServer((req, res) => res.end('{"ok":true}')).listen(Number(process.env.PORT), '127.0.0.1');`,
+    );
+    const port = await freePort();
+    const received: unknown[] = [];
+    const sup = new ServerSupervisor({
+      logFile: path.join(dir, 'server.log'),
+      onState: () => {},
+      onMessage: (m) => received.push(m),
+      resolveLaunch: () => ({ command: process.execPath, args: [script], cwd: dir, env: { PORT: String(port) }, port }),
+    });
+    cleanups.push(() => sup.stop());
+    sup.send({ early: true });
+    await sup.start();
+    sup.send({ hello: 1 });
+    for (let i = 0; i < 50 && received.length === 0; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(received).toEqual([{ echo: { hello: 1 } }]);
+    await sup.stop();
+    sup.send({ late: true });
+  });
+});

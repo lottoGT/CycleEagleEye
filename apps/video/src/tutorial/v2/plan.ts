@@ -40,7 +40,7 @@ export const V2_SHOTS: readonly V2ShotMeta[] = [
     hint: 'Apple 晶片 Mac　/　內建引擎與影片套件',
     phrases: [
       '先看電腦：需要 Apple 晶片的 Mac、',
-      'macOS 12 以上、8 GB 記憶體，',
+      'macOS 13 以上、8 GB 記憶體，',
       '要做紀念影片建議 16 GB，',
       '硬碟留 2 GB。',
       '已內建路線引擎和影片套件，',
@@ -49,7 +49,7 @@ export const V2_SHOTS: readonly V2ShotMeta[] = [
     english: [
       [
         'First, your Mac: Apple silicon (M1 or later),',
-        'macOS 12 or later, and 8 GB RAM',
+        'macOS 13 or later, and 8 GB RAM',
         '(16 GB recommended for recap videos),',
         'with 2 GB of free disk space.',
       ],
@@ -244,6 +244,7 @@ export const english: readonly (readonly string[])[] = V2_SHOTS.flatMap((s) => s
 export function toV2SpokenText(text: string): string {
   const pre = text
     .replaceAll('|', '')
+    .replaceAll('macOS 13', 'Mac O S 十三')
     .replaceAll('macOS 12', 'Mac O S 十二')
     .replaceAll('macOS', 'Mac O S')
     .replaceAll('16 GB', '十六 G-B')

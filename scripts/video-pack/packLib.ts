@@ -128,6 +128,7 @@ export interface ManifestInput {
   remotionVersion: string;
   chromeVersion: string | null;
   builtAt: string;
+  videoToolsVersion: string;
   entries: VideoPackManifest['entries'];
   stageDir: string;
 }
@@ -151,6 +152,7 @@ export function buildManifest(input: ManifestInput): VideoPackManifest {
     chromeVersion: input.chromeVersion,
     builtAt: input.builtAt,
     entries: input.entries,
+    videoToolsVersion: input.videoToolsVersion,
     files,
     license: { summary: VIDEO_PACK_LICENSE_SUMMARY, url: VIDEO_PACK_LICENSE_URL },
   };

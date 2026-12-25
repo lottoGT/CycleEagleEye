@@ -1,0 +1,37 @@
+name: 功能建議 / Feature Request
+description: 提出新功能構想或現有流程的改進建議
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **提醒 / Reminder**：請不要在建議內容或附圖中貼出 API 金鑰、`.env`、邀請連結（含 token 或 `*.ts.net`）或真實住家位置。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用情境與痛點 / Problem or use case
+      description: 這個建議是為了解決團騎、觀戰或架設時的什麼問題？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建議做法 / Proposed solution
+      description: 你希望程式怎麼運作？
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 其他替代方案或補充（選填）/ Alternatives or additional context (optional)
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: 公開前確認 / Privacy checklist
+      options:
+        - label: 我已確認內容與附圖不含金鑰、`.env`、邀請連結或真實住家位置
+          required: true

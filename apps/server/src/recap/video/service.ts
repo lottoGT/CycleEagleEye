@@ -16,6 +16,7 @@ import {
   RECAP_RENDER_TOKEN_TTL_MS,
   RECAP_VIDEO_QUEUE_MAX,
   RECAP_VIDEO_RETENTION_MS,
+  videoToolsNotReadyMessage,
   type RecapMapLayer,
   type RecapPhoto,
   type RecapScene,
@@ -26,6 +27,7 @@ import {
 } from '@cgel/shared';
 import type { Clock, EventStore } from '../../events/store.js';
 import { isRecapVideoAvailable } from '../../videoPack/runtime.js';
+import type { VideoToolsService } from '../../videoTools/service.js';
 import { isVolumePathUnmounted } from '../../host/service.js';
 import { effectivePrivacyEndpointM } from '../../privacy/filter.js';
 import type { RiderStore } from '../../riders/store.js';
@@ -143,7 +145,7 @@ export type CreateResult =
   | { ok: true; job: VideoJobRow; reused: boolean }
   | {
       ok: false;
-      code: 'ride_not_ended' | 'video_template_unavailable' | 'video_queue_full' | 'recap_base_not_ready';
+      code: 'ride_not_ended' | 'video_template_unavailable' | 'video_queue_full' | 'recap_base_not_ready' | 'video_tools_not_ready';
       message: string;
     };
 
@@ -166,6 +168,8 @@ export interface VideoDeps {
   /** 沒傳（或 autoRun 為 false）時不會自己開始處理佇列 */
   painted?: PaintedRenderer;
   autoRun?: boolean;
+  /** 下載來的影片工具：還沒好時不建立新工作，排隊中的等它好了再做 */
+  tools?: Pick<VideoToolsService, 'isReady' | 'state'>;
   /** 功能開關（預設即時依 RECAP_VIDEO_ENABLED 與影片製作套件是否安裝） */
   enabled?: boolean;
 }
@@ -523,6 +527,9 @@ export class VideoService {
     if (this.store.queued().length + this.store.countRendering() >= RECAP_VIDEO_QUEUE_MAX) {
       return { ok: false, code: 'video_queue_full', message: '影片排隊的人太多了，請稍後再試' };
     }
+    if (this.deps.tools && !this.deps.tools.isReady()) {
+      return { ok: false, code: 'video_tools_not_ready', message: videoToolsNotReadyMessage(this.deps.tools.state()) };
+    }
     const job: VideoJobRow = {
       id: randomUUID(),
       eventId: event.id,
@@ -665,6 +672,8 @@ export class VideoService {
     this.failRetiredQueued();
     const next = this.store.queued()[0];
     if (!next || !this.canRun(next)) return;
+    // 工具還沒好：留在佇列，VideoToolsService 就緒時會再呼叫 kick()
+    if (this.deps.tools && !this.deps.tools.isReady()) return;
     const abort = new AbortController();
     this.running = { jobId: next.id, abort };
     this.store.markRendering(next.id, this.deps.clock());
@@ -894,6 +903,11 @@ export class VideoService {
       if (signal.aborted && this.store.get(job.id)?.status === 'failed') return;
       if (err instanceof MapDataPendingError && !signal.aborted) {
         this.enterMapWait(job, err);
+        return;
+      }
+      // 做到一半影片工具壞掉或被刪：回佇列，修好後重做，不算永久失敗
+      if (!signal.aborted && this.deps.tools && !this.deps.tools.isReady()) {
+        this.store.requeueRendering();
         return;
       }
       const message = err instanceof VideoError ? err.message : '影片產生時發生預期外的錯誤，請稍後再試';

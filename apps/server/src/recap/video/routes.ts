@@ -11,6 +11,7 @@ const STATUS_BY_CODE = {
   recap_base_not_ready: 409,
   video_template_unavailable: 400,
   video_queue_full: 429,
+  video_tools_not_ready: 503,
 } as const;
 
 export function videoRoutes(s: Services) {

@@ -27,6 +27,8 @@ import { rideLogRoutes } from './rideLog/routes.js';
 import { hostSettingsRoutes } from './host/routes.js';
 import { osmPackRoutes } from './osmPack/routes.js';
 import { videoPackRoutes } from './videoPack/routes.js';
+import { videoToolsRoutes } from './videoTools/routes.js';
+import { updateRoutes } from './update/routes.js';
 import { downloadRoutes } from './downloads/routes.js';
 import { setupRoutes, type SetupRoutesOptions } from './setup/routes.js';
 import { SystemStatusService } from './setup/status.js';
@@ -113,7 +115,9 @@ export function createApp(services: Services = createServices(), options?: Creat
   app.route('/', rideLogRoutes(services));
   app.route('/', hostSettingsRoutes(services));
   app.route('/', videoPackRoutes(services));
+  app.route('/', videoToolsRoutes(services));
   app.route('/', osmPackRoutes(services));
+  app.route('/', updateRoutes(services));
   app.route('/', traccarRoutes(services));
   app.route('/', simulatorRoutes(services));
   app.route('/', brouterRoutes());

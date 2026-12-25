@@ -3,6 +3,8 @@
  * 不碰檔案系統，方便測試；實際動作在 release-mac.ts。
  */
 
+import { UPDATE_MANIFEST_FILE, UPDATE_SIGNATURE_FILE } from '../../packages/shared/src/update.js';
+
 export const DEFAULT_REPO = 'lottoGT/CycleEagleEye';
 export const DEFAULT_RELEASE_ROOT = '/Volumes/AI-SSD/God-eye-rider/安裝包';
 
@@ -76,7 +78,7 @@ export function ghReleaseCommand(input: GhCommandInput): string {
     notesFileName(version),
   ];
   if (commit) args.push('--target', commit);
-  args.push(dmgFileName(version), sumsFileName(version));
+  args.push(dmgFileName(version), sumsFileName(version), UPDATE_MANIFEST_FILE, UPDATE_SIGNATURE_FILE);
   return [`cd ${shellQuote(releaseDir)}`, args.map(shellQuote).join(' ')].join('\n');
 }
 
@@ -97,7 +99,7 @@ export function releaseNotes(input: NotesInput): string {
   const commitLine = commit ? `（commit \`${commit.slice(0, 7)}\`）` : '';
   return `# CycleEagleEye ${version}
 
-公路車約騎與 3D 觀戰室的主辦人桌面程式${commitLine}。**目前只有 Apple 晶片（M1 以後）的 Mac 版**；Intel Mac、Windows、Linux 製作中。
+公路車約騎與 3D 觀戰室的主辦人桌面程式${commitLine}。**目前只有 Apple 晶片（M1 以後）的 Mac 版，需要 macOS 13 以上；紀念影片需要的工具標示 macOS 15 以上，13、14 沒有實測**；Intel Mac、Windows、Linux 製作中。
 
 | 檔案 | 說明 |
 |---|---|
@@ -109,7 +111,7 @@ export function releaseNotes(input: NotesInput): string {
 1. 下載 \`${dmg}\`，點兩下打開。
 2. 把 **CycleEagleEye** 拖到旁邊的 **Applications（應用程式）** 資料夾，然後在 Finder 側邊欄退出安裝包。
 3. 打開「應用程式」裡的 **CycleEagleEye**。第一次會被 macOS 擋下，請看下一節「強制打開」。
-4. 第一次開啟會進設定頁：設定主辦人密碼，金鑰都可以之後再填。同時會在背景下載台灣路網（約 68 MB），下載完才能規劃路線，其他功能可以先用。
+4. 第一次開啟會進設定頁：設定主辦人密碼，金鑰都可以之後再填。同時會在背景下載台灣路網（約 68 MB），下載完才能規劃路線，其他功能可以先用。另外會從 npm 官方網址下載影片工具（FFmpeg 等，約 8 MB；安裝包不含），下載完才能產生紀念影片。
 5. 要讓車友與親友從外面連進來，另外安裝 [Tailscale](https://tailscale.com/download/mac)（官網或 Mac App Store）並登入，再到儀表板打開「對外網址」。
 
 ## 第一次打開被擋下：「強制打開」
@@ -150,12 +152,13 @@ ${sha256SumsLine(sha256, dmg)}
 
 ## 更新與移除
 
-- **更新**：下載新版 dmg，把 App 拖到「應用程式」覆蓋舊的。活動、路線與設定存在 \`~/Library/Application Support/CycleEagleEye\`，不會不見。
+- **更新**：有新版時主辦人畫面會通知，按「立即更新」即可；也可以自己下載新版 dmg，把 App 拖到「應用程式」覆蓋舊的。活動、路線與設定存在 \`~/Library/Application Support/CycleEagleEye\`，不會不見。
 - **移除**：見 README 的「移除」一節。
 
 ---
 
-**English**: Unsigned (ad-hoc) build for Apple silicon Macs. After the first launch is blocked, open
+**English**: Unsigned (ad-hoc) build for Apple silicon Macs (macOS 13+; the recap video tools target macOS 15+, and
+macOS 13/14 are untested). On first launch the app downloads the Taiwan road network and the video tools (FFmpeg etc., from the official npm registry; not included in the installer). After the first launch is blocked, open
 System Settings → Privacy & Security and click **Open Anyway**. Do not disable Gatekeeper.
 Verify the download with \`shasum -a 256 -c ${sums}\`.
 `;

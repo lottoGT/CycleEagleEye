@@ -10,6 +10,7 @@ import {
   ipcMain,
   Menu,
   nativeImage,
+  net,
   powerSaveBlocker,
   screen,
   session,
@@ -18,7 +19,12 @@ import {
   type NativeImage,
   type WebContents,
 } from 'electron';
-import { API, SystemStatusResponse } from '@cgel/shared';
+import { API, SystemStatusResponse, UpdateServerMessage } from '@cgel/shared';
+import { launchApplyHelper } from './update/apply.js';
+import { createBlockerQuery } from './update/blockerQuery.js';
+import { UPDATE_BASE_URL, UPDATE_PUBLIC_KEY } from './update/buildConfig.js';
+import { UpdateController } from './update/controller.js';
+import { freeBytesAt } from './update/files.js';
 import { stopChild, type LoggedChild } from './childProcess.js';
 import {
   buildChildPath,
@@ -120,6 +126,9 @@ let statusTimer: NodeJS.Timeout | null = null;
 let quitting = false;
 let cleanedUp = false;
 let screenshotSeq = 0;
+/** 程式內更新：只有安裝包版有（開發版沒有可以替換的 .app） */
+let updater: UpdateController | null = null;
+const blockerQuery = createBlockerQuery((message) => supervisor?.send(message));
 
 /** 每次啟動前重新讀 .env（設定頁可能改了 PORT） */
 function loadPaths(): { paths: DesktopPaths; port: number; dotEnv: Record<string, string> } {
@@ -373,6 +382,8 @@ function onPageLoaded(wc: WebContents): void {
   }
   maybeTakeScreenshot(wc, url.startsWith('data:') ? 'status' : 'dashboard');
   if (!isAllowedLocalOrigin(url, currentPort)) return;
+  // 剛更新完的版本：主視窗與自己啟動的 server 都就緒，才算啟動成功
+  if (wc === mainWindow?.webContents && mode === 'managed' && serverReady) updater?.confirmStarted();
   if (mode === 'attached') void wc.executeJavaScript(attachedBannerScript()).catch(() => {});
   updateBrouterBanner(brouterState);
 }
@@ -591,6 +602,94 @@ function updateProgressLog(text: string): void {
     .catch(() => {});
 }
 
+// ---------- 程式內更新 ----------
+
+function createUpdater(): UpdateController {
+  return new UpdateController({
+    currentVersion: app.getVersion(),
+    arch: process.arch,
+    osVersion: process.getSystemVersion(),
+    publicKey: UPDATE_PUBLIC_KEY,
+    baseUrl: UPDATE_BASE_URL,
+    userDataDir: app.getPath('userData'),
+    execPath: process.execPath,
+    pid: process.pid,
+    dataDir: () => loadPaths().paths.dataDir,
+    // 不帶 cookie、不送任何使用者資料
+    fetch: (url, init) => net.fetch(url, { signal: init.signal, credentials: 'omit', cache: 'no-store' }),
+    run: (command, args) =>
+      new Promise((resolve, reject) => {
+        execFile(command, args, { maxBuffer: 1024 * 1024, timeout: 10 * 60_000 }, (err, stdout) =>
+          err ? reject(err) : resolve(stdout),
+        );
+      }),
+    freeBytes: freeBytesAt,
+    queryBlocker: () => {
+      if (mode !== 'managed' || supervisor?.state.kind !== 'running') {
+        return Promise.reject(new Error('伺服器不是由這個程式啟動或沒有在執行'));
+      }
+      return blockerQuery.query();
+    },
+    stopServices: async () => {
+      showStatus({ kind: 'progress', title: '正在安裝更新', message: '完成後程式會自動重新開啟，請不要關機。' });
+      await supervisor?.stop();
+      await packagedBrouter?.stop();
+      packagedBrouter = null;
+    },
+    restartServices: () => boot(),
+    launchHelper: (args) => void launchApplyHelper(args, process.env),
+    quit: () => app.quit(),
+    openFile: (file) => shell.openPath(file),
+    onStatus: (status) => supervisor?.send({ type: 'cgel-update:status', status }),
+    log,
+    now: Date.now,
+  });
+}
+
+function onServerMessage(raw: unknown): void {
+  const parsed = UpdateServerMessage.safeParse(raw);
+  if (!parsed.success || !updater) return;
+  const message = parsed.data;
+  if (message.type === 'cgel-update:ready') {
+    supervisor?.send({ type: 'cgel-update:status', status: updater.status() });
+  } else if (message.type === 'cgel-update:blockers') {
+    blockerQuery.answer(message.id, message.blocker);
+  } else {
+    const command = message.command;
+    if (command.kind === 'check') void updater.check({ manual: true });
+    else if (command.kind === 'cancel') updater.cancel();
+    else if (command.kind === 'autoCheck') updater.setAutoCheck(command.enabled);
+    else void updater.install(command.version).catch((err: unknown) => log(`安裝更新：${String(err)}`));
+  }
+}
+
+/** 選單的「檢查更新…」：結果用系統對話框顯示（server 沒開時也能用） */
+async function menuCheckUpdate(): Promise<void> {
+  const show = (message: string, detail: string, buttons = ['好']) =>
+    dialog.showMessageBox({ type: 'info', message, detail, buttons, defaultId: 0, cancelId: buttons.length - 1 });
+  if (!updater) {
+    await show('這個執行方式不支援程式內更新', '只有安裝包版可以在程式內更新。');
+    return;
+  }
+  await updater.check({ manual: true });
+  const status = updater.status();
+  if (status.phase !== 'idle') {
+    await show('更新正在進行中', '請到「設定」頁看進度。');
+  } else if (status.error) {
+    await show(status.error.message, status.error.next);
+  } else if (!status.available) {
+    await show('目前已是最新版本', `版本 ${status.currentVersion}`);
+  } else {
+    const { version, notes } = status.available;
+    const { response } = await show(`有新版 ${version}`, notes, ['立即更新', '稍後']);
+    if (response !== 0) return;
+    await updater.install(version);
+    const after = updater.status();
+    if (after.error) await show(after.error.message, after.error.next);
+    else if (after.manualInstall) await show('請手動完成安裝', after.manualInstall);
+  }
+}
+
 // ---------- 防睡眠 ----------
 
 function setServerReady(ready: boolean): void {
@@ -666,6 +765,7 @@ function rebuildTrayMenu(): void {
       click: () => void runAction('restart-server'),
     },
     ...brouterTrayItems(),
+    { label: '檢查更新…', click: () => void menuCheckUpdate() },
     { label: '重設主辦人密碼…', click: () => openResetPasscodeDialog() },
     { label: '打開設定檔所在資料夾', click: () => void runAction('reveal-env') },
     { label: '查看紀錄檔', click: () => void runAction('open-logs') },
@@ -679,6 +779,7 @@ function setupApplicationMenu(): void {
   const isMac = process.platform === 'darwin';
   const appSubmenu: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [{ role: 'about' as const, label: `關於 ${APP_NAME}` }, { type: 'separator' as const }] : []),
+    { label: '檢查更新…', click: () => void menuCheckUpdate() },
     { label: '重設主辦人密碼…', click: () => openResetPasscodeDialog() },
     { label: '打開設定檔所在資料夾', click: () => void runAction('reveal-env') },
     ...(isMac
@@ -832,6 +933,7 @@ function onSupervisorState(state: SupervisorState): void {
       break;
     case 'error':
       setServerReady(false);
+      updater?.reportStartFailed();
       showError(state.title, state.message, state.logTail);
       break;
     case 'stopping':
@@ -843,6 +945,7 @@ function onSupervisorState(state: SupervisorState): void {
 }
 
 function block(title: string, message: string, logTail = ''): void {
+  updater?.reportStartFailed();
   mode = 'blocked';
   setServerReady(false);
   showError(title, message, logTail);
@@ -910,6 +1013,7 @@ async function boot(): Promise<void> {
     supervisor = new ServerSupervisor({
       logFile: paths.serverLogFile,
       onState: onSupervisorState,
+      onMessage: onServerMessage,
       resolveLaunch: () => {
         const fresh = loadPaths();
         paths = fresh.paths;
@@ -960,6 +1064,7 @@ async function bootPackaged(): Promise<void> {
     supervisor = new ServerSupervisor({
       logFile: paths.serverLogFile,
       onState: onSupervisorState,
+      onMessage: onServerMessage,
       resolveLaunch: () => {
         const fresh = loadPaths();
         paths = fresh.paths;
@@ -982,6 +1087,7 @@ async function bootPackaged(): Promise<void> {
 
 async function shutdownAll(): Promise<void> {
   if (statusTimer) clearInterval(statusTimer);
+  updater?.dispose();
   if (stravaOAuthWindow && !stravaOAuthWindow.isDestroyed()) {
     stravaOAuthWindow.destroy();
     stravaOAuthWindow = null;
@@ -1046,6 +1152,11 @@ if (!app.requestSingleInstanceLock()) {
       isAllowedLocalOrigin(requestingOrigin, currentPort),
     );
 
+    if (packaged) {
+      updater = createUpdater();
+      updater.resume();
+      updater.schedule();
+    }
     setupDesktopIpc();
     setupApplicationMenu();
     mainWindow = createMainWindow();

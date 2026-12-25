@@ -18,10 +18,12 @@ import {
   VIDEO_PACK_MANIFEST_FILE,
   VIDEO_PACK_MIN_APP_VERSION,
   VIDEO_PACK_VERSION,
+  VIDEO_TOOLS_VERSION,
   videoPackFileName,
 } from '@cgel/shared';
 import { bundleTemplate, sourceHash } from '../../apps/server/src/recap/video/templateBundle.js';
 import { extractZip } from '../../apps/server/src/packCore/zip.js';
+import { assertNoForbiddenFiles } from '../package-mac/check-forbidden-files.js';
 import { verifyPackDeep } from '../../apps/server/src/videoPack/verify.js';
 import {
   buildManifest,
@@ -61,14 +63,16 @@ try {
   await build({ ...common, entryPoints: [path.join(repoRoot, 'apps/server/src/recap/video/compose-worker.ts')], outfile: path.join(stage, 'worker/compose-worker.mjs') });
   await build({ ...common, entryPoints: [path.join(repoRoot, 'apps/video/src/painted/timeline.ts')], outfile: path.join(stage, 'worker/timeline.mjs') });
 
-  // 3. node_modules：@remotion/renderer 與它執行需要的相依套件，加上 darwin-arm64 的 compositor（內含 ffmpeg／ffprobe）
+  // 3. node_modules：@remotion/renderer 與它執行需要的相依套件。compositor（內含 FFmpeg）是 optionalDependencies，
+  //    刻意不收：使用者的電腦第一次啟動時自己從 npm 下載（apps/server/src/videoTools/）
   log('收集 @remotion/renderer 相依套件…');
-  const compositor = `@remotion/compositor-darwin-${VIDEO_PACK_ARCH}`;
+  if (remotionVersion !== VIDEO_TOOLS_VERSION) {
+    throw new Error(`Remotion ${remotionVersion} 與影片工具固定版本 ${VIDEO_TOOLS_VERSION} 不一致，請更新 packages/shared/src/videoTools.ts`);
+  }
   const closure = collectDependencyClosure({
     // react 與 react-dom 是 renderer 的 peerDependencies，載入時會用到（react/jsx-runtime）
-    roots: ['@remotion/renderer', compositor, 'react', 'react-dom'],
+    roots: ['@remotion/renderer', 'react', 'react-dom'],
     repoRoot,
-    optionalFilter: (n) => n === compositor,
   });
   for (const p of closure) {
     fs.cpSync(p.srcDir, path.join(stage, p.destRel), {
@@ -80,17 +84,23 @@ try {
   }
   log(`  ${closure.length} 個套件：${closure.map((p) => p.name).join(', ')}`);
 
-  // 4. chrome-headless-shell：Remotion 官方下載（固定版本，Remotion 4.0.547 對應的那一版）
+  // 4. chrome-headless-shell：Remotion 官方下載（固定版本，Remotion 4.0.551 對應的那一版）
   log('取得 Chrome Headless Shell（Remotion 官方）…');
   const renderer = await import('@remotion/renderer');
   const status = await renderer.ensureBrowser({ chromeMode: 'headless-shell', logLevel: 'info' });
   if (status.type !== 'local-puppeteer-browser') throw new Error(`取不到 headless shell（${status.type}）`);
   const shellSrcDir = path.dirname(status.path);
-  fs.cpSync(shellSrcDir, path.join(stage, 'chrome-headless-shell'), { recursive: true, dereference: false, verbatimSymlinks: true });
+  fs.cpSync(shellSrcDir, path.join(stage, 'chrome-headless-shell'), {
+    recursive: true,
+    dereference: false,
+    verbatimSymlinks: true,
+    // Finder 打開過資料夾就會留下 .DS_Store，而且之後還會改它，校驗會對不上
+    filter: (src) => !src.endsWith('.DS_Store'),
+  });
   const chromeVersion = status.path.split(path.sep).find((s) => /^\d+\.\d+\.\d+\.\d+/.test(s)) ?? null;
 
   // 5. manifest
-  const ffmpegRel = `node_modules/${compositor}/ffmpeg`;
+  assertNoForbiddenFiles(stage);
   const manifest = buildManifest({
     packVersion: VIDEO_PACK_VERSION,
     appVersionMin: VIDEO_PACK_MIN_APP_VERSION,
@@ -98,6 +108,7 @@ try {
     templateHash: sourceHash(repoRoot),
     remotionVersion,
     chromeVersion,
+    videoToolsVersion: VIDEO_TOOLS_VERSION,
     builtAt: new Date().toISOString(),
     entries: {
       site: 'site',
@@ -105,7 +116,6 @@ try {
       timeline: 'worker/timeline.mjs',
       nodeModules: 'node_modules',
       chrome: `chrome-headless-shell/${path.basename(status.path)}`,
-      ffmpeg: ffmpegRel,
     },
     stageDir: stage,
   });
@@ -124,8 +134,8 @@ try {
   const zipSha = sha256OfFile(zipPath);
   fs.writeFileSync(`${zipPath}.sha256`, `${zipSha}  ${zipName}\n`);
 
-  // 7. 驗收：用 server 安裝時同一套程式解開、完整驗證，再用套件自己的 node_modules 載入 renderer 並執行 ffmpeg
-  log('驗證產出的 zip（解壓、逐檔 SHA256、載入 renderer）…');
+  // 7. 驗收：用 server 安裝時同一套程式解開、完整驗證，再用套件自己的 node_modules 載入 renderer
+  log('驗證產出的 zip（解壓、逐檔 SHA256、載入 renderer、確認沒有 FFmpeg）…');
   const verifyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cgel-video-pack-verify-'));
   try {
     const dest = path.join(verifyDir, 'video-pack');
@@ -134,8 +144,7 @@ try {
     if (!v.ok) throw new Error(`產出的套件驗證失敗：${v.reason}`);
     const req = (await import('node:module')).createRequire(path.join(dest, 'node_modules', 'noop.js'));
     if (typeof (req('@remotion/renderer') as { renderMedia?: unknown }).renderMedia !== 'function') throw new Error('套件裡的 @remotion/renderer 無法載入');
-    const ffv = execFileSync(path.join(dest, v.inspection.manifest.entries.ffmpeg), ['-version'], { encoding: 'utf8', cwd: path.dirname(path.join(dest, v.inspection.manifest.entries.ffmpeg)) }).split('\n')[0];
-    log(`  ffmpeg：${ffv}`);
+    assertNoForbiddenFiles(dest);
   } finally {
     fs.rmSync(verifyDir, { recursive: true, force: true });
   }

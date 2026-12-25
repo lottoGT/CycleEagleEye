@@ -51,8 +51,8 @@ describe('V2 tutorial plan & slot specs', () => {
   });
 
   it('applies BreezyVoice pronunciation overrides without mutating displayed subtitles', () => {
-    const spoken = toV2SpokenText('macOS 12、8 GB、16 GB、dmg、GitHub、README、AI、DIY、Tailscale、CycleEagleEye、V3');
-    expect(spoken).toContain('麥克 O S 十二');
+    const spoken = toV2SpokenText('macOS 13、8 GB、16 GB、dmg、GitHub、README、AI、DIY、Tailscale、CycleEagleEye、V3');
+    expect(spoken).toContain('麥克 O S 十三');
     expect(spoken).toContain('八 G-B');
     expect(spoken).toContain('十六 G-B');
     expect(spoken).toContain('D M G');

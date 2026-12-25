@@ -25,8 +25,8 @@ describe('stageVideoPack', () => {
     const destDir = path.join(dir, 'resources/video-pack');
 
     const res = await stageVideoPack({ zipPath, destDir, appVersion: '0.1.0' });
-    expect(res.packVersion).toBe('1.0.0');
-    expect(res.fileCount).toBe(7);
+    expect(res.packVersion).toBe('2.0.0');
+    expect(res.fileCount).toBe(6);
     expect(fs.existsSync(path.join(destDir, 'manifest.json'))).toBe(true);
     expect(fs.statSync(path.join(destDir, 'chrome-headless-shell/chrome-headless-shell')).mode & 0o111).not.toBe(0);
   });

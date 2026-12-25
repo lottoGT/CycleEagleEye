@@ -30,6 +30,9 @@ function shutdown(exitCode: number): void {
 registerRestartHandler((exitCode) => shutdown(exitCode));
 process.once('exit', () => brouter.onExit());
 
+// 桌面程式異常消失（IPC 通道斷掉）時跟著結束，不要留一個佔著埠的 server
+if (config.supervised && process.send) process.once('disconnect', () => shutdown(0));
+
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => shutdown(0));
 }

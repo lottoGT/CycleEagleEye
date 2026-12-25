@@ -44,6 +44,12 @@ if [ ! -d node_modules/electron/dist/Electron.app ]; then
   echo "    下載 Electron 程式本體"
   node node_modules/electron/install.js
 fi
+# 產出第三方授權總表（含各 npm 套件授權原文）並附帶大型上游授權原文檔（Electron、Chromium、CesiumJS、Remotion）
+node --import tsx scripts/package-mac/generate-notices.ts --stage "$STAGE" --include-npm-texts --out "$RES/licenses/THIRD_PARTY_NOTICES.md"
+[ -f node_modules/electron/dist/LICENSE ] && cp node_modules/electron/dist/LICENSE "$RES/licenses/LICENSE.electron"
+[ -f node_modules/electron/dist/LICENSES.chromium.html ] && cp node_modules/electron/dist/LICENSES.chromium.html "$RES/licenses/LICENSES.chromium.html"
+[ -f node_modules/cesium/LICENSE.md ] && cp node_modules/cesium/LICENSE.md "$RES/licenses/LICENSE.cesium.md"
+[ -f node_modules/remotion/LICENSE.md ] && cp node_modules/remotion/LICENSE.md "$RES/licenses/LICENSE.remotion.md"
 node --import tsx scripts/package-mac/build-dmg.ts "$STAGE" "$B/out"
 
 DMG="$(ls "$B"/out/*.dmg | head -1)"

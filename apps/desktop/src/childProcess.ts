@@ -14,14 +14,23 @@ export interface LoggedChild {
 export function spawnLogged(
   command: string,
   args: readonly string[],
-  options: SpawnOptions & { logFile: string; onOutput?: (text: string) => void },
+  options: SpawnOptions & {
+    logFile: string;
+    onOutput?: (text: string) => void;
+    /** 給了就開 Node IPC 通道 */
+    onMessage?: (message: unknown) => void;
+  },
 ): LoggedChild {
-  const { logFile, onOutput, ...spawnOptions } = options;
+  const { logFile, onOutput, onMessage, ...spawnOptions } = options;
   const writer: RotatingLogWriter = createRotatingLogWriter(logFile);
   const stamp = new Date().toISOString();
   writer.write(`\n[desktop ${stamp}] 啟動：${command} ${args.join(' ')}\n`);
 
-  const child = spawn(command, args, { ...spawnOptions, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(command, args, {
+    ...spawnOptions,
+    stdio: onMessage ? ['ignore', 'pipe', 'pipe', 'ipc'] : ['ignore', 'pipe', 'pipe'],
+  });
+  if (onMessage) child.on('message', onMessage);
   const forward = (chunk: Buffer) => {
     writer.write(chunk);
     onOutput?.(chunk.toString('utf8'));

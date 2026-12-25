@@ -3,14 +3,14 @@
  *
  * 安裝包（.dmg）不含影片功能。主辦人在設定頁按「下載影片製作套件」，server 從 GitHub Releases 下載
  * 一個**建置時預先打包好、版本固定**的 zip，驗證後解壓到 <userData>/video-pack，之後產生紀念影片
- * 就用套件裡的模板、headless Chrome 與 ffmpeg，不再即時打包——使用者做出來的影片風格、版面、規則
+ * 就用套件裡的模板與 headless Chrome（FFmpeg 等工具另外下載，見 videoTools.ts），不再即時打包——使用者做出來的影片風格、版面、規則
  * 與官方介紹影片一致。
  *
  * 套件 zip 的內容（scripts/video-pack/ 的 `npm run pack:video` 產出）：
  *   manifest.json                           本檔的 VideoPackManifest
  *   site/                                   Remotion 打包好的模板（serveUrl）
  *   worker/compose-worker.mjs、timeline.mjs 渲染子行程與時間軸模組（esbuild 單檔）
- *   node_modules/                           @remotion/renderer 與其相依套件、compositor（內含 ffmpeg／ffprobe）
+ *   node_modules/                           @remotion/renderer 與其相依套件（不含 compositor／FFmpeg）
  *   chrome-headless-shell/                  Remotion 官方的 headless shell（固定版本）
  *
  * 只能從 server 依 App 版本組出的網址下載（見 apps/server/src/videoPack/）；前端不能傳網址。
@@ -25,11 +25,11 @@ export const VIDEO_PACK_ARCH = 'arm64';
  * 目前這個 App 版本會下載的套件版本。模板、渲染規則或 Remotion／Chrome 版本有變動時才調高，
  * 並重新 `npm run pack:video` 上傳。
  */
-export const VIDEO_PACK_VERSION = '1.0.0';
+export const VIDEO_PACK_VERSION = '2.0.0';
 /** 這一版套件最低相容的 App 版本（寫進 manifest.appVersionMin） */
 export const VIDEO_PACK_MIN_APP_VERSION = '0.1.0';
 /** 下載大小的概估（MB），設定頁在還沒下載前顯示；實際大小以 Release 檔案為準 */
-export const VIDEO_PACK_APPROX_DOWNLOAD_MB = 162;
+export const VIDEO_PACK_APPROX_DOWNLOAD_MB = 155;
 export const VIDEO_PACK_LICENSE_URL = 'https://www.remotion.dev/license';
 export const VIDEO_PACK_LICENSE_SUMMARY =
   '影片產生使用 Remotion，個人與 3 人以內公司免費，其他情況請看 remotion.dev/license。';
@@ -79,8 +79,9 @@ export const VideoPackManifest = z.object({
     timeline: RelativePath,
     nodeModules: RelativePath,
     chrome: RelativePath,
-    ffmpeg: RelativePath,
   }),
+  /** 這份套件要搭配的影片工具版本（videoTools.ts）；工具不放在套件裡 */
+  videoToolsVersion: z.string(),
   /** 每個檔案的 SHA256 與大小（不含 manifest.json 本身）。套件內不可有清單以外的檔案 */
   files: z.record(RelativePath, z.object({ sha256: Sha256, size: z.number().int().nonnegative() })),
   license: z.object({ summary: z.string(), url: z.string() }),

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import { BROUTER_SETUP_FILE_ENV, PACKAGED_ENV, SUPERVISED_ENV, VIDEO_PACK_MANIFEST_FILE, type VideoPackManifest } from '@cgel/shared';
+import { BROUTER_SETUP_FILE_ENV, PACKAGED_ENV, SUPERVISED_ENV, VIDEO_PACK_MANIFEST_FILE, VIDEO_TOOLS_VERSION, type VideoPackManifest } from '@cgel/shared';
 import {
   buildBrouterLaunch,
   buildPackagedServerEnv,
@@ -38,7 +38,6 @@ function createFakePackagedApp(opts: { appVersion?: string; manifestOverrides?: 
     'worker/timeline.mjs': { data: 'export {}' },
     'node_modules/@remotion/renderer/package.json': { data: '{}' },
     'chrome-headless-shell/chrome-headless-shell': { data: '#!/bin/sh\n', mode: opts.skipExec ? 0o644 : 0o755 },
-    'node_modules/@remotion/compositor-darwin-arm64/ffmpeg': { data: '#!/bin/sh\n', mode: opts.skipExec ? 0o644 : 0o755 },
   };
   const files: VideoPackManifest['files'] = {};
   for (const [rel, item] of Object.entries(entries)) {
@@ -50,7 +49,7 @@ function createFakePackagedApp(opts: { appVersion?: string; manifestOverrides?: 
   }
   const manifest: VideoPackManifest = {
     schemaVersion: 1,
-    packVersion: '1.0.0',
+    packVersion: '2.0.0',
     appVersionMin: '0.1.0',
     appVersionMax: null,
     platform: 'darwin',
@@ -65,8 +64,8 @@ function createFakePackagedApp(opts: { appVersion?: string; manifestOverrides?: 
       timeline: 'worker/timeline.mjs',
       nodeModules: 'node_modules',
       chrome: 'chrome-headless-shell/chrome-headless-shell',
-      ffmpeg: 'node_modules/@remotion/compositor-darwin-arm64/ffmpeg',
     },
+    videoToolsVersion: VIDEO_TOOLS_VERSION,
     files,
     license: { summary: 'Remotion', url: 'https://www.remotion.dev/license' },
     ...opts.manifestOverrides,
@@ -97,6 +96,7 @@ describe('resolvePackagedPaths', () => {
     expect(p.brouterSetupFile).toBe(path.join(UD, 'data', 'brouter-setup.json'));
     expect(p.videoPackDir).toBe(path.join(UD, 'video-pack'));
     expect(p.bundledVideoPackDir).toBe(path.join(RES, 'video-pack'));
+    expect(p.videoToolsDir).toBe(path.join(UD, 'video-tools'));
   });
 
   it('沒有任何路徑寫進 Resources 以外的程式資料夾，也沒有資料寫進 Resources', () => {

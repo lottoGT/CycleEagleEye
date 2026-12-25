@@ -46,7 +46,7 @@ async function install(svc: VideoPackService): Promise<void> {
   await svc.whenIdle();
 }
 
-/** 已經裝好的舊套件（版本 1.0.0，內容可辨識） */
+/** 已經裝好的舊套件（版本 2.0.0，內容可辨識） */
 async function installOld(svc: VideoPackService): Promise<void> {
   server.serve(buildZip(fixturePackFiles()));
   await install(svc);
@@ -95,8 +95,8 @@ describe('VideoPackService install', () => {
     server.serve(goodZip());
     await install(svc);
     const s = svc.getStatus();
-    expect(s.status).toMatchObject({ state: 'installed', packVersion: '1.0.0', remotionVersion: '4.0.547' });
-    expect(s.installedPackVersion).toBe('1.0.0');
+    expect(s.status).toMatchObject({ state: 'installed', packVersion: '2.0.0', remotionVersion: '4.0.547' });
+    expect(s.installedPackVersion).toBe('2.0.0');
     expect(inspectPackQuick(packDir, '0.1.0').kind).toBe('ok');
     expect(fs.statSync(path.join(packDir, 'chrome-headless-shell/chrome-headless-shell')).mode & 0o111).not.toBe(0);
     // 暫存檔都清掉
@@ -152,7 +152,7 @@ describe('VideoPackService install', () => {
     const s = svc.getStatus();
     expect(s.status).toMatchObject({ state: 'error' });
     expect(s.status.state === 'error' && s.status.message).toMatch(/SHA256/);
-    expect(s.installedPackVersion).toBe('1.0.0');
+    expect(s.installedPackVersion).toBe('2.0.0');
     expect(indexOf(packDir)).toBe('<html>template</html>');
     expect(fs.readdirSync(root)).toEqual(['video-pack']);
   });
@@ -187,7 +187,7 @@ describe('VideoPackService install', () => {
     const st = svc.getStatus();
     expect(st.status).toMatchObject({ state: 'error' });
     expect(st.status.state === 'error' && st.status.message).toMatch(/支援 App/);
-    expect(st.installedPackVersion).toBe('1.0.0');
+    expect(st.installedPackVersion).toBe('2.0.0');
     expect(indexOf(packDir)).toBe('<html>template</html>');
   });
 
@@ -210,11 +210,11 @@ describe('VideoPackService install', () => {
   });
 
   it('pack version different from what the app expects: rejected', async () => {
-    const { svc } = makeService({ expectedPackVersion: '2.0.0' });
+    const { svc } = makeService({ expectedPackVersion: '2.5.0' });
     server.serve(buildZip(fixturePackFiles()));
     await install(svc);
     const st = svc.getStatus().status;
-    expect(st.state === 'error' && st.message).toMatch(/2\.0\.0/);
+    expect(st.state === 'error' && st.message).toMatch(/2\.5\.0/);
   });
 
   it('interrupted download (connection dropped mid-body): old pack stays, temp files removed', async () => {
@@ -306,7 +306,7 @@ describe('VideoPackService remove and recovery', () => {
     const { svc, packDir } = makeService();
     await installOld(svc);
     const upgraded = new VideoPackService({ packDir, appVersion: '0.0.1', githubRepo: null, urlOverride: null });
-    expect(upgraded.getStatus().status).toMatchObject({ state: 'incompatible', packVersion: '1.0.0' });
+    expect(upgraded.getStatus().status).toMatchObject({ state: 'incompatible', packVersion: '2.0.0' });
   });
 
   it('startup recovers a pack left half-swapped (.old without packDir) and removes stale temp files', async () => {
@@ -322,7 +322,7 @@ describe('VideoPackService remove and recovery', () => {
 });
 
 describe('VideoPackService bundled pack support', () => {
-  async function makeBundled(packVersion = '1.0.0'): Promise<string> {
+  async function makeBundled(packVersion = '2.0.0'): Promise<string> {
     const root = tmp();
     const zip = path.join(root, 'b.zip');
     fs.writeFileSync(zip, buildZip(fixturePackFiles({ packVersion })));
@@ -332,29 +332,29 @@ describe('VideoPackService bundled pack support', () => {
   }
 
   it('uses bundled pack out of the box when user packDir is empty', async () => {
-    const bundledPackDir = await makeBundled('1.0.0');
+    const bundledPackDir = await makeBundled('2.0.0');
     const { svc } = makeService({ bundledPackDir });
     const s = svc.getStatus();
     expect(s.mode).toBe('pack');
-    expect(s.installedPackVersion).toBe('1.0.0');
-    expect(s.status).toMatchObject({ state: 'installed', packVersion: '1.0.0' });
+    expect(s.installedPackVersion).toBe('2.0.0');
+    expect(s.status).toMatchObject({ state: 'installed', packVersion: '2.0.0' });
     expect(svc.resolveActive()?.source).toBe('bundled');
   });
 
   it('refuses to remove when only bundled pack is present, never deleting bundledPackDir', async () => {
-    const bundledPackDir = await makeBundled('1.0.0');
+    const bundledPackDir = await makeBundled('2.0.0');
     const { svc } = makeService({ bundledPackDir });
     expect(svc.remove()).toMatchObject({ ok: false, code: 'bundled_only' });
     expect(fs.existsSync(path.join(bundledPackDir, 'manifest.json'))).toBe(true);
   });
 
   it('when no Release exists (HTTP 404), shows clear error while keeping bundled pack usable', async () => {
-    const bundledPackDir = await makeBundled('1.0.0');
+    const bundledPackDir = await makeBundled('2.0.0');
     const { svc } = makeService({ bundledPackDir });
     server.serve(goodZip(), { status: 404 });
     await install(svc);
     const s = svc.getStatus();
-    expect(s.installedPackVersion).toBe('1.0.0');
+    expect(s.installedPackVersion).toBe('2.0.0');
     expect(s.status.state).toBe('error');
     if (s.status.state === 'error') {
       expect(s.status.message).toMatch(/404/);
@@ -362,20 +362,20 @@ describe('VideoPackService bundled pack support', () => {
     }
     // 清除錯誤回到內建套件狀態
     expect(svc.remove()).toEqual({ ok: true });
-    expect(svc.getStatus().status).toMatchObject({ state: 'installed', packVersion: '1.0.0' });
+    expect(svc.getStatus().status).toMatchObject({ state: 'installed', packVersion: '2.0.0' });
     expect(fs.existsSync(path.join(bundledPackDir, 'manifest.json'))).toBe(true);
   });
 
   it('prefers newer user-downloaded pack and reverts to bundled pack on remove', async () => {
-    const bundledPackDir = await makeBundled('1.0.0');
-    const { svc, packDir } = makeService({ bundledPackDir, expectedPackVersion: '1.1.0' });
-    server.serve(buildZip(fixturePackFiles({ packVersion: '1.1.0' })));
+    const bundledPackDir = await makeBundled('2.0.0');
+    const { svc, packDir } = makeService({ bundledPackDir, expectedPackVersion: '2.1.0' });
+    server.serve(buildZip(fixturePackFiles({ packVersion: '2.1.0' })));
     await install(svc);
     expect(svc.resolveActive()?.source).toBe('user');
-    expect(svc.getStatus().status).toMatchObject({ state: 'installed', packVersion: '1.1.0' });
+    expect(svc.getStatus().status).toMatchObject({ state: 'installed', packVersion: '2.1.0' });
     expect(svc.remove()).toEqual({ ok: true });
     expect(fs.existsSync(packDir)).toBe(false);
     expect(svc.resolveActive()?.source).toBe('bundled');
-    expect(svc.getStatus().status).toMatchObject({ state: 'installed', packVersion: '1.0.0' });
+    expect(svc.getStatus().status).toMatchObject({ state: 'installed', packVersion: '2.0.0' });
   });
 });

@@ -8,6 +8,7 @@ import path from 'node:path';
 import {
   isAppVersionCompatible,
   VIDEO_PACK_MANIFEST_FILE,
+  VIDEO_TOOLS_VERSION,
   VideoPackManifest,
 } from '@cgel/shared';
 import { listFilesRel, sha256File } from '../packCore/files.js';
@@ -19,7 +20,6 @@ export interface VideoPackPaths {
   timelineFile: string;
   nodeModulesDir: string;
   chromePath: string;
-  ffmpegPath: string;
 }
 
 export function packPaths(packDir: string, manifest: VideoPackManifest): VideoPackPaths {
@@ -31,7 +31,6 @@ export function packPaths(packDir: string, manifest: VideoPackManifest): VideoPa
     timelineFile: path.join(packDir, e.timeline),
     nodeModulesDir: path.join(packDir, e.nodeModules),
     chromePath: path.join(packDir, e.chrome),
-    ffmpegPath: path.join(packDir, e.ffmpeg),
   };
 }
 
@@ -44,7 +43,7 @@ export type PackInspection =
 /** manifest 的內部一致性：入口都在清單裡 */
 function requiredFiles(m: VideoPackManifest): string[] {
   const e = m.entries;
-  return [`${e.site}/index.html`, e.worker, e.timeline, `${e.nodeModules}/@remotion/renderer/package.json`, e.chrome, e.ffmpeg];
+  return [`${e.site}/index.html`, e.worker, e.timeline, `${e.nodeModules}/@remotion/renderer/package.json`, e.chrome];
 }
 
 export function readManifest(packDir: string): { ok: true; manifest: VideoPackManifest } | { ok: false; missing: boolean; reason: string; packVersion: string | null } {
@@ -87,6 +86,13 @@ export function inspectPackQuick(packDir: string, appVersion: string): PackInspe
       reason: `套件 ${manifest.packVersion} 支援 App ${manifest.appVersionMin}${hi}，目前是 ${appVersion}`,
     };
   }
+  if (manifest.videoToolsVersion !== VIDEO_TOOLS_VERSION) {
+    return {
+      kind: 'incompatible',
+      packVersion: manifest.packVersion,
+      reason: `套件 ${manifest.packVersion} 需要影片工具 ${manifest.videoToolsVersion}，這個 App 用的是 ${VIDEO_TOOLS_VERSION}`,
+    };
+  }
   let installedBytes = 0;
   for (const rel of requiredFiles(manifest)) {
     const expect = manifest.files[rel]!;
@@ -100,7 +106,7 @@ export function inspectPackQuick(packDir: string, appVersion: string): PackInspe
       return { kind: 'invalid', packVersion: manifest.packVersion, reason: `套件檔案不完整：${rel}` };
     }
   }
-  for (const rel of [manifest.entries.chrome, manifest.entries.ffmpeg]) {
+  for (const rel of [manifest.entries.chrome]) {
     try {
       fs.accessSync(path.join(packDir, rel), fs.constants.X_OK);
     } catch {

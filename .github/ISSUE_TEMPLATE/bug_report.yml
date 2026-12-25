@@ -1,0 +1,62 @@
+name: 問題回報 / Bug Report
+description: 回報安裝、執行、追蹤、觀戰室或紀念影片的問題
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **隱私與安全提醒 / Privacy & Security Warning**
+        > 請**不要**貼出任何 API 金鑰、主辦人密碼、`.env` 檔案內容、車手／觀戰邀請連結（含 token 或 `*.ts.net` 對外網址），以及包含真實住家或私密地點的座標、截圖或 GPX 檔。
+        > **Do NOT paste** API keys, host passcodes, `.env` files, invite/spectator links (tokens or `*.ts.net` URLs), or real home locations/GPX tracks.
+
+  - type: dropdown
+    id: install_method
+    attributes:
+      label: 安裝方式 / Installation method
+      options:
+        - Mac 安裝包版（.dmg）
+        - 從原始碼安裝（安裝-Mac.command / npm）
+        - 其他 / Other
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 版本與環境 / Version & environment
+      description: 請填安裝包版本號（或 `git log -1 --oneline`）、Mac 晶片（Apple 晶片 / Intel）與 macOS 版本（`sw_vers -productVersion`）。
+      placeholder: 例如：CycleEagleEye 0.1.0，Apple M2，macOS 15.5
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 重現步驟與現象 / Steps to reproduce & observed behavior
+      description: 做了什麼、預期看到什麼、實際看到什麼？
+      placeholder: |
+        1. 打開 CycleEagleEye …
+        2. 點擊 …
+        3. 實際看到 …
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 紀錄檔節錄或截圖（選填）/ Logs or screenshots (optional)
+      description: |
+        可附上 `server.log`、`brouter.log` 或 `install.log` 最後幾十行（**請先移除金鑰、token、真實網址與個資**）。
+        - 安裝包版：`~/Library/Application Support/CycleEagleEye/data/logs/`
+        - 原始碼版：`data/logs/`
+      render: text
+
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: 公開前確認 / Privacy checklist
+      options:
+        - label: 我已確認內容與截圖不含 API 金鑰、主辦人密碼與 `.env` 內容（No API keys, passcodes, or `.env`）
+          required: true
+        - label: 我已確認不含車手／觀戰邀請連結、token、真實 `*.ts.net` 網址與真實住家位置（No invite links, tokens, or real home locations）
+          required: true

@@ -80,7 +80,7 @@ Electron 從 `dist/bootstrap.js` 進入；`bootstrap.ts` 註冊 `tsx`，讓主�
 | | 開發版（`npm run app`） | 安裝包版（`.dmg`） |
 |---|---|---|
 | `app.setName()`（`src/packaged.ts` 的 `desktopAppName`） | `CycleEagleEye Dev` | `CycleEagleEye` |
-| Electron userData | `~/Library/Application Support/CycleEagleEye Dev`（視窗位置、cookie、localStorage、單一實例鎖） | `~/Library/Application Support/CycleEagleEye`（同左，另外還有 `.env`、`data/`：DB、log、71 MB 路網） |
+| Electron userData | `~/Library/Application Support/CycleEagleEye Dev`（視窗位置、cookie、localStorage、單一實例鎖） | `~/Library/Application Support/CycleEagleEye`（同左，另外還有 `.env`、`data/`：DB、log、71 MB 路網，`video-tools/`：影片工具） |
 | `app.getPath('logs')` | `~/Library/Logs/CycleEagleEye Dev` | `~/Library/Logs/CycleEagleEye` |
 | bundle id／Dock 名稱 | `com.cycleeagleeye.desktop.dev`／`CycleEagleEye Dev`（`src/macBundle.ts`，`dist/` 裡的 Electron.app 複本） | `com.cycleeagleeye.desktop`／`CycleEagleEye`（`src/packageConfig.ts`） |
 
@@ -114,7 +114,7 @@ bundle id `com.cyclegodseye.desktop` → `com.cycleeagleeye.desktop`（開發版
 2. **先備份**：把 `~/Library/Application Support/CycleEagleEye` 裡的 `.env`（主辦人密碼與 API 金鑰）和 `data/` 底下的 `*.sqlite`（活動、路線、車手、聊天）複製到別的地方。
    在 Finder 按 Command-Shift-G，貼上 `~/Library/Application Support/CycleEagleEye` 就能打開這個資料夾（2026-12-07 改名前裝的，資料夾叫 `Cycle God's Eye Live`）。
 3. 在「應用程式」把 `CycleEagleEye`（舊名 `Cycle God's Eye`）拖到垃圾桶。
-4. 把 `~/Library/Application Support/CycleEagleEye` 整個資料夾拖到垃圾桶（裡面有 `.env`、`data/` 與 71 MB 台灣路網，以及若曾手動下載更新版的 `video-pack/`）。
+4. 把 `~/Library/Application Support/CycleEagleEye` 整個資料夾拖到垃圾桶（裡面有 `.env`、`data/` 與 71 MB 台灣路網、`video-tools/` 影片工具，以及若曾手動下載更新版的 `video-pack/`）。
 5. 想清乾淨的話，`~/Library/Logs/CycleEagleEye`，以及 `~/Library/Caches`、`HTTPStorages`、`Preferences`、`Saved Application State` 底下名稱含 `com.cycleeagleeye.desktop`（舊名 `com.cyclegodseye.desktop`）的項目也可以丟掉。
 
 清空垃圾桶前都還能放回。重新安裝後把備份的 `.env` 與 `*.sqlite` 放回同一個位置（先結束程式）就能接著用。
@@ -170,9 +170,9 @@ npm run package:mac                      # → build/package-mac/out/CycleEagleE
 CGEL_DMG_OUT_DIR=/某處 npm run package:mac  # 另外複製一份 .dmg 過去
 ```
 
-建置機器需要 Node 24、`npm install` 過的專案、含 `jlink` 的 JDK 21（Homebrew `openjdk@21`）。使用者的電腦什麼都不用裝。
+建置機器需要 Node 24、`npm install` 過的專案、含 `jlink` 的 JDK 21（Homebrew `openjdk@21`）。使用者的電腦什麼都不用裝（需要 Apple 晶片 Mac、**macOS 13 以上**；紀念影片需要的工具標示 **macOS 15 以上**，13、14 沒有實測）。
 步驟在 `scripts/package-mac/package-mac.sh`：網頁 build → `bundle.ts`（esbuild 把 server 與主行程各打成一個 ESM 檔）
-→ `fetch-brouter.sh`（brouter.jar＋profiles2）→ `make-jre.sh`（jlink，只放 `java.base`，約 28 MB）→ `pack:video`＋`stage-video-pack.ts`（內建影片製作套件放進 `Resources/video-pack` 並驗證 manifest）→ `build-dmg.ts`（打包前再驗證一次 manifest，再由 electron-builder 出 `.dmg`，設定在 `src/packageConfig.ts`）。
+→ `fetch-brouter.sh`（brouter.jar＋profiles2）→ `make-jre.sh`（jlink，只放 `java.base`，約 28 MB）→ `pack:video`＋`stage-video-pack.ts`（內建影片製作套件放進 `Resources/video-pack` 並驗證 manifest；套件不含 FFmpeg）→ `build-dmg.ts`（打包前再驗證一次 manifest，打包 `.app` 後由 `check-macos-min.ts` 檢查主程式、Electron Framework、java、Chrome 的 minos 均不超過 Info.plist 的 `LSMinimumSystemVersion`，`check-forbidden-files.ts` 掃整個 `.app`，有 compositor／FFmpeg 檔案就讓打包失敗，再由 electron-builder 出 `.dmg`，設定在 `src/packageConfig.ts`）。
 
 安裝包模式（`app.isPackaged`）和開發模式的差別，路徑表在 `src/packaged.ts` 開頭：
 
@@ -184,6 +184,7 @@ CGEL_DMG_OUT_DIR=/某處 npm run package:mac  # 另外複製一份 .dmg 過去
 | 網頁、`.env.example` | `apps/web/dist`、根目錄 | `Resources/web`、`Resources/.env.example`（傳 `CGEL_WEB_DIST`、`CGEL_ENV_EXAMPLE`、`CGEL_APP_ROOT`） |
 | BRouter | `scripts/brouter-start.sh`，路網要先 `npm run brouter:setup` | 主行程直接 spawn `Resources/jre/bin/java`；台灣路網第一次開啟時下載到 `<userData>/data/brouter/segments4` |
 | 紀念影片 | 看 `.env`（`RECAP_VIDEO_ENABLED=1` 開啟） | 安裝包已內建唯讀套件 `Resources/video-pack`（傳 `VIDEO_PACK_BUNDLED_DIR`），啟動驗證通過即預設 `RECAP_VIDEO_ENABLED=1` 開箱即用（無效時降級為 `0` 並記 log）；`VIDEO_PACK_DIR=<userData>/video-pack` 保留給設定頁下載更新版，不複製到 userData 避免佔雙份空間，使用者下載版本較新時優先採用 |
+| 影片工具（FFmpeg 等） | 用 `node_modules` 裡的與 `FFMPEG_PATH`，不下載 | 不在安裝包裡；server 啟動時從 npm 官方網址下載固定版本到 `<userData>/video-tools/<版本>/`（傳 `VIDEO_TOOLS_DIR`），sha512 相符才用（`apps/server/src/videoTools/`） |
 
 路網下載（`src/brouterDownload.ts`、`src/brouterManager.ts`）：來源同 `scripts/brouter-setup.sh`。先下到 `<userData>/data/brouter-download/`，
 四個檔都完成才整個搬成 `segments4`。已完成的檔重試時不重下。

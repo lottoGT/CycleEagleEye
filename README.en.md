@@ -95,12 +95,12 @@ Windows and Linux installers are **in progress**; currently only source scripts 
 
 ### ① Mac App Bundle (Primary Flow)
 
-Requirements: **Apple Silicon Mac (M1 or later)**, macOS 12+, 8 GB+ RAM, **2 GB+ free disk space** (~291 MB `.dmg` download — up ~155 MB from 136 MB because the recap video pack is bundled in — ~852 MB installed app + ~70 MB road network). Intel Mac installers are in progress; use Option ③ for now.
+Requirements: **Apple Silicon Mac (M1 or later)**, **macOS 13+** (tools required for recap videos target **macOS 15+**; macOS 13 and 14 have not been tested), 8 GB+ RAM, **2 GB+ free disk space** (~285 MB `.dmg` download, ~845 MB installed app; on first launch it also downloads the ~70 MB road network and ~8 MB of video tools). Intel Mac installers are in progress; use Option ③ for now.
 
 1. Download `CycleEagleEye-<version>-arm64.dmg` (and `SHA256SUMS-<version>.txt`) from [Releases](https://github.com/<owner>/<repo>/releases/latest).
 2. Open the `.dmg` and drag **CycleEagleEye** into the **Applications** folder, then eject the disk image.
 3. Launch **CycleEagleEye** from Applications. On first launch, macOS Gatekeeper will block it — use **Open Anyway** below (only needed once).
-4. On first launch, set your **Host Password** (required). Meanwhile, the app downloads the Taiwan BRouter road network (~68 MB, ~71 MB extracted) in the background with a progress bar at the bottom; route planning unlocks as soon as it finishes.
+4. On first launch, set your **Host Password** (required). Meanwhile, the app downloads the Taiwan BRouter road network (~68 MB, ~71 MB extracted) in the background with a progress bar at the bottom; route planning unlocks as soon as it finishes. It also downloads the **video tools** (FFmpeg and friends, ~8 MB) from the official npm registry — the installer does not contain FFmpeg. Recap videos unlock when that finishes; if you are offline it retries automatically, or press **重試 (Retry)** in Host Settings.
 5. **Public URL (4-Step Guide)**: The setup page detects Tailscale and walks you through installing, signing in, and turning on the public URL with one click. On your very first use, Tailscale prompts you to click **Enable** on their website. **Riders and spectators do not need Tailscale on their phones — only the host computer does.**
 
 ![Public URL 4-Step Guide: First-time approval on Tailscale website](docs/tutorial/media/funnel-guide-approve.png)
@@ -183,7 +183,8 @@ This creates `CycleEagleEye Dev.app` (separate from the `.dmg` `CycleEagleEye.ap
 
 ### Updating, Uninstalling & External Drives
 
-- **Update**: For the `.dmg` app, quit from the menu bar wheel icon and drag the new app into Applications — your settings and data in `~/Library/Application Support/CycleEagleEye/` are preserved. For source installs, `git pull` and re-run `安裝-Mac.command`.
+- **Updating (installer version)**: When a new version is available, a notice appears at the top of the host pages. Click "Update now" and the app downloads it, checks its signature, installs it and reopens. If the new version cannot start, the old one is restored automatically. You cannot update while a ride is live or starts within 30 minutes, or while a recap video is being made. You can also check manually from the app menu, or turn off automatic checks on the Settings page. If the app is in a folder it cannot write to, the new `.dmg` opens instead: quit the app, then drag the new one into Applications. Your data and settings are kept.
+- **Updating (source version)**: Run `git pull` in the folder, then run `安裝-Mac.command` again.
 
 <details>
 <summary><b>How to Uninstall (back up data first, move to Trash)</b></summary>
@@ -277,15 +278,11 @@ When the public URL is enabled, your computer gets a root host address (for exam
 
 *Painted-style recap video demo frame (purely synthetic demo data; rendered videos are 1080×1920 vertical): automatically combines riders and live power tags, roadside cheer crowds, Taiwanese streetscapes and neon betel nut stands, coastal fish ponds and wind turbines, hillside tea rows, and roadside animals.*
 
-- **Built into the Mac App Bundle (Ready Out of the Box)**: The `.dmg` installer now bundles the video pack (pre-bundled templates, headless Chrome, and ffmpeg) inside the app, so recap videos work immediately without any extra download or local Chrome/ffmpeg setup (`.dmg` size increases by ~155 MB from 136 MB to ~**291 MB**; Apple Silicon Mac only). When newer pack releases become available, hosts can optionally update from Host Settings via **"下載更新版套件" (Download Updated Pack)**.
+- **Video templates built into the Mac app**: the `.dmg` includes the video pack (pre-bundled templates and headless Chrome), so you do not need to install Chrome or ffmpeg yourself. **FFmpeg and the other video tools are not in the installer**: on first launch the app downloads a pinned version (~8 MB) from the official npm registry, verifies its checksum, and recap videos become available. Host Settings and the event page show progress, or the failure reason with a retry button. Apple Silicon Mac only; the recap video tools target **macOS 15+**, and macOS 13/14 have not been tested. When newer pack releases become available, update from Host Settings via **"下載更新版套件" (Download Updated Pack)**.
 - **Consistent Built-in Styles**: Provides two fixed vertical (1080×1920) styles — **3D Map (`map3d`)** and **Painted (`cute`)** — using pre-bundled templates and tools so output is consistent across machines.
 - **Remotion License**: Video generation uses Remotion, which is **free for individuals, companies up to 3 people, and non-profits**; larger commercial teams should review [remotion.dev/license](https://www.remotion.dev/license).
 - **Custom Storage Folder (External Drives Supported)**: Pick a mounted external drive or click **"選擇資料夾…" (Choose Folder)** in Host Settings to store videos outside your internal drive.
 - **Automatic Overpass Retry**: If public Overpass servers are busy or rate-limited, CycleEagleEye rotates through fallback endpoints and automatically queues background retries (`waiting_map`), resuming video generation once map data is complete.
-
-![Host Settings: Video Pack not yet downloaded](docs/tutorial/media/video-pack-setup.png)
-
-![Host Settings: Video Pack installed and storage location](docs/tutorial/media/video-pack-installed.png)
 
 ![Host Event Detail: Automatic retry while waiting for Overpass map data](docs/tutorial/media/recap-waiting-map.png)
 
@@ -350,6 +347,7 @@ npm run pack:video        # Build Video Pack zip & .sha256
 | `RECAP_VIDEO_BASE_URL` / `RECAP_VIDEO_NICE` | Recap capture URL (`http://127.0.0.1:<PORT>`) / process `nice` priority (`10`) |
 | `DATA_DIR` / `CGEL_ENV_FILE` | Data directory (`data/`) / custom `.env` path |
 | `VIDEO_PACK_DIR` / `VIDEO_PACK_BUNDLED_DIR` / `VIDEO_PACK_URL` | User-downloaded Video Pack dir / bundled read-only Video Pack dir / download URL override |
+| `VIDEO_TOOLS_DIR` | Where the video tools (FFmpeg etc.) are downloaded (the desktop app sets it to `video-tools/` under userData). The download source and version are hard-coded |
 
 (Internal desktop/packaged runtime variables: `CGEL_APP_ROOT`, `CGEL_WEB_DIST`, `CGEL_ENV_EXAMPLE`, `CGEL_SUPERVISED`, `CGEL_PACKAGED`, `CGEL_BROUTER_SETUP_FILE`.)
 
@@ -390,6 +388,7 @@ npm run osm:setup -- --rebuild      # Rebuild SQLite without re-downloading
 ## 9. License & Third-Party Notices
 
 - **Project Code**: [MIT License](LICENSE). Portions adapted from [gods-eye-view](https://github.com/bilawalsidhu/gods-eye-view) (MIT; see [LICENSE.gods-eye-view](LICENSE.gods-eye-view)).
+- **Third-Party Notices**: Full inventory and license notices for bundled packages and runtimes are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) (also included in `Contents/Resources/licenses/` inside the Mac app bundle).
 - **Security**: Please do not report security vulnerabilities in public issues. See [SECURITY.md](SECURITY.md) for private reporting and security design details.
 - **Remotion (Recap Video Engine)**: [Remotion](https://www.remotion.dev) is source-available under a custom license (not open-source). Free for individuals, companies with up to 3 people, and non-profits (including commercial use); companies with 4+ people require a [Company License](https://www.remotion.dev/license).
 - **Google Photorealistic 3D Tiles**: For interactive live 3D viewing in the web app only. Per Google Map Tiles API terms, map tiles may not be exported or recorded into recap videos.

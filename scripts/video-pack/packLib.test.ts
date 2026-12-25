@@ -105,7 +105,6 @@ describe('stage listing and manifest', () => {
       'worker/timeline.mjs': 'b',
       'node_modules/@remotion/renderer/package.json': '{}',
       'chrome-headless-shell/chrome': 'c',
-      'node_modules/@remotion/compositor-darwin-arm64/ffmpeg': 'd',
     })) {
       fs.mkdirSync(path.dirname(path.join(d, rel)), { recursive: true });
       fs.writeFileSync(path.join(d, rel), c);
@@ -125,12 +124,12 @@ describe('stage listing and manifest', () => {
         timeline: 'worker/timeline.mjs',
         nodeModules: 'node_modules',
         chrome: 'chrome-headless-shell/chrome',
-        ffmpeg: 'node_modules/@remotion/compositor-darwin-arm64/ffmpeg',
       },
+      videoToolsVersion: '4.0.551',
       stageDir: d,
     });
     expect(VideoPackManifest.safeParse(m).success).toBe(true);
-    expect(Object.keys(m.files)).toHaveLength(6);
+    expect(Object.keys(m.files)).toHaveLength(5);
     expect(m.files['site/index.html']!.size).toBe(7);
     expect(m.files['manifest.json']).toBeUndefined();
   });

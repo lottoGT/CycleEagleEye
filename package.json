@@ -24,6 +24,7 @@
     "app": "npm run start -w @cgel/desktop",
     "app:dev": "npm run dev -w @cgel/desktop",
     "package:mac": "bash scripts/package-mac/package-mac.sh",
+    "notices:generate": "node --import tsx scripts/package-mac/generate-notices.ts",
     "release:mac": "node --import tsx scripts/release/release-mac.ts",
     "test": "vitest run",
     "test:watch": "vitest",

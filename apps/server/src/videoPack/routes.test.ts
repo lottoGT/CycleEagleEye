@@ -69,7 +69,7 @@ describe('video pack routes', () => {
     expect(post.status).toBe(202);
     await ctx.services.videoPack.whenIdle();
     const after = await get();
-    expect(after.status).toMatchObject({ state: 'installed', packVersion: '1.0.0' });
+    expect(after.status).toMatchObject({ state: 'installed', packVersion: '2.0.0' });
     expect(after.mode).toBe('pack');
     const del = await ctx.app.request(API.videoPack, { method: 'DELETE', headers: { cookie } });
     expect(del.status).toBe(200);

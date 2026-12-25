@@ -97,12 +97,13 @@ Windows 與 Linux 的安裝包**製作中**；目前只能用原始碼腳本（*
 
 ### ① 下載安裝包（Mac，主流程）
 
-需要：**Apple 晶片（M1 以後）Mac**、macOS 12 以上、8 GB 記憶體以上、硬碟剩餘 **2 GB 以上**（安裝包 `.dmg` 約 291 MB，解壓後程式約 852 MB＋路網約 70 MB；因已內建紀念影片製作套件，`.dmg` 較未內建版 136 MB 增加約 155 MB）。Intel Mac 的安裝包製作中，請先走 ③。
+需要：**Apple 晶片（M1 以後）Mac**、**macOS 13 以上**（紀念影片需要的工具標示 **macOS 15 以上**；macOS 13、14 沒有實測）、8 GB 記憶體以上、硬碟剩餘 **2 GB 以上**（安裝包 `.dmg` 約 285 MB，解壓後程式約 845 MB；第一次開啟再下載台灣路網約 70 MB 與影片工具約 8 MB）。Intel Mac 的安裝包製作中，請先走 ③。
 
 1. 到 [Releases](https://github.com/<owner>/<repo>/releases/latest) 下載 `CycleEagleEye-<版本>-arm64.dmg`（附 `SHA256SUMS-<版本>.txt`）。
 2. 點兩下 `.dmg`，把 **CycleEagleEye** 拖到旁邊的 **Applications（應用程式）** 資料夾，再退出安裝包。
 3. 打開「應用程式」裡的 **CycleEagleEye**。第一次打開會被 macOS 擋下，照下面「強制打開」做一次即可。
 4. 第一次開啟會進設定頁請你設**主辦人密碼**（必填）；同時會在背景自動下載台灣路網（約 68 MB，解壓約 71 MB），視窗底部看得到進度，下載完才能規劃路線，其他功能可以先用。
+   另外也會在背景從 npm 官方網址下載**影片工具**（FFmpeg 等，約 8 MB），下載完才能產生紀念影片；安裝包本身不含 FFmpeg。離線時會自動重試，也可以在「設定」頁按「重試」。
 5. **設定對外網址（四步引導）**：程式會自動偵測 Tailscale，照畫面引導安裝、登入，按一下就開啟對外網址。第一次使用時，會提示你到 Tailscale 網站按一下「啟用」。**車友與親友的手機不用安裝 Tailscale，只有主辦人的電腦需要**。
 
 ![對外網址四步引導：第一次到 Tailscale 網站按啟用](docs/tutorial/media/funnel-guide-approve.png)
@@ -187,7 +188,8 @@ bash 安裝-Mac.command --dry-run --assume-missing
 
 ### 更新、移除與外接硬碟
 
-- **更新**：安裝包版先從選單列車輪圖示按「結束」，再把新版 `.dmg` 拖進「應用程式」覆蓋舊版，資料與設定不會遺失；原始碼版在資料夾執行 `git pull` 後重跑 `安裝-Mac.command`。
+- **更新（安裝包版）**：有新版時，主辦人畫面最上方會出現通知，按「**立即更新**」就會下載、檢查簽章、換上新版並自動重新開啟；新版起不來會自動換回舊版。有進行中或 30 分鐘內要開始的活動、或正在產生紀念影片時不能安裝。也可以從選單「檢查更新…」手動檢查，或到「設定」頁關掉自動檢查。如果程式放在不能寫入的位置，會改為打開新版的 `.dmg`，請先結束程式，再把它拖進「應用程式」覆蓋；資料與設定不會遺失。
+- **更新（原始碼版）**：在資料夾執行 `git pull` 後重跑 `安裝-Mac.command`。
 
 <details>
 <summary><b>怎麼移除（備份資料後移到垃圾桶）</b></summary>
@@ -196,7 +198,7 @@ bash 安裝-Mac.command --dry-run --assume-missing
 1. 從選單列車輪圖示按「結束」。
 2. **先備份**：在 Finder 按 `⇧⌘G` 前往 `~/Library/Application Support/CycleEagleEye`，備份裡面的 `.env` 與 `data/*.sqlite`。
 3. 將「應用程式」裡的 **CycleEagleEye** 拖到垃圾桶。
-4. 將 `~/Library/Application Support/CycleEagleEye`（含 `.env`、`data/`、71 MB 路網及若有下載更新版的 `video-pack/`）拖到垃圾桶。
+4. 將 `~/Library/Application Support/CycleEagleEye`（含 `.env`、`data/`、71 MB 路網、`video-tools/` 影片工具及若有下載更新版的 `video-pack/`）拖到垃圾桶。
 5. 若要清乾淨，也可將 `~/Library/Logs/CycleEagleEye` 與 `~/Library/Caches`、`HTTPStorages`、`Preferences`、`Saved Application State` 底下名稱含 `com.cycleeagleeye.desktop`（改名前舊版為 `Cycle God's Eye Live` 與 `com.cyclegodseye.desktop`）的項目拖到垃圾桶。
 
 **原始碼版**：點兩下專案資料夾裡的 `移除-Mac.command`（或 `bash 移除-Mac.command --dry-run` 預覽）。精靈會確認程式已結束、詢問是否備份成 zip 到「下載」、只針對 `data/install-manifest.txt` 記錄由精靈安裝的工具逐一詢問（預設保留），並把資料夾移到垃圾桶。
@@ -318,15 +320,11 @@ bash 安裝-Mac.command --dry-run --assume-missing
 
 *手繪風完騎紀念影片示範畫面（純合成示範資料，正式輸出為 1080×1920 直式）：自動呈現車手與即時功率標籤、路旁加油團舉牌、台灣街景透天厝與霓虹檳榔攤、沿海魚塭風車、山坡茶園與路旁小動物。*
 
-- **安裝版已內建紀念影片功能（開箱即用）**：Mac `.dmg` 安裝包已直接內建影片製作套件（含預先打包的模板、headless Chrome 與 ffmpeg），下載安裝好就能直接產出紀念影片，不需要額外下載或裝 Chrome／ffmpeg（`.dmg` 由原本 136 MB 增加約 155 MB 至約 **291 MB**；目前只支援 Apple 晶片 Mac）。日後若有發佈新版套件，也可在主辦人「設定」頁按「**下載更新版套件**」更新。
+- **安裝版內建紀念影片模板**：Mac `.dmg` 已含影片製作套件（預先打包的模板與 headless Chrome），不需要自己裝 Chrome 或 ffmpeg。**FFmpeg 等影片工具不放在安裝包裡**，第一次開啟 App 時在背景從 npm 官方套件庫下載固定版本（約 8 MB）並驗證校驗碼，下載完就能產生紀念影片；下載中或失敗時，設定頁與活動頁會顯示進度、原因與「重試」。目前只支援 Apple 晶片 Mac，紀念影片需要的工具標示 **macOS 15 以上**，macOS 13、14 沒有實測。日後若有發佈新版套件，可在主辦人「設定」頁按「**下載更新版套件**」更新。
 - **固定風格、不挑電腦環境**：目前提供「**3D 地圖版**」與「**手繪版**」兩種直式（1080×1920）風格，畫面版面固定一致。
 - **Remotion 授權提醒**：影片產生使用 Remotion，**個人與 3 人以內公司（及非營利組織）免費**，其他情況請見 [remotion.dev/license](https://www.remotion.dev/license)。
 - **指定存放位置（可放外接硬碟）**：主辦人可在設定頁選擇外接磁碟，或按「**選擇資料夾…**」自訂影片儲存資料夾（依 `YYYY-MM-DD 活動名稱 / 公版或照片版-車手名-風格.mp4` 整理）。
 - **地圖資料自動重試**：公用 Overpass 忙碌或暫時出錯時，系統會自動切換站台並在背景排程重試，資料補齊後自動接著產生影片，**不需要一直手動重按**。
-
-![設定頁尚未下載影片製作套件](docs/tutorial/media/video-pack-setup.png)
-
-![設定頁已安裝影片製作套件與存放位置設定](docs/tutorial/media/video-pack-installed.png)
 
 ![公用 Overpass 忙碌時自動重試等待畫面](docs/tutorial/media/recap-waiting-map.png)
 
@@ -391,6 +389,7 @@ npm run pack:video        # 打包影片製作套件 zip 與 .sha256
 | `RECAP_VIDEO_BASE_URL` / `RECAP_VIDEO_NICE` | 錄影頁網址前綴（預設 `http://127.0.0.1:<PORT>`）／背景 `nice` 值（預設 `10`） |
 | `DATA_DIR` / `CGEL_ENV_FILE` | 資料目錄（預設 `data/`）／自訂 `.env` 檔案路徑 |
 | `VIDEO_PACK_DIR` / `VIDEO_PACK_BUNDLED_DIR` / `VIDEO_PACK_URL` | 使用者下載的影片套件目錄／安裝包內建唯讀套件目錄／套件下載網址覆寫（測試或桌面程式用） |
+| `VIDEO_TOOLS_DIR` | 影片工具（FFmpeg 等）下載位置（安裝包版由桌面程式設成 userData 下的 `video-tools/`）；下載來源與版本寫死，不能覆寫 |
 
 （其餘由桌面程式或打包模式內部傳遞的變數：`CGEL_APP_ROOT`、`CGEL_WEB_DIST`、`CGEL_ENV_EXAMPLE`、`CGEL_SUPERVISED`、`CGEL_PACKAGED`、`CGEL_BROUTER_SETUP_FILE`。）
 
@@ -431,6 +430,7 @@ npm run osm:setup -- --rebuild      # 不重新下載，僅重建資料庫
 ## 9. 授權與第三方聲明
 
 - **本專案程式碼**：採 [MIT License](LICENSE) 釋出；部分程式碼改寫自 [gods-eye-view](https://github.com/bilawalsidhu/gods-eye-view)（MIT），原授權保留於 [LICENSE.gods-eye-view](LICENSE.gods-eye-view)。
+- **第三方套件與內建元件授權**：完整清單與授權原文見 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)（同步收錄於 Mac 安裝包 `Contents/Resources/licenses/`）。
 - **安全性回報**：請勿在公開 Issue 揭露安全漏洞，回報方式與安全設計說明見 [SECURITY.md](SECURITY.md)。
 - **Remotion（紀念影片渲染引擎）**：[Remotion](https://www.remotion.dev) 為「公開原始碼、自訂授權」，並非傳統開源授權。個人、3 人以內公司與非營利組織可免費使用（含商業用途）；4 人以上的營利公司請至 [remotion.dev/license](https://www.remotion.dev/license) 取得 Company License。
 - **Google Photorealistic 3D Tiles**：僅供網頁版即時互動 3D 觀戰使用；依 Google Map Tiles API 條款規定，不得將圖磚內容匯出或錄製為紀念影片。

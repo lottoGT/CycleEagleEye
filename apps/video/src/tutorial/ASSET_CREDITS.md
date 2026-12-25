@@ -20,7 +20,7 @@ V1 定剪配樂為 Kevin MacLeod 的〈Limit 70〉，採 CC0 1.0。音源與 Fre
 | S03 阿傑的螢幕、切全螢幕錄影 | `public/local-assets/tutorial/v1proto/spectator-frames/`（不進 git） | 從 V1 舊預覽 `教學影片/V1-預覽.mp4` 14.0–18.6 秒裁出（去掉燒入字幕），原始素材是 T-20261204-05 錄的示範約騎觀戰室（假車手、無 Google 3D 圖磚、無 OSM 官方圖磚） | 畫面標出 EOX Sentinel-2 cloudless（CC BY 4.0）、修改自 Copernicus Sentinel 2016 的資料、Cesium ion 地形與交通部公路局 CCTV |
 | S04b 觀戰室 3D 即時模擬車流 | `public/local-assets/tutorial/v1/screen/traffic-live.mp4`（不進 git，另存於 SSD `教學影片/V1-定剪/實錄素材/`） | T-20261210-02 以隔離測試 server 與假車手實錄台 10／台 17 線示範約騎 3D 觀戰室（`?capture=eox`，無 Google 3D 圖磚、無 OSM 官方圖磚，真實 TDX 即時路況 API） | 畫面標出 EOX Sentinel-2 cloudless（CC BY 4.0）、Cesium ion 地形與交通部 TDX（政府資料開放授權第 1 版） |
 | S04b 主辦人道路管制提醒 | `public/local-assets/tutorial/v1/screen/road-alerts.png`（不進 git，另存於 SSD `教學影片/V1-定剪/實錄素材/`） | T-20261210-02 以隔離測試 server 實拍主辦人活動頁之 `HostRoadAlertsSection`（台 21 線新中橫示範路線，真實公路局固定管制表與 TDX 省道即時事件 API，不含底圖圖磚與個資） | 畫面標出交通部 TDX、交通部公路局（政府資料開放授權第 1 版） |
-| 角色一覽：阿嬤的手機、小騾的筆電、阿傑的螢幕 | `docs/tutorial/storyboard/refs/spectator-phone.jpg`、`host-dashboard.jpg`、`spectator-live.jpg` | 本專案的分鏡參考截圖 | 只在一覽圖裡縮得很小；`spectator-live.jpg` 底圖是 OSM，**只供審稿，V1 成片要換成無 OSM 底圖的錄影** |
+| 角色一覽：阿嬤的手機、小騾的筆電、阿傑的螢幕 | 分鏡參考截圖（未公開）`spectator-phone.jpg`、`host-dashboard.jpg`、`spectator-live.jpg` | 本專案的分鏡參考截圖 | 只在一覽圖裡縮得很小；`spectator-live.jpg` 底圖是 OSM，**只供審稿，V1 成片要換成無 OSM 底圖的錄影** |
 
 ## 旁白試配（BreezyVoice）
 

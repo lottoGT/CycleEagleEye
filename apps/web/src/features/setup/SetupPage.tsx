@@ -4,6 +4,7 @@ import { Link, navigate } from '../../router.js';
 import { Button, confirmDialog, Field, Notice, Spinner, TextInput, toast } from '../../ui/index.js';
 import { HostShell } from '../host/HostShell.js';
 import { setKnownHost } from '../host/session.js';
+import { UpdatePanel } from '../host/UpdateUI.js';
 import { isRecapVideoVisible, useRecapVideoFlag } from '../recap/video/index.js';
 import { ApiRequestError, errorText, isLocalOnlyError, isUnauthorizedError, setupApi } from './api.js';
 import { IconCheck, IconExternal, IconLock, IconMinus } from './icons.js';
@@ -819,6 +820,10 @@ function SetupContent({ initial }: { initial: SetupFieldsResponse }) {
       </header>
 
       {data.restartPending ? <RestartBanner supervised={data.supervised} /> : null}
+
+      <div className="host-update-slot">
+        <UpdatePanel />
+      </div>
 
       <div className="setup-stack">
         <SystemStatusPanel status={status} />

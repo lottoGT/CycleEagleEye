@@ -17,6 +17,7 @@ import {
   videoTemplateBadge,
 } from './logic.js';
 import { MapWaitBlock, RecapVideoDownloadActions } from './RecapVideoCard.js';
+import { VideoToolsStatus } from '../../host/VideoToolsStatus.js';
 import { useRecapVideos, videoSubmittingKey } from './useRecapVideos.js';
 import './video.css';
 
@@ -73,6 +74,7 @@ export function RecapVideoHostPanel({ eventId, eventTitle, riders }: RecapVideoH
     >
       <div className="rv-host-wrap">
         <p className="host-hint">{RECAP_PAINTED_INFO_TEXT}</p>
+        <VideoToolsStatus compact />
 
         {videos.actionError ? (
           <Notice tone="error">

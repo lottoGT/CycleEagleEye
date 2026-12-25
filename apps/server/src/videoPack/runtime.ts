@@ -11,6 +11,7 @@ import path from 'node:path';
 import { compareVersions, type VideoPackManifest } from '@cgel/shared';
 import { config } from '../config.js';
 import { readPackageInfo } from '../setup/status.js';
+import { videoToolsVersionDir } from '../videoTools/spec.js';
 import { inspectPackQuick, type PackInspection, type VideoPackPaths } from './verify.js';
 
 export type { VideoPackPaths };
@@ -91,10 +92,23 @@ export function isRecapVideoAvailable(): boolean {
   return config.recapVideoEnabled;
 }
 
+/** 影片工具要放哪裡；沒用影片套件的開發模式回 null（照舊用本機的 ffmpeg，不下載） */
+export function videoToolsBaseDir(): string | null {
+  if (config.videoToolsDir) return config.videoToolsDir;
+  return config.videoPackDir || config.videoPackBundledDir ? path.join(config.dataDir, 'video-tools') : null;
+}
+
+/** 影片功能現在要不要靠下載來的工具：安裝包版一定要；其他情況看是否正在用影片套件 */
+export function videoToolsRequired(): boolean {
+  return config.packaged || activeVideoPack() !== null;
+}
+
 /** 套件模式的渲染環境；套件沒有就回 null（非安裝包模式下 RECAP_VIDEO_ENABLED=1 可退回本機環境） */
 export interface VideoRuntime {
   chromePath: string;
   ffmpegPath: string;
+  /** 套件模式：下載來的影片工具資料夾（Remotion 的 binariesDirectory）；本機環境是 null */
+  binariesDirectory: string | null;
   /** 渲染子行程的入口（套件的 worker 單檔），null = 開發用的 compose-worker.ts */
   workerFile: string | null;
   packDir: string | null;
@@ -102,12 +116,17 @@ export interface VideoRuntime {
 
 export function videoRuntime(): VideoRuntime | null {
   const pack = activeVideoPack();
-  if (pack) return { chromePath: pack.chromePath, ffmpegPath: pack.ffmpegPath, workerFile: pack.workerFile, packDir: pack.packDir };
+  const toolsBase = videoToolsBaseDir();
+  if (pack) {
+    const binariesDirectory = videoToolsVersionDir(toolsBase!);
+    return { chromePath: pack.chromePath, ffmpegPath: path.join(binariesDirectory, 'ffmpeg'), binariesDirectory, workerFile: pack.workerFile, packDir: pack.packDir };
+  }
   if (config.packaged) return null;
   if ((config.videoPackDir || config.videoPackBundledDir) && !config.recapVideoEnabled) return null;
   return {
     chromePath: config.recapChromePath,
     ffmpegPath: config.ffmpegPath,
+    binariesDirectory: null,
     workerFile: null,
     packDir: null,
   };

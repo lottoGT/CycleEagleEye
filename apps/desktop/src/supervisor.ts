@@ -23,6 +23,8 @@ export interface SupervisorOptions {
   resolveLaunch: () => LaunchSpec;
   logFile: string;
   onState: (state: SupervisorState) => void;
+  /** server 經 IPC 送來的訊息（程式內更新用） */
+  onMessage?: (message: unknown) => void;
   healthTimeoutMs?: number;
   retryDelayMs?: number;
   stopGraceMs?: number;
@@ -41,7 +43,8 @@ export class ServerSupervisor {
   private failures: number[] = [];
   private retryTimer: NodeJS.Timeout | null = null;
   private stateValue: SupervisorState = { kind: 'idle' };
-  private readonly opts: Required<Omit<SupervisorOptions, 'now'>> & { now: () => number };
+  private readonly opts: Required<Omit<SupervisorOptions, 'now' | 'onMessage'>> &
+    Pick<SupervisorOptions, 'onMessage'> & { now: () => number };
 
   constructor(options: SupervisorOptions) {
     this.opts = {
@@ -60,6 +63,12 @@ export class ServerSupervisor {
   /** 目前 server 子行程的 PID（沒有在跑為 null） */
   get pid(): number | null {
     return this.current && isRunning(this.current.child) ? (this.current.child.pid ?? null) : null;
+  }
+
+  /** 送訊息給 server；沒有在跑或通道已關就丟掉 */
+  send(message: object): void {
+    const child = this.current?.child;
+    if (child?.connected) child.send(message, () => {});
   }
 
   private setState(state: SupervisorState): void {
@@ -97,6 +106,7 @@ export class ServerSupervisor {
       cwd: spec.cwd,
       env: spec.env,
       logFile: this.opts.logFile,
+      ...(this.opts.onMessage ? { onMessage: this.opts.onMessage } : {}),
     });
     this.current = handle;
     void handle.exited.then(({ code, signal }) => this.handleExit(handle, code, signal));

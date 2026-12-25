@@ -7,8 +7,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Arch, build, Platform } from 'electron-builder';
-import { macPackageConfig } from '../../apps/desktop/src/packageConfig.js';
+import { MAC_PRODUCT_NAME, macPackageConfig } from '../../apps/desktop/src/packageConfig.js';
 import { inspectPackQuick } from '../../apps/server/src/videoPack/verify.js';
+import { assertNoForbiddenFiles } from './check-forbidden-files.js';
+import { checkAppMacosMinVersions } from './check-macos-min.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const stageDir = path.resolve(process.argv[2] ?? path.join(repoRoot, 'build/package-mac/stage'));
@@ -39,7 +41,17 @@ const config = macPackageConfig({
 fs.rmSync(outputDir, { recursive: true, force: true });
 const artifacts = await build({
   targets: Platform.MAC.createTarget('dmg', Arch.arm64),
-  config,
+  config: {
+    ...config,
+    afterPack: async (context) => {
+      const appPath = path.join(context.appOutDir, `${MAC_PRODUCT_NAME}.app`);
+      assertNoForbiddenFiles(appPath);
+      console.log('FFmpeg／compositor 檔案檢查通過（.app 裡沒有）');
+      const minCheck = checkAppMacosMinVersions(appPath);
+      const summary = minCheck.checked.map((c) => `${c.label}=${c.minos}`).join('、');
+      console.log(`最低 macOS 版本檢查通過（Info.plist=${minCheck.plistMinVersion}；${summary}）`);
+    },
+  },
   projectDir: path.join(stageDir, 'app'),
   publish: 'never',
 });
