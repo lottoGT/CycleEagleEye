@@ -13,6 +13,6 @@
     "@cgel/shared": "*"
   },
   "devDependencies": {
-    "electron": "45.6.1"
+    "electron": "45.8.2"
   }
 }

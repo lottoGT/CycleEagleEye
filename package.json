@@ -42,12 +42,12 @@
     "recompute:elevation": "node --import tsx scripts/recompute-route-elevation.ts"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "concurrently": "^10.0.7",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
